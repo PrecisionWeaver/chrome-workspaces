@@ -2,7 +2,7 @@
 
 ## Command palette
 
-`⌘K` (or `Ctrl+K`), even from the terminal, opens one box that fuzzy-finds every workspace and review request and runs actions (new workspace, settings, refresh). `nw` finds _New workspace_.
+`⌘K` (or `Ctrl+K`), even from the terminal, opens one box that fuzzy-finds every workspace and review request and runs actions (new workspace, settings, refresh). `nw` finds _New workspace_. While a workspace is in view it also lists every saved prompt from your prompts notes, after the workspaces; picking one pastes it into that workspace's terminal, never submitted, with `PR-URL` and `PROJ-XXX` filled in from the workspace's PR and ticket, so a follow-up you send often (a `**Follow-ups**` section of `yes, continue` and the like) is `⌘K`, a few letters, `Enter`, `Enter`.
 
 ## Switch
 
@@ -98,7 +98,7 @@ The ⚙ in the list header opens an admin view of seven cards, plus **Getting st
 
 ## Send to workspace
 
-Right-click selected text, a link or a page and choose **Send to workspace** to paste it into that workspace's terminal. It is pasted, never submitted, and control characters are stripped. The workspace's terminal must already be open.
+Right-click selected text, a link or a page and choose **Send to workspace** to paste it into that workspace's terminal. It is pasted, never submitted, and control characters are stripped. The workspace's terminal must already be open. To paste a saved prompt instead, use `⌘K` (see above).
 
 ## Attachments
 
