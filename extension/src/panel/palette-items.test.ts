@@ -89,6 +89,22 @@ describe('what is listed', () => {
     expect(hints['old/one']).toBe(`closed ${new Date('2026-03-01T12:00:00.000Z').toLocaleDateString()} · resumes its conversation`);
   });
 
+  it('lists each saved prompt after the workspaces, to insert into the workspace in view', () => {
+    state.workspaces = [ws('a'), ws('b', { windowId: null })];
+    state.prompts = [
+      { section: 'Follow-ups', text: 'yes, continue' },
+      { section: 'Reviews', text: '/code-review PR-URL' },
+    ];
+    expect(labels().slice(9, 13)).toEqual(['Workspace: acme/a', 'Workspace: acme/b', 'Prompt: yes, continue', 'Prompt: /code-review PR-URL']);
+    expect(items().find((item) => item.label === 'yes, continue')!.hint).toBe('Follow-ups · insert into acme/a');
+  });
+
+  it('offers no prompts when no workspace is in view', () => {
+    state.workspaces = [ws('a', { windowId: null })];
+    state.prompts = [{ section: 'Follow-ups', text: 'yes, continue' }];
+    expect(labels().filter((label) => label.startsWith('Prompt'))).toEqual([]);
+  });
+
   it('offers to expand the list once it is collapsed', () => {
     document.body.classList.add('collapsed');
     expect(labels()).toContain('Action: Expand the list');
@@ -114,6 +130,13 @@ describe('running an item', () => {
     expect(deps.send).toHaveBeenCalledWith({ type: 'refreshReviews' });
     run('Refresh source control');
     expect(deps.git.refresh).toHaveBeenCalled();
+  });
+
+  it('pastes a prompt into the workspace in view, with its PR and ticket filled in', () => {
+    state.workspaces = [ws('a', { pr: 'https://github.com/acme/app/pull/12', ticket: 'PROJ-123' })];
+    state.prompts = [{ section: 'Reviews', text: '/code-review PROJ-XXX PR-URL' }];
+    run('/code-review PROJ-XXX PR-URL');
+    expect(deps.send).toHaveBeenCalledWith({ type: 'sendText', id: 'a', text: '/code-review PROJ-123 https://github.com/acme/app/pull/12' });
   });
 
   it('collapses the list through its button', () => {

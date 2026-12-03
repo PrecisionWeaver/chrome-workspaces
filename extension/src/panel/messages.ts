@@ -36,7 +36,12 @@ export function createMessageHandler({ state, views, session, showNotice, render
   const { creator, git, settings, activity, workspaceList } = views;
 
   return (message) => {
-    if (message.type === 'prompts') creator.setPrompts(message.prompts, message.error);
+    if (message.type === 'prompts') {
+      state.prompts = message.prompts;
+      creator.setPrompts(message.prompts, message.error);
+    }
+    // A prompt pasted from the palette shows in the terminal; only a failure needs saying.
+    if (message.type === 'sent' && !message.ok) showNotice(message.message);
     if (message.type === 'templates') creator.setTemplates(message.templates, message.error);
     if (message.type === 'repos') creator.setRepos(message.repos);
     if (message.type === 'history') {

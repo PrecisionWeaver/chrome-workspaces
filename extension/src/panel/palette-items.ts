@@ -2,6 +2,7 @@ import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { Workspace } from '../../../shared/protocol/workspace';
 import type { ReviewRequest } from '../../../shared/protocol/pull-requests';
 import { ticketUrl } from '../../../shared/lib/jira';
+import { fillPrompt } from '../../../shared/workspaces/prompts';
 import { statusLabel } from '../../../shared/workspaces/attention';
 import type { ActivitySection } from '../activity/activity-section';
 import type { CreateView } from '../create/create-view';
@@ -14,7 +15,7 @@ import type { WorkspaceList } from '../workspace-list/workspace-list';
 import type { PanelState } from './state';
 
 export interface PaletteItemsOptions {
-  state: Pick<PanelState, 'workspaces' | 'statuses' | 'waiting' | 'history' | 'reviews' | 'jiraBase' | 'current'>;
+  state: Pick<PanelState, 'workspaces' | 'statuses' | 'waiting' | 'history' | 'prompts' | 'reviews' | 'jiraBase' | 'current'>;
   send: (message: ControlToHelper) => void;
   creator: Pick<CreateView, 'show'>;
   tools: Pick<ToolView, 'show' | 'showShell'>;
@@ -26,7 +27,7 @@ export interface PaletteItemsOptions {
   startReview: (review: ReviewRequest) => void;
 }
 
-/** Everything the command palette offers: actions, then each workspace, ticket, archived workspace and review request. */
+/** Everything the command palette offers: actions, then each workspace, saved prompt, ticket, archived workspace and review request. */
 export function createPaletteItems({ state, send, creator, tools, activity, settings, git, workspaceList, openWorkspace, startReview }: PaletteItemsOptions) {
   return function paletteItems(): PaletteItem[] {
     const shown = state.current();
@@ -64,6 +65,17 @@ export function createPaletteItems({ state, send, creator, tools, activity, sett
           .join(' · '),
         run: () => openWorkspace(ws),
       });
+    }
+    // Pasted, not submitted, so it can be added to before Enter; closing the palette has put focus back in the terminal.
+    if (shown) {
+      for (const prompt of state.prompts) {
+        items.push({
+          kind: 'Prompt',
+          label: prompt.text,
+          hint: `${prompt.section} · insert into ${shown.name}`,
+          run: () => send({ type: 'sendText', id: shown.id, text: fillPrompt(prompt.text, { prUrl: shown.pr, ticket: shown.ticket }) }),
+        });
+      }
     }
     for (const ws of state.workspaces) {
       const url = ticketUrl(state.jiraBase, ws.ticket);

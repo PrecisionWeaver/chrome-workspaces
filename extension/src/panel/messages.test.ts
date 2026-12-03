@@ -83,6 +83,19 @@ describe('routing', () => {
     expect(render).not.toHaveBeenCalled();
   });
 
+  it('keeps the prompts for the palette', () => {
+    const prompts = [{ section: 'Follow-ups', text: 'yes, continue' }];
+    handle({ type: 'prompts', prompts, error: null });
+    expect(state.prompts).toEqual(prompts);
+  });
+
+  it('says why a prompt could not be pasted, and nothing when it was', () => {
+    handle({ type: 'sent', id: 'a', ok: true, message: 'Pasted 13 characters into its terminal, not submitted.' });
+    expect(showNotice).not.toHaveBeenCalled();
+    handle({ type: 'sent', id: 'a', ok: false, message: 'That workspace has no running terminal.' });
+    expect(showNotice).toHaveBeenCalledWith('That workspace has no running terminal.');
+  });
+
   it('passes timeline, activity, updates, the other git answers, PR threads and sessions through whole', () => {
     const messages = [
       { type: 'timeline', id: 'a', entries: [], error: null },
