@@ -57,7 +57,12 @@ followAppearance((theme) => {
 let handleMessage: (message: ControlToClient) => void = () => {};
 const control = connectControl(
   (message) => handleMessage(message),
-  (connected) => (connected ? notices.show(null) : notices.showOffline()),
+  (connected) => {
+    if (!connected) return notices.showOffline();
+    notices.show(null);
+    // The palette offers the saved prompts, so they are wanted before New workspace first asks for them.
+    control.send({ type: 'listPrompts' });
+  },
 );
 const send = control.send.bind(control);
 const here = () => ({ windowId: state.windowId, workspace: state.current() });

@@ -30,6 +30,8 @@ export interface PaletteItemsOptions {
 /** Everything the command palette offers: actions, then each workspace, saved prompt, ticket, archived workspace and review request. */
 export function createPaletteItems({ state, send, creator, tools, activity, settings, git, workspaceList, openWorkspace, startReview }: PaletteItemsOptions) {
   return function paletteItems(): PaletteItem[] {
+    // The notes are read when asked for, so the answer brings an edit to them into the next open.
+    send({ type: 'listPrompts' });
     const shown = state.current();
     const items: PaletteItem[] = [
       { kind: 'Action', label: 'New workspace', hint: 'Start a workspace', run: () => creator.show() },

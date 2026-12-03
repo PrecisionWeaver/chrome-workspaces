@@ -99,6 +99,11 @@ describe('what is listed', () => {
     expect(items().find((item) => item.label === 'yes, continue')!.hint).toBe('Follow-ups · insert into acme/a');
   });
 
+  it('asks for the prompts notes again each time, so an edit to them shows on the next open', () => {
+    items();
+    expect(deps.send).toHaveBeenCalledWith({ type: 'listPrompts' });
+  });
+
   it('offers no prompts when no workspace is in view', () => {
     state.workspaces = [ws('a', { windowId: null })];
     state.prompts = [{ section: 'Follow-ups', text: 'yes, continue' }];
