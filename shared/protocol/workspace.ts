@@ -79,6 +79,16 @@ export interface Prompt {
   text: string;
 }
 
+/** A slash command or skill claude offers in a workspace's directory, from a plugin, `~/.claude` or the project's `.claude`. */
+export interface SlashCommand {
+  /** What follows the slash when typed: `ai-tooling:quest` for a plugin's, `deploy` for one of your own. */
+  name: string;
+  kind: 'command' | 'skill';
+  description: string;
+  /** The arguments it takes, as its frontmatter writes them; empty when it says nothing. */
+  argumentHint: string;
+}
+
 /** A git repo that a new workspace can start in. */
 export interface Repo {
   name: string;

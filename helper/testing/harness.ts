@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { git as runGit } from './git';
 import { PROTOCOL, TOKEN_PROTOCOL_PREFIX, type ControlToClient } from '../../shared/protocol/protocol';
-import type { PastSession, Prompt, Repo, WaitingOn, WorkspaceStatus } from '../../shared/protocol/workspace';
+import type { PastSession, Prompt, Repo, SlashCommand, WaitingOn, WorkspaceStatus } from '../../shared/protocol/workspace';
 import type { ReviewRequest } from '../../shared/protocol/pull-requests';
 import { createApi } from '../src/transport/api';
 import { readActivity } from '../src/claude/activity';
@@ -38,6 +38,8 @@ export interface Harness {
   prompts: Prompt[];
   /** When set, reading prompts fails with this message. */
   promptsError: string | null;
+  /** What the fake reader finds in each directory; tests set it. */
+  slashCommands: Record<string, SlashCommand[]>;
   teamTemplates: Template[];
   templatesError: string | null;
   repoDirs: Record<string, string>;
@@ -90,6 +92,7 @@ export async function startHarness(): Promise<Harness> {
     reviewRefreshes: 0,
     prompts: [] as Prompt[],
     promptsError: null as string | null,
+    slashCommands: {} as Record<string, SlashCommand[]>,
     teamTemplates: [] as Template[],
     templatesError: null as string | null,
     repoDirs: {} as Record<string, string>,
@@ -185,6 +188,7 @@ export async function startHarness(): Promise<Harness> {
     waiting,
     reviews,
     prompts,
+    slashCommands: (cwd) => fakes.slashCommands[cwd] ?? [],
     templates,
     prDetails,
     prThreads: async (parts) => {

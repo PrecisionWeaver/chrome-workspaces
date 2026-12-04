@@ -25,6 +25,7 @@ import { writeHooksFile } from './claude/hooks-config';
 import { readPlanUsage } from './claude/plan-usage';
 import { GH_BRANCH_PR, GH_PR_CREATE, GH_PR_DETAILS, GH_PR_THREADS, PR_THREADS_QUERY } from './git/pr-details';
 import { readAllPrompts } from './store/prompts';
+import { readSlashCommands } from './claude/slash-commands';
 import { readTemplatesFile } from './store/templates-file';
 import { createGitService } from './git/git';
 import { createGh, newPullRequestUrl } from './git/gh';
@@ -173,6 +174,7 @@ const control = new ControlHub({
   waiting,
   reviews,
   prompts,
+  slashCommands: (cwd) => readSlashCommands(cwd, join(homedir(), '.claude')),
   templates,
   prDetails,
   prThreads,

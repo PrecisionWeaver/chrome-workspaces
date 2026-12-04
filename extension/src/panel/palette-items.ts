@@ -2,7 +2,7 @@ import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { Workspace } from '../../../shared/protocol/workspace';
 import type { ReviewRequest } from '../../../shared/protocol/pull-requests';
 import { ticketUrl } from '../../../shared/lib/jira';
-import { fillPrompt } from '../../../shared/workspaces/prompts';
+import { commandText, fillPrompt } from '../../../shared/workspaces/prompts';
 import { statusLabel } from '../../../shared/workspaces/attention';
 import type { ActivitySection } from '../activity/activity-section';
 import type { CreateView } from '../create/create-view';
@@ -15,7 +15,7 @@ import type { WorkspaceList } from '../workspace-list/workspace-list';
 import type { PanelState } from './state';
 
 export interface PaletteItemsOptions {
-  state: Pick<PanelState, 'workspaces' | 'statuses' | 'waiting' | 'history' | 'prompts' | 'reviews' | 'jiraBase' | 'current'>;
+  state: Pick<PanelState, 'workspaces' | 'statuses' | 'waiting' | 'history' | 'prompts' | 'commands' | 'reviews' | 'jiraBase' | 'current'>;
   send: (message: ControlToHelper) => void;
   creator: Pick<CreateView, 'show'>;
   tools: Pick<ToolView, 'show' | 'showShell'>;
@@ -27,12 +27,14 @@ export interface PaletteItemsOptions {
   startReview: (review: ReviewRequest) => void;
 }
 
-/** Everything the command palette offers: actions, then each workspace, saved prompt, ticket, archived workspace and review request. */
+/** Everything the command palette offers: actions, then each workspace, saved prompt, slash command, ticket, archived workspace and review request. */
 export function createPaletteItems({ state, send, creator, tools, activity, settings, git, workspaceList, openWorkspace, startReview }: PaletteItemsOptions) {
   return function paletteItems(): PaletteItem[] {
     // The notes are read when asked for, so the answer brings an edit to them into the next open.
     send({ type: 'listPrompts' });
     const shown = state.current();
+    // Asked again on every open, as the prompts are, so a plugin installed or updated since shows on the next.
+    if (shown) send({ type: 'listCommands', id: shown.id });
     const items: PaletteItem[] = [
       { kind: 'Action', label: 'New workspace', hint: 'Start a workspace', run: () => creator.show() },
       { kind: 'Action', label: 'Terminal', hint: 'A plain shell, not tied to a workspace', run: () => tools.show('shell') },
@@ -76,6 +78,14 @@ export function createPaletteItems({ state, send, creator, tools, activity, sett
           label: prompt.text,
           hint: `${prompt.section} · insert into ${shown.name}`,
           run: () => send({ type: 'sendText', id: shown.id, text: fillPrompt(prompt.text, { prUrl: shown.pr, ticket: shown.ticket }) }),
+        });
+      }
+      for (const command of state.commands[shown.id] ?? []) {
+        items.push({
+          kind: command.kind === 'command' ? 'Command' : 'Skill',
+          label: `/${command.name}`,
+          hint: command.description || command.argumentHint,
+          run: () => send({ type: 'sendText', id: shown.id, text: commandText(command.name, command.argumentHint, { prUrl: shown.pr, ticket: shown.ticket }) }),
         });
       }
     }

@@ -1,4 +1,4 @@
-import type { HistoryEntry, Prompt, WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
+import type { HistoryEntry, Prompt, SlashCommand, WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { ReviewsState } from '../../../shared/protocol/pull-requests';
 import { select, shownIn, type Selection } from '../background/selection';
 import { showOnly } from '../background/windows';
@@ -14,6 +14,8 @@ export interface PanelState {
   history: HistoryEntry[];
   /** The saved prompts from the prompts notes, which the palette offers to paste into the workspace in view. */
   prompts: Prompt[];
+  /** The slash commands and skills claude offers in each workspace's directory, by workspace id, for the palette. */
+  commands: Record<string, SlashCommand[]>;
   /** The Jira site from the config, learned from the system snapshot; null hides every ticket link. */
   jiraBase: string | null;
   /** Which workspace this window shows when it holds several; chosen from the list, or by the tab being worked in. */
@@ -38,6 +40,7 @@ export function createPanelState(): PanelState {
     reviews: { items: [], error: null, fetchedAt: null, refreshing: false },
     history: [],
     prompts: [],
+    commands: {},
     jiraBase: null,
     selection: {},
     current() {

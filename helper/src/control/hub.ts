@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 import type { ActivityItem } from '../../../shared/sessions/activity';
 import { workspaceShellSession } from '../../../shared/protocol/protocol';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
-import type { PastSession, Prompt, Repo, WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
+import type { PastSession, Prompt, Repo, SlashCommand, WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { ReviewsState } from '../../../shared/protocol/pull-requests';
 import type { ConfigEdit, ConfigEditValues } from '../../../shared/protocol/system';
 import type { SaveResult } from '../platform/config-edit';
@@ -35,6 +35,8 @@ export interface ControlHubOptions {
   reviews: ReviewSource;
   /** Throws when the prompts file cannot be read. */
   prompts: () => Prompt[];
+  /** The slash commands and skills claude offers in a directory. */
+  slashCommands: (cwd: string) => SlashCommand[];
   /** The team's templates; throws when their file cannot be read. */
   templates: () => Template[];
   /** Raw `gh pr view` JSON for a PR url. */
@@ -265,6 +267,23 @@ export class ControlHub implements HubContext {
           this.listing(this.options.prompts, [], (prompts, error) => ({ type: 'prompts', prompts, error })),
         );
         break;
+      case 'listCommands': {
+        const { id } = message;
+        const workspace = store.get(id);
+        const cwd = workspace ? (this.options.workingDir(id) ?? workspace.cwd) : null;
+        this.sendTo(
+          ws,
+          this.listing(
+            () => {
+              if (cwd === null) throw new Error('No such workspace.');
+              return this.options.slashCommands(cwd);
+            },
+            [],
+            (commands, error) => ({ type: 'commands', id, commands, error }),
+          ),
+        );
+        break;
+      }
       case 'listTemplates':
         this.sendTo(
           ws,

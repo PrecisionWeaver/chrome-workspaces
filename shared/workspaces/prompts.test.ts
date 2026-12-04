@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillPrompt } from './prompts';
+import { commandText, fillPrompt } from './prompts';
 
 describe('fillPrompt', () => {
   const text = '/code-review max PR-URL for PROJ-XXX, ask NAME';
@@ -26,5 +26,22 @@ describe('fillPrompt', () => {
       '/code-review - PROJ-9 - go/no-go @ https://github.com/acme/web-app/pull/482, see also https://github.com/acme/web-app/pull/12',
     );
     expect(fillPrompt(text, { prUrl: null, ticket: null })).toBe(text);
+  });
+});
+
+describe('commandText', () => {
+  const values = { prUrl: 'https://github.com/acme/app/pull/7', ticket: 'PROJ-123' };
+
+  it('fills a first argument that asks for a ticket or a pull request link', () => {
+    expect(commandText('acme-kit:quest', '<TICKET> [--base <branch>]', values)).toBe('/acme-kit:quest PROJ-123');
+    expect(commandText('refine-ticket', '<TICKET-or-fragment> [--update]', values)).toBe('/refine-ticket PROJ-123');
+    expect(commandText('pr-review', '<PR#|URL> [--comments]', values)).toBe('/pr-review https://github.com/acme/app/pull/7');
+  });
+
+  it('leaves a space to type after, when there is nothing to fill or nothing known', () => {
+    expect(commandText('pr-comments', '<PR#> [--apply]', values)).toBe('/pr-comments ');
+    expect(commandText('commit', '[message-intent]', values)).toBe('/commit ');
+    expect(commandText('deploy', '', values)).toBe('/deploy ');
+    expect(commandText('quest', '<TICKET>', { prUrl: null, ticket: null })).toBe('/quest ');
   });
 });
