@@ -306,6 +306,30 @@ describe('control channel', () => {
     ws.close();
   });
 
+  it('answers listCommands with what claude offers where the workspace works, following it into a worktree', async () => {
+    const workspace = h.store.create({ name: 'w', cwd: h.defaultCwd });
+    const ship = { name: 'acme-kit:ship', kind: 'command' as const, description: 'Ship it.', argumentHint: '<PROJ-123>' };
+    const tree = join(h.defaultCwd, '.worktrees', 'feat-x');
+    h.slashCommands[h.defaultCwd] = [ship];
+    h.slashCommands[tree] = [{ ...ship, name: 'acme-kit:quest' }];
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    const replies = () => messages.filter((m) => m.type === 'commands');
+    ws.send(JSON.stringify({ type: 'listCommands', id: workspace.id }));
+    await waitFor(() => replies().length === 1);
+    expect(replies()[0]).toEqual({ type: 'commands', id: workspace.id, commands: [ship], error: null });
+
+    h.workingDirs[workspace.id] = tree;
+    ws.send(JSON.stringify({ type: 'listCommands', id: workspace.id }));
+    await waitFor(() => replies().length === 2);
+    expect(replies()[1]).toMatchObject({ commands: [{ name: 'acme-kit:quest' }] });
+
+    ws.send(JSON.stringify({ type: 'listCommands', id: 'gone' }));
+    await waitFor(() => replies().length === 3);
+    expect(replies()[2]).toEqual({ type: 'commands', id: 'gone', commands: [], error: 'No such workspace.' });
+    ws.close();
+  });
+
   it('answers listPrompts to the asking client only, reporting read errors', async () => {
     h.prompts.push({ section: 'Reviews', text: '/code-review PR-URL' });
     const asker = connectControl(h);

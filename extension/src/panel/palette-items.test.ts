@@ -104,10 +104,31 @@ describe('what is listed', () => {
     expect(deps.send).toHaveBeenCalledWith({ type: 'listPrompts' });
   });
 
-  it('offers no prompts when no workspace is in view', () => {
+  it('offers no prompts or commands when no workspace is in view', () => {
     state.workspaces = [ws('a', { windowId: null })];
     state.prompts = [{ section: 'Follow-ups', text: 'yes, continue' }];
-    expect(labels().filter((label) => label.startsWith('Prompt'))).toEqual([]);
+    state.commands = { a: [{ name: 'deploy', kind: 'skill', description: '', argumentHint: '' }] };
+    expect(labels().filter((label) => /^(Prompt|Command|Skill)/.test(label))).toEqual([]);
+    expect(deps.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'listCommands' }));
+  });
+
+  it('lists the slash commands and skills of the workspace in view after its prompts, asking for them again each time', () => {
+    state.workspaces = [ws('a'), ws('b', { windowId: null })];
+    state.prompts = [{ section: 'Follow-ups', text: 'yes, continue' }];
+    state.commands = {
+      a: [
+        { name: 'acme-kit:quest', kind: 'command', description: 'Run one ticket.', argumentHint: '<TICKET>' },
+        { name: 'acme-kit:commit', kind: 'command', description: '', argumentHint: '[message-intent]' },
+        { name: 'acme-kit:pest', kind: 'skill', description: 'Use when writing tests.', argumentHint: '' },
+      ],
+      b: [{ name: 'other', kind: 'command', description: '', argumentHint: '' }],
+    };
+    expect(labels().slice(11, 15)).toEqual(['Prompt: yes, continue', 'Command: /acme-kit:quest', 'Command: /acme-kit:commit', 'Skill: /acme-kit:pest']);
+    expect(labels()).not.toContain('Command: /other');
+    const hints = Object.fromEntries(items().map((item) => [item.label, item.hint]));
+    expect(hints['/acme-kit:quest']).toBe('Run one ticket.');
+    expect(hints['/acme-kit:commit']).toBe('[message-intent]');
+    expect(deps.send).toHaveBeenCalledWith({ type: 'listCommands', id: 'a' });
   });
 
   it('offers to expand the list once it is collapsed', () => {
@@ -142,6 +163,20 @@ describe('running an item', () => {
     state.prompts = [{ section: 'Reviews', text: '/code-review PROJ-XXX PR-URL' }];
     run('/code-review PROJ-XXX PR-URL');
     expect(deps.send).toHaveBeenCalledWith({ type: 'sendText', id: 'a', text: '/code-review PROJ-123 https://github.com/acme/app/pull/12' });
+  });
+
+  it('pastes a slash command into the workspace in view, with its ticket when it asks for one', () => {
+    state.workspaces = [ws('a', { ticket: 'PROJ-123' })];
+    state.commands = {
+      a: [
+        { name: 'acme-kit:quest', kind: 'command', description: '', argumentHint: '<TICKET> [--thorough]' },
+        { name: 'acme-kit:pest', kind: 'skill', description: '', argumentHint: '' },
+      ],
+    };
+    run('/acme-kit:quest');
+    expect(deps.send).toHaveBeenCalledWith({ type: 'sendText', id: 'a', text: '/acme-kit:quest PROJ-123' });
+    run('/acme-kit:pest');
+    expect(deps.send).toHaveBeenCalledWith({ type: 'sendText', id: 'a', text: '/acme-kit:pest ' });
   });
 
   it('collapses the list through its button', () => {

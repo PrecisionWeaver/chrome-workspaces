@@ -89,6 +89,13 @@ describe('routing', () => {
     expect(state.prompts).toEqual(prompts);
   });
 
+  it('keeps each workspace’s slash commands for the palette', () => {
+    const commands = [{ name: 'acme-kit:quest', kind: 'command' as const, description: '', argumentHint: '<TICKET>' }];
+    handle({ type: 'commands', id: 'a', commands, error: null });
+    handle({ type: 'commands', id: 'b', commands: [], error: 'No such workspace.' });
+    expect(state.commands).toEqual({ a: commands, b: [] });
+  });
+
   it('says why a prompt could not be pasted, and nothing when it was', () => {
     handle({ type: 'sent', id: 'a', ok: true, message: 'Pasted 13 characters into its terminal, not submitted.' });
     expect(showNotice).not.toHaveBeenCalled();

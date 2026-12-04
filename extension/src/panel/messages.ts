@@ -40,6 +40,7 @@ export function createMessageHandler({ state, views, session, showNotice, render
       state.prompts = message.prompts;
       creator.setPrompts(message.prompts, message.error);
     }
+    if (message.type === 'commands') state.commands[message.id] = message.commands;
     // A prompt pasted from the palette shows in the terminal; only a failure needs saying.
     if (message.type === 'sent' && !message.ok) showNotice(message.message);
     if (message.type === 'templates') creator.setTemplates(message.templates, message.error);

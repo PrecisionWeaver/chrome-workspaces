@@ -62,6 +62,8 @@ const control = connectControl(
     notices.show(null);
     // The palette offers the saved prompts, so they are wanted before New workspace first asks for them.
     control.send({ type: 'listPrompts' });
+    const shown = state.current();
+    if (shown) control.send({ type: 'listCommands', id: shown.id });
   },
 );
 const send = control.send.bind(control);
@@ -154,6 +156,8 @@ function render(): void {
   workspaceList.render();
   launcher.renderReviews(state.reviews, state.workspaces);
   const workspace = state.current();
+  // The palette reads them when it opens, so they are fetched as soon as a workspace is shown.
+  if (workspace && workspace.id !== shownId) send({ type: 'listCommands', id: workspace.id });
   // Switching workspaces returns to the terminal: the new-workspace, review and diff views are left behind.
   if (shownId !== undefined && workspace?.id !== shownId) {
     shownId = workspace?.id;

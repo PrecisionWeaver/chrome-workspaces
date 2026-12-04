@@ -15,3 +15,13 @@ export function fillPrompt(text: string, { prUrl, ticket }: PromptValues): strin
   if (ticket) filled = filled.replace(/\b[A-Z][A-Z0-9]*-XXX(?![\w-])/g, () => ticket);
   return filled;
 }
+
+/**
+ * A slash command as it is pasted: `/name ` and, when its first argument asks for a ticket (`<TICKET>`) or a pull request
+ * link (`<PR#|URL>`) and the workspace has one, that, so `/quest` arrives as `/quest PROJ-123`.
+ */
+export function commandText(name: string, argumentHint: string, { prUrl, ticket }: PromptValues): string {
+  const first = argumentHint.match(/^\s*<([^>]*)>/)?.[1] ?? '';
+  const value = /TICKET/i.test(first) ? ticket : /URL/i.test(first) ? prUrl : null;
+  return value ? `/${name} ${value}` : `/${name} `;
+}

@@ -4,7 +4,7 @@ import type { TimelineEvent } from '../sessions/timeline';
 import type { BranchPr, GitBranch, GitCommitFile, GitCompare, GitResultAction, GitState } from './git';
 import type { PrDetails, PrThread, ReviewsState } from './pull-requests';
 import type { ConfigEdit, ConfigEditValues, SystemSnapshot, UpdateStatus } from './system';
-import type { HistoryEntry, PastSession, Prompt, Repo, WaitingOn, Workspace, WorkspaceColor, WorkspaceStatus } from './workspace';
+import type { HistoryEntry, PastSession, Prompt, Repo, SlashCommand, WaitingOn, Workspace, WorkspaceColor, WorkspaceStatus } from './workspace';
 
 // The messages the helper and the extension exchange, and the constants both sides agree on; the data they carry is in the files beside this one.
 // Shared by the helper and the extension bundle — keep this free of Node imports.
@@ -79,6 +79,8 @@ export type ControlToClient =
   | { type: 'browser'; id: string; at: number }
   /** Reply to `listPrompts`, sent only to the client that asked. */
   | { type: 'prompts'; prompts: Prompt[]; error: string | null }
+  /** Reply to `listCommands`, sent only to the client that asked. */
+  | { type: 'commands'; id: string; commands: SlashCommand[]; error: string | null }
   /** The team's templates from `templatesFile`, read-only in the panel. */
   | { type: 'templates'; templates: Template[]; error: string | null }
   /** Recently removed workspaces, newest first; sent on connect and whenever they change. */
@@ -166,6 +168,8 @@ export type ControlToHelper =
   /** Ends the workspace's terminal and starts it again on this earlier session. */
   | { type: 'resumeSession'; id: string; sessionId: string }
   | { type: 'listPrompts' }
+  /** The slash commands and skills claude offers in the workspace's directory. */
+  | { type: 'listCommands'; id: string }
   | { type: 'listTemplates' }
   | { type: 'listRepos' }
   /** A snapshot of the helper, the workspaces' sessions and their processes. */

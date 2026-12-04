@@ -227,6 +227,7 @@ const CONTROL_SAMPLES: { [T in ControlToHelper['type']]: Extract<ControlToHelper
   listSessions: { type: 'listSessions', id: WS },
   resumeSession: { type: 'resumeSession', id: WS, sessionId: '11111111-2222-3333-4444-555555555555' },
   listPrompts: { type: 'listPrompts' },
+  listCommands: { type: 'listCommands', id: WS },
   listTemplates: { type: 'listTemplates' },
   listRepos: { type: 'listRepos' },
   system: { type: 'system' },
