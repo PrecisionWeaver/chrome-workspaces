@@ -23,16 +23,19 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('preferencesCard', () => {
-  it('shows the bound shortcut, or says there is none, with a way to change it', () => {
-    expect(preferencesCard(handle, '⌘⇧Y').textContent).toContain('⌘⇧Y');
-    const card = preferencesCard(handle, '');
-    expect(card.textContent).toContain('not bound');
+  it('lists each shortcut, or says there is none, with one way to change them', () => {
+    const bound = preferencesCard(handle, { 'next-workspace': '⌘⇧Y', 'focus-panel': '⌘⇧K' });
+    expect(bound.textContent).toContain('Next workspace⌘⇧Y');
+    expect(bound.textContent).toContain('Focus the panel⌘⇧K');
+    const card = preferencesCard(handle, {});
+    expect(card.textContent?.match(/not bound/g)).toHaveLength(4);
+    expect(card.querySelectorAll('.kv button')).toHaveLength(1);
     (card.querySelector('.kv button') as HTMLButtonElement).click();
     expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome://extensions/shortcuts' });
   });
 
   it('saves a theme, a density and the notifications switch as each is changed', () => {
-    const card = preferencesCard(handle, '');
+    const card = preferencesCard(handle, {});
     const selects = [...card.querySelectorAll<HTMLSelectElement>('select')];
     selects[0]!.value = 'light';
     selects[0]!.dispatchEvent(new Event('change'));
@@ -46,7 +49,7 @@ describe('preferencesCard', () => {
 
   it('starts each control from the saved value', () => {
     prefs = { ...prefs, theme: 'dark', density: 'compact', notify: true };
-    const card = preferencesCard(handle, '');
+    const card = preferencesCard(handle, {});
     const selects = [...card.querySelectorAll<HTMLSelectElement>('select')];
     expect(selects.map((select) => select.value)).toEqual(['dark', 'compact']);
     expect(card.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
