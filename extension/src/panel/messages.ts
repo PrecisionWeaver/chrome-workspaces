@@ -6,6 +6,7 @@ import type { SettingsView } from '../settings/settings-view';
 import type { GitView } from '../source-control/git-view';
 import { $, el } from '../ui/dom';
 import { formatCpu, formatKb, formatUsageShort, resourceTitle, resourceTotal } from '../ui/format';
+import type { Tiling } from '../tiling/tiling';
 import type { WorkspaceList } from '../workspace-list/workspace-list';
 import type { SessionAttachment } from './attach';
 import type { PanelState } from './state';
@@ -26,13 +27,14 @@ export interface MessageHandlerOptions {
   state: PanelState;
   views: MessageViews;
   session: Pick<SessionAttachment, 'attachedId' | 'detach'>;
+  tiling: Pick<Tiling, 'workspacesChanged'>;
   showNotice: (text: string) => void;
   /** Redraws the panel after a change to the state. */
   render: () => void;
 }
 
 /** Routes each message from the helper's control connection to the view it is for, and keeps the state current. */
-export function createMessageHandler({ state, views, session, showNotice, render }: MessageHandlerOptions): (message: ControlToClient) => void {
+export function createMessageHandler({ state, views, session, tiling, showNotice, render }: MessageHandlerOptions): (message: ControlToClient) => void {
   const { creator, git, settings, activity, workspaceList } = views;
 
   return (message) => {
@@ -92,6 +94,8 @@ export function createMessageHandler({ state, views, session, showNotice, render
     // Claude starting or finishing work means files likely changed.
     if (shown && state.statuses[shown.id] !== wasStatus) git.refresh();
     state.reviews = message.reviews;
+    // Panes of workspaces that are gone close, and a copy that was asked for is placed.
+    tiling.workspacesChanged();
     render();
   };
 }

@@ -38,6 +38,7 @@ const views = {
   workspaceList: { render: vi.fn(), showSessions: vi.fn() },
 };
 const session = { attachedId: () => attachedId, detach: vi.fn() };
+const tiling = { workspacesChanged: vi.fn() };
 const showNotice = vi.fn();
 const render = vi.fn();
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -58,13 +59,14 @@ beforeEach(() => {
   for (const view of Object.values(views)) for (const fn of Object.values(view)) if (typeof fn === 'function') fn.mockClear();
   views.settings.warningCount = 0;
   views.settings.setupRemaining = 0;
+  tiling.workspacesChanged.mockClear();
   session.detach.mockClear();
   showNotice.mockClear();
   render.mockClear();
   attachedId = null;
   state = createPanelState();
   state.windowId = windowId;
-  handle = createMessageHandler({ state, views, session, showNotice, render });
+  handle = createMessageHandler({ state, views, session, tiling, showNotice, render });
 });
 
 describe('routing', () => {
@@ -152,6 +154,17 @@ describe('a state message', () => {
     expect(state.statuses).toEqual({ a: 'working' });
     expect(state.reviews).toBe(REVIEWS);
     expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the tiled layout drop panes for workspaces that are gone, once the list is kept and before redrawing', () => {
+    tiling.workspacesChanged.mockImplementation(() => {
+      expect(state.workspaces).toEqual([ws('a'), ws('b')]);
+      expect(render).not.toHaveBeenCalled();
+    });
+    handle(stateMessage([ws('a'), ws('b')]));
+    expect(tiling.workspacesChanged).toHaveBeenCalledTimes(1);
+    expect(render).toHaveBeenCalledTimes(1);
+    tiling.workspacesChanged.mockReset();
   });
 
   it('notices a workspace joining this window', () => {

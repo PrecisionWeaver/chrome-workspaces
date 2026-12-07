@@ -266,3 +266,34 @@ export function focusNeighbour(layout: Layout, edge: Edge): Layout {
   }
   return best ? focus(layout, best.id) : layout;
 }
+
+function parseNode(value: unknown): Node | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const node = value as Record<string, unknown>;
+  if (node.kind === 'leaf') return typeof node.id === 'string' && node.id !== '' ? { kind: 'leaf', id: node.id } : null;
+  if (node.kind !== 'split' || (node.direction !== 'row' && node.direction !== 'column')) return null;
+  if (!Array.isArray(node.children) || !Array.isArray(node.sizes) || !node.sizes.every((size) => typeof size === 'number')) return null;
+  const children = node.children.map(parseNode);
+  if (children.some((child) => child === null)) return null;
+  return { kind: 'split', direction: node.direction, sizes: node.sizes as number[], children: children as Node[] };
+}
+
+/** A layout read back from storage, or null when what was stored is not a layout that keeps the invariants. */
+export function parseLayout(value: unknown): Layout | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const stored = value as Record<string, unknown>;
+  if (stored.focused !== null && typeof stored.focused !== 'string') return null;
+  const root = stored.root === null ? null : parseNode(stored.root);
+  if (stored.root !== null && root === null) return null;
+  const layout: Layout = { root, focused: stored.focused };
+  return isValidLayout(layout) ? layout : null;
+}
+
+/**
+ * The edge of a pane that a point inside it is nearest, for dropping a dragged pane or workspace on it;
+ * `allowed` limits the choice (the side panel only stacks, so it allows top and bottom), and a tie goes to the first.
+ */
+export function edgeAt(x: number, y: number, width: number, height: number, allowed: readonly Edge[] = ['left', 'right', 'top', 'bottom']): Edge {
+  const distance: Record<Edge, number> = { left: x / width, right: (width - x) / width, top: y / height, bottom: (height - y) / height };
+  return allowed.reduce((best, edge) => (distance[edge] < distance[best] ? edge : best));
+}

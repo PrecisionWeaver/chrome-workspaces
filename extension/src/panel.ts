@@ -15,6 +15,7 @@ import { attachFileDrop } from './create/file-drop';
 import { createSessionAttachment } from './panel/attach';
 import { createMessageHandler } from './panel/messages';
 import { createNotices } from './panel/notices';
+import { attachWorkspaceDrop, createPanelTiling } from './panel/panel-tiling';
 import { createPaletteItems } from './panel/palette-items';
 import { createPicker } from './panel/picker';
 import { createPanelState } from './panel/state';
@@ -52,6 +53,7 @@ const session = createSessionAttachment({ terminal, terminalEl, windowId: () => 
 followAppearance((theme) => {
   term.options.theme = terminalTheme(theme);
   tools.setTheme(terminalTheme(theme));
+  tiling.setTheme(terminalTheme(theme));
 });
 
 // The views the handler routes to are built below, with the connection's own send.
@@ -69,6 +71,18 @@ const control = connectControl(
 );
 const send = control.send.bind(control);
 const here = () => ({ windowId: state.windowId, workspace: state.current() });
+
+// ---- tiled workspaces ----
+
+const tilesEl = $<HTMLDivElement>('tiles');
+const { tiling, duplicateWorkspace, showBeside, openInGrid } = createPanelTiling({
+  container: tilesEl,
+  main: $<HTMLElement>('main'),
+  state,
+  send,
+  notice: notices.show,
+  render,
+});
 // Review requests start a workspace through the same new-workspace view as the + button.
 /** Opens the new-workspace view for a review request, and its PR in a normal tab outside the current workspace's group. */
 function startReview(review: ReviewRequest): void {
@@ -157,6 +171,9 @@ function render(): void {
   workspaceList.render();
   launcher.renderReviews(state.reviews, state.workspaces);
   const workspace = state.current();
+  // Picking a workspace that has a pane moves focus to it. Only a new selection does, so a pane focused for a workspace in another window keeps it.
+  if (workspace && workspace.id !== shownId && tiling.tiled) tiling.select(workspace.id);
+  const tiled = tiling.tiled;
   // The palette reads them when it opens, so they are fetched as soon as a workspace is shown.
   if (workspace && workspace.id !== shownId) send({ type: 'listCommands', id: workspace.id });
   // Switching workspaces returns to the terminal: the new-workspace, review and diff views are left behind.
@@ -172,14 +189,19 @@ function render(): void {
   // Closing a view over the terminal hands the keyboard back to claude.
   const closed = overlayShown && !overlay;
   overlayShown = overlay;
-  pickerEl.hidden = overlay || workspace !== undefined;
-  terminalEl.hidden = overlay || workspace === undefined;
+  pickerEl.hidden = overlay || workspace !== undefined || tiled;
+  terminalEl.hidden = overlay || workspace === undefined || tiled;
+  tilesEl.hidden = overlay || !tiled;
   if (closed && !terminalEl.hidden) term.focus();
-  if (workspace) session.attach(workspace);
+  if (closed && !tilesEl.hidden) tiling.focusTerminal();
+  // Panes attach to their own sessions, so the panel's single terminal lets go of its: two views of one session would fight over its size.
+  if (tiled) session.detach();
+  else if (workspace) session.attach(workspace);
   else {
     session.detach();
     if (!overlay) void picker.render();
   }
+  tiling.render(tiled);
 }
 
 const workspaceList = createWorkspaceList({
@@ -191,6 +213,8 @@ const workspaceList = createWorkspaceList({
   open: openWorkspace,
   openShell: (ws) => tools.showShell(ws),
   popOut: (ws) => void openPopout(ws.id),
+  duplicate: duplicateWorkspace,
+  showBeside,
   onReselect: () => {
     creator.close();
     git.close();
@@ -229,6 +253,9 @@ attachFileDrop(terminalEl, {
   notice: notices.show,
 });
 
+// Dragging a workspace from the list onto the terminal shows it beside the one in view.
+attachWorkspaceDrop(terminalEl, () => state.workspaces, showBeside);
+
 term.attachCustomKeyEventHandler((event) => {
   // ⌘K / Ctrl+K is the palette's, even while the terminal has focus: the terminal ignores it, and the
   // same keypress then reaches the page-level handler below, which opens the palette. Opening it here as
@@ -249,6 +276,7 @@ handleMessage = createMessageHandler({
   state,
   views: { creator, git, settings, activity, workspaceList },
   session,
+  tiling,
   showNotice: notices.show,
   render,
 });
@@ -260,8 +288,22 @@ setInterval(() => {
 }, 15_000);
 send({ type: 'system' });
 
-const palette = createPalette(createPaletteItems({ state, send, creator, tools, activity, settings, git, workspaceList, openWorkspace, startReview }), () =>
-  terminalEl.hidden ? undefined : term.focus(),
+const palette = createPalette(
+  createPaletteItems({
+    state,
+    send,
+    creator,
+    tools,
+    activity,
+    settings,
+    git,
+    workspaceList,
+    openWorkspace,
+    duplicate: duplicateWorkspace,
+    openGrid: openInGrid,
+    startReview,
+  }),
+  () => (tilesEl.hidden ? (terminalEl.hidden ? undefined : term.focus()) : tiling.focusTerminal()),
 );
 // Outside the terminal the same shortcut works anywhere in the panel.
 document.addEventListener('keydown', (event) => {
@@ -279,12 +321,20 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     term.focus();
   }
+  if (isShortcut(event, 'i') && !tilesEl.hidden) {
+    event.preventDefault();
+    tiling.focusTerminal();
+  }
 });
 
 // From the page, or straight after switching to Chrome: the terminal when it is showing, else the workspace list.
 onFocusCommand(
   () => state.windowId,
-  () => (terminalEl.hidden ? document.querySelector<HTMLElement>('.ws[tabindex="0"], .ws')?.focus() : term.focus()),
+  () => {
+    if (!tilesEl.hidden) tiling.focusTerminal();
+    else if (terminalEl.hidden) document.querySelector<HTMLElement>('.ws[tabindex="0"], .ws')?.focus();
+    else term.focus();
+  },
 );
 
 makeSectionsResizable(session.fit);
@@ -292,5 +342,6 @@ makeSectionsResizable(session.fit);
 void chrome.windows.getCurrent().then((win) => {
   state.windowId = win.id;
   if (win.id !== undefined) followTabZoom(win.id);
+  void tiling.load();
   render();
 });

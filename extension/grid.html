@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Chrome Workspaces · Grid</title>
+    <link rel="stylesheet" href="xterm.css" />
+    <link rel="stylesheet" href="grid.css" />
+  </head>
+  <body>
+    <header id="bar">
+      <span id="title">Workspaces side by side</span>
+      <button type="button" id="add" title="Add a workspace to the grid">+ Add workspace</button>
+    </header>
+    <div id="empty">Add a workspace to start. Drag a pane's header onto another pane's edge to rearrange, and drag the dividers to resize.</div>
+    <div id="tiles" class="tiles"></div>
+    <script type="module" src="grid.js"></script>
+  </body>
+</html>

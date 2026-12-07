@@ -1,4 +1,5 @@
 import type { Workspace } from '../../../shared/protocol/workspace';
+import { WORKSPACE_DRAG } from '../tiling/drag-types';
 
 export interface WorkspaceDragOptions {
   /** The list as it is now, to find where a drop lands. */
@@ -32,6 +33,8 @@ export function createWorkspaceDrag({ workspaces, reorder, move, onEnd }: Worksp
         dragged = ws;
         item.classList.add('dragging');
         event.dataTransfer?.setData('text/plain', ws.name);
+        // A pane or the terminal can take the row too, to show the workspace beside the one in view.
+        event.dataTransfer?.setData(WORKSPACE_DRAG, ws.id);
         if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
       });
       item.addEventListener('dragover', (event) => {

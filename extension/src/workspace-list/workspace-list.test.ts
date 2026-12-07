@@ -59,6 +59,8 @@ async function build(overrides: Partial<WorkspaceListOptions> = {}) {
     open: (w) => actions('open', w.id),
     openShell: (w) => actions('openShell', w.id),
     popOut: (w) => actions('popOut', w.id),
+    duplicate: (w) => actions('duplicate', w.id),
+    showBeside: (w) => actions('showBeside', w.id),
     onReselect: () => actions('reselect'),
     reorder: (next) => {
       data.workspaces = next;
@@ -247,9 +249,30 @@ describe('the context menu', () => {
       'Archive & close tabs',
       'Rename',
       'Open a shell here',
+      'Duplicate',
       'Resume an earlier conversation…',
       'Switch to Code Mode',
     ]);
+  });
+
+  it('duplicates the workspace', async () => {
+    await openMenu(ws('a'));
+    menuButtons()
+      .find((b) => b.textContent === 'Duplicate')!
+      .click();
+    expect(actions).toHaveBeenCalledWith('duplicate', 'a');
+  });
+
+  it('offers to show another workspace beside the one in view, but not the one in view itself', async () => {
+    await build();
+    state([ws('a'), ws('b')]);
+    rows()[1]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    menuButtons()
+      .find((b) => b.textContent === 'Show beside current')!
+      .click();
+    expect(actions).toHaveBeenCalledWith('showBeside', 'b');
+    rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    expect(menuButtons().map((b) => b.textContent)).not.toContain('Show beside current');
   });
 
   it('offers only the mode a workspace is not in, and asks the helper to switch to it', async () => {

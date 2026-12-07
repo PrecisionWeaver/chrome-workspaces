@@ -18,6 +18,8 @@ const deps = {
   git: { refresh: vi.fn() },
   workspaceList: { restore: vi.fn() },
   openWorkspace: vi.fn(),
+  duplicate: vi.fn(),
+  openGrid: vi.fn(),
   startReview: vi.fn(),
 };
 const ws = (id: string, overrides = {}) => makeWorkspace({ id, name: `acme/${id}`, windowId, ...overrides });
@@ -47,6 +49,8 @@ describe('what is listed', () => {
       'Action: New workspace',
       'Action: Terminal',
       'Action: Shell in acme/a',
+      'Action: Duplicate acme/a',
+      'Action: Open in grid window',
       'Action: System monitor',
       'Action: Expand activity',
       'Action: Open settings',
@@ -64,6 +68,8 @@ describe('what is listed', () => {
   it('offers no shell in a workspace, and no ticket, when there is none', () => {
     state.workspaces = [ws('a', { ticket: 'PROJ-123', windowId: null })];
     expect(labels()).not.toContain('Action: Shell in acme/a');
+    expect(labels()).not.toContain('Action: Duplicate acme/a');
+    expect(labels()).toContain('Action: Open in grid window');
     expect(labels()).not.toContain('Ticket: PROJ-123 · acme/a');
     state.workspaces = [];
     expect(labels().filter((label) => label.startsWith('Workspace'))).toEqual([]);
@@ -95,7 +101,7 @@ describe('what is listed', () => {
       { section: 'Follow-ups', text: 'yes, continue' },
       { section: 'Reviews', text: '/code-review PR-URL' },
     ];
-    expect(labels().slice(9, 13)).toEqual(['Workspace: acme/a', 'Workspace: acme/b', 'Prompt: yes, continue', 'Prompt: /code-review PR-URL']);
+    expect(labels().slice(11, 15)).toEqual(['Workspace: acme/a', 'Workspace: acme/b', 'Prompt: yes, continue', 'Prompt: /code-review PR-URL']);
     expect(items().find((item) => item.label === 'yes, continue')!.hint).toBe('Follow-ups · insert into acme/a');
   });
 
@@ -123,7 +129,7 @@ describe('what is listed', () => {
       ],
       b: [{ name: 'other', kind: 'command', description: '', argumentHint: '' }],
     };
-    expect(labels().slice(11, 15)).toEqual(['Prompt: yes, continue', 'Command: /acme-kit:quest', 'Command: /acme-kit:commit', 'Skill: /acme-kit:pest']);
+    expect(labels().slice(13, 17)).toEqual(['Prompt: yes, continue', 'Command: /acme-kit:quest', 'Command: /acme-kit:commit', 'Skill: /acme-kit:pest']);
     expect(labels()).not.toContain('Command: /other');
     const hints = Object.fromEntries(items().map((item) => [item.label, item.hint]));
     expect(hints['/acme-kit:quest']).toBe('Run one ticket.');
@@ -156,6 +162,10 @@ describe('running an item', () => {
     expect(deps.send).toHaveBeenCalledWith({ type: 'refreshReviews' });
     run('Refresh source control');
     expect(deps.git.refresh).toHaveBeenCalled();
+    run('Duplicate acme/a');
+    expect(deps.duplicate).toHaveBeenCalledWith(state.workspaces[0]);
+    run('Open in grid window');
+    expect(deps.openGrid).toHaveBeenCalled();
   });
 
   it('pastes a prompt into the workspace in view, with its PR and ticket filled in', () => {

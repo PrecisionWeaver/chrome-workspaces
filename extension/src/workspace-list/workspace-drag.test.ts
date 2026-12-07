@@ -51,6 +51,8 @@ describe('dragging', () => {
     row('ws-a').dispatchEvent(start);
     expect(row('ws-a').classList.contains('dragging')).toBe(true);
     expect(start.dataTransfer.setData).toHaveBeenCalledWith('text/plain', 'ws-a');
+    // The row can be dropped on a pane or the terminal, which read the workspace from this.
+    expect(start.dataTransfer.setData).toHaveBeenCalledWith('application/x-cw-workspace', 'ws-a');
     expect(start.dataTransfer.effectAllowed).toBe('move');
     expect(drag.active).toBe(true);
   });

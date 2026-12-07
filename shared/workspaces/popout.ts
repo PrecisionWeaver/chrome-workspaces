@@ -26,3 +26,16 @@ export function findPopout<W extends { tabs?: { url?: string }[] }>(windows: W[]
   const wanted = popoutUrl(base, id);
   return windows.find((win) => win.tabs?.some((tab) => tab.url === wanted));
 }
+
+const GRID_PAGE = 'grid.html';
+
+/** The address of the grid page, which tiles several workspaces' terminals; `base` is the extension's root URL. */
+export function gridUrl(base: string): string {
+  return `${base}${GRID_PAGE}`;
+}
+
+/** The open window already showing the grid page, so opening it again brings it forward rather than opening a second. */
+export function findGrid<W extends { tabs?: { url?: string }[] }>(windows: W[], base: string): W | undefined {
+  const wanted = gridUrl(base);
+  return windows.find((win) => win.tabs?.some((tab) => tab.url === wanted));
+}

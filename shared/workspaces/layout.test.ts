@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   close,
   type Edge,
+  edgeAt,
   emptyLayout,
   focus,
   focusNeighbour,
@@ -13,6 +14,7 @@ import {
   MIN_SIZE,
   move,
   type Node,
+  parseLayout,
   prune,
   resize,
   singleLayout,
@@ -374,5 +376,43 @@ describe('layout invariants', () => {
         expect(isValidLayout(layout), `seed ${seed}, step ${step}`).toBe(true);
       }
     }
+  });
+});
+
+describe('parseLayout', () => {
+  it('reads back a layout that was stored as JSON', () => {
+    const layout: Layout = { root: row([0.5, 0.5], leaf('a'), column([0.25, 0.75], leaf('b'), leaf('c'))), focused: 'b' };
+    expect(parseLayout(JSON.parse(JSON.stringify(layout)))).toEqual(layout);
+    expect(parseLayout(JSON.parse(JSON.stringify(emptyLayout())))).toEqual(emptyLayout());
+  });
+
+  it('refuses anything that is not a layout that keeps the invariants', () => {
+    expect(parseLayout(undefined)).toBeNull();
+    expect(parseLayout('layout')).toBeNull();
+    expect(parseLayout({ root: null, focused: 3 })).toBeNull();
+    expect(parseLayout({ root: 'a', focused: null })).toBeNull();
+    expect(parseLayout({ root: { kind: 'leaf', id: '' }, focused: null })).toBeNull();
+    expect(parseLayout({ root: { kind: 'leaf' }, focused: null })).toBeNull();
+    expect(parseLayout({ root: { kind: 'other' }, focused: null })).toBeNull();
+    expect(parseLayout({ root: { kind: 'split', direction: 'diagonal', sizes: [1], children: [] }, focused: null })).toBeNull();
+    expect(parseLayout({ root: { kind: 'split', direction: 'row', sizes: 'x', children: [] }, focused: null })).toBeNull();
+    expect(parseLayout({ root: { kind: 'split', direction: 'row', sizes: ['a', 'b'], children: [leaf('a'), leaf('b')] }, focused: 'a' })).toBeNull();
+    expect(parseLayout({ root: { kind: 'split', direction: 'row', sizes: [0.5, 0.5], children: [leaf('a'), 7] }, focused: 'a' })).toBeNull();
+    expect(parseLayout({ root: leaf('a'), focused: 'b' })).toBeNull();
+    expect(parseLayout({ root: row([0.5, 0.5], leaf('a'), leaf('a')), focused: 'a' })).toBeNull();
+  });
+});
+
+describe('edgeAt', () => {
+  it('is the edge a point is nearest', () => {
+    expect(edgeAt(10, 50, 100, 100)).toBe('left');
+    expect(edgeAt(90, 50, 100, 100)).toBe('right');
+    expect(edgeAt(50, 10, 100, 100)).toBe('top');
+    expect(edgeAt(50, 90, 100, 100)).toBe('bottom');
+  });
+
+  it('only picks from the edges allowed, the first on a tie', () => {
+    expect(edgeAt(10, 70, 100, 100, ['top', 'bottom'])).toBe('bottom');
+    expect(edgeAt(50, 50, 100, 100, ['top', 'bottom'])).toBe('top');
   });
 });
