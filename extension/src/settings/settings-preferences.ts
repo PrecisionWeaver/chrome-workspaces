@@ -35,13 +35,13 @@ export function preferencesCard(prefs: PrefsHandle, shortcuts: Readonly<Record<s
   // One link for all four: Chrome binds the keys on its own page, and an extension cannot set them.
   const change = plain('Change', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }), "Chrome's shortcuts page, where the keys are bound");
   const bound = SHORTCUTS.map(([name, label]) => row(label, shortcuts[name] || 'not bound'));
-  bound[0]!.append(change);
+  for (const line of bound) line.classList.add('kv-end');
   // These keys work anywhere in the panel but are bound in code, so nothing else on screen mentions them.
   const keys = row('Keys', '⌘K palette · ⌘F find · ⌘I terminal · ⇧⏎ new line');
   keys.classList.add('kv-end');
   keys.title =
     'Ctrl instead of ⌘ outside macOS. ⌘K opens the command palette, which finds every workspace and action; ⇧⏎ types a new line in claude without sending.';
-  return card(
+  const node = card(
     'Preferences',
     ...bound,
     keys,
@@ -58,4 +58,10 @@ export function preferencesCard(prefs: PrefsHandle, shortcuts: Readonly<Record<s
       'When a workspace starts waiting for input or finishes. The toolbar icon always shows how many are waiting.',
     ),
   );
+  // The button sits in the header, to the right of the title, since it is for all four keys below.
+  const head = el('div', '', 'settings-card-head');
+  const title = node.querySelector('h3')!;
+  title.replaceWith(head);
+  head.append(title, change);
+  return node;
 }
