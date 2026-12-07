@@ -232,6 +232,30 @@ describe('attachWorkspaceDrop', () => {
     return { target, onDrop, drag };
   }
 
+  it('shades the edge a dragged workspace row is nearest while it is over, and stops when it leaves or is dropped', async () => {
+    const { drag, target, onDrop } = await setup();
+    drag('dragover', { 'application/x-cw-workspace': A.id }, { x: 50, y: 95 });
+    expect(target.dataset.dropEdge).toBe('bottom');
+    drag('dragover', { 'application/x-cw-workspace': A.id }, { x: 5, y: 50 });
+    expect(target.dataset.dropEdge).toBe('left');
+    // Moving over a child of the terminal is not leaving it.
+    const inside = new MouseEvent('dragleave', { bubbles: true, relatedTarget: target.appendChild(document.createElement('canvas')) });
+    target.dispatchEvent(inside);
+    expect(target.dataset.dropEdge).toBe('left');
+    drag('dragleave', {});
+    expect(target.dataset.dropEdge).toBeUndefined();
+    drag('dragover', { 'application/x-cw-workspace': A.id });
+    drag('drop', { 'application/x-cw-workspace': B.id });
+    expect(target.dataset.dropEdge).toBeUndefined();
+    expect(onDrop).toHaveBeenCalledTimes(1);
+  });
+
+  it('shades nothing for drags that are not a workspace row', async () => {
+    const { drag, target } = await setup();
+    drag('dragover', { Files: '' });
+    expect(target.dataset.dropEdge).toBeUndefined();
+  });
+
   it('accepts a dragged workspace row, and nothing else', async () => {
     const { drag, target } = await setup();
     expect(drag('dragover', { 'application/x-cw-workspace': A.id }).defaultPrevented).toBe(true);

@@ -143,3 +143,33 @@
 .tile-drop[data-edge='bottom'] {
   top: 50%;
 }
+
+/* The same shading over the single terminal while a workspace is dragged onto it. */
+#terminal {
+  position: relative;
+}
+
+#terminal[data-drop-edge]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+#terminal[data-drop-edge='left']::after {
+  right: 50%;
+}
+
+#terminal[data-drop-edge='right']::after {
+  left: 50%;
+}
+
+#terminal[data-drop-edge='top']::after {
+  bottom: 50%;
+}
+
+#terminal[data-drop-edge='bottom']::after {
+  top: 50%;
+}

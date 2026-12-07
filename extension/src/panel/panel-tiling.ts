@@ -89,17 +89,29 @@ export function createPanelTiling({ container, main, state, send, notice, render
   };
 }
 
-/** Lets a workspace row from the list be dropped on `target` (the single terminal), which then shows it beside the one in view, on the edge the drop was nearest. */
+/**
+ * Lets a workspace row from the list be dropped on `target` (the single terminal), which then shows it beside the one in
+ * view, on the edge the drop was nearest. While one is over it, `data-drop-edge` says which, and the styles shade that half.
+ */
 export function attachWorkspaceDrop(target: HTMLElement, workspaces: () => readonly Workspace[], onDrop: (ws: Workspace, edge: Edge) => void): void {
+  const edgeOf = (event: MouseEvent): Edge => {
+    const rect = target.getBoundingClientRect();
+    return edgeAt(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height);
+  };
   target.addEventListener('dragover', (event) => {
-    if (event.dataTransfer?.types.includes(WORKSPACE_DRAG)) event.preventDefault();
+    if (!event.dataTransfer?.types.includes(WORKSPACE_DRAG)) return;
+    event.preventDefault();
+    target.dataset.dropEdge = edgeOf(event);
+  });
+  target.addEventListener('dragleave', (event) => {
+    if (!target.contains(event.relatedTarget as Node | null)) delete target.dataset.dropEdge;
   });
   target.addEventListener('drop', (event) => {
+    delete target.dataset.dropEdge;
     const id = event.dataTransfer?.getData(WORKSPACE_DRAG);
     const dropped = workspaces().find((ws) => ws.id === id);
     if (!dropped) return;
     event.preventDefault();
-    const rect = target.getBoundingClientRect();
-    onDrop(dropped, edgeAt(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height));
+    onDrop(dropped, edgeOf(event));
   });
 }
