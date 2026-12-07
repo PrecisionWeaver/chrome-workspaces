@@ -199,7 +199,9 @@ export function createTileView(options: TileViewOptions): TileView {
     }
 
     el.addEventListener('focusin', () => takeFocus(id));
-    head.addEventListener('pointerdown', () => takeFocus(id));
+    // On click, not on press: taking focus selects the workspace and redraws the panel, which would cancel a drag begun
+    // from the header (and a right-click would take it too). A click does not happen when the press becomes a drag.
+    head.addEventListener('click', () => takeFocus(id));
     duplicate.addEventListener('click', () => options.onDuplicate(id));
     closeButton.addEventListener('click', () => commit(close(layout, id)));
 

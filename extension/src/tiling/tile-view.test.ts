@@ -284,12 +284,15 @@ describe('focus', () => {
     expect(onFocus).toHaveBeenCalledTimes(1);
   });
 
-  it('moves to a pane whose header is pressed', async () => {
+  it('moves to a pane whose header is clicked, but not when it is only pressed, so a drag from it is not interrupted', async () => {
     const { view, container, onFocus } = await make();
     view.render(two());
-    tile(container, A)
-      .querySelector('.tile-head')
-      ?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    const head = tile(container, A).querySelector('.tile-head') as HTMLElement;
+    head.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    head.dispatchEvent(new Event('mousedown', { bubbles: true }));
+    head.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+    expect(onFocus).not.toHaveBeenCalled();
+    head.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(onFocus).toHaveBeenCalledWith(A);
   });
 

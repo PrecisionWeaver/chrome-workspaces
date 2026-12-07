@@ -233,6 +233,16 @@ describe('loading', () => {
   });
 });
 
+describe('has', () => {
+  it('says whether a workspace has a pane', async () => {
+    const { tiling } = await make();
+    expect(tiling.has(A.id)).toBe(false);
+    tiling.replace(pair());
+    expect(tiling.has(A.id)).toBe(true);
+    expect(tiling.has(C.id)).toBe(false);
+  });
+});
+
 describe('selecting from the list', () => {
   it('focuses the workspace’s pane and puts the keyboard there', async () => {
     const { tiling, view, handlers } = await make();

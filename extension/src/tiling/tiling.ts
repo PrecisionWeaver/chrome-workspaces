@@ -36,6 +36,8 @@ export interface Tiling {
   readonly layout: Layout;
   /** Two or more panes: the layout is being shown rather than a lone terminal. */
   readonly tiled: boolean;
+  /** Whether the workspace has a pane in the layout. */
+  has(id: string): boolean;
   load(): Promise<void>;
   /** Draws the layout, or with `show` false closes every pane's connection (the layout itself is kept). */
   render(show: boolean): void;
@@ -120,6 +122,7 @@ export function createTiling(options: TilingOptions): Tiling {
     get tiled() {
       return layoutIds(layout).length >= 2;
     },
+    has: (id) => layoutIds(layout).includes(id),
     async load() {
       const key = options.storageKey();
       if (!key) return;

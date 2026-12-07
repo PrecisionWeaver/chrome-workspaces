@@ -173,7 +173,8 @@ function render(): void {
   const workspace = state.current();
   // Picking a workspace that has a pane moves focus to it. Only a new selection does, so a pane focused for a workspace in another window keeps it.
   if (workspace && workspace.id !== shownId && tiling.tiled) tiling.select(workspace.id);
-  const tiled = tiling.tiled;
+  // The panes show while the workspace in view has one; picking another shows that workspace on its own, and the panes return with their next pick.
+  const tiled = tiling.tiled && workspace !== undefined && tiling.has(workspace.id);
   // The palette reads them when it opens, so they are fetched as soon as a workspace is shown.
   if (workspace && workspace.id !== shownId) send({ type: 'listCommands', id: workspace.id });
   // Switching workspaces returns to the terminal: the new-workspace, review and diff views are left behind.
