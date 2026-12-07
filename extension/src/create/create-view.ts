@@ -63,6 +63,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
   const nameInput = $<HTMLInputElement>('create-name');
   const repoSelect = $<HTMLSelectElement>('create-repo');
   const modelSelect = $<HTMLSelectElement>('create-model');
+  const codeModeSelect = $<HTMLSelectElement>('create-code-mode');
   const colorRow = $<HTMLDivElement>('create-color');
   const tabsInput = $<HTMLTextAreaElement>('create-tabs');
   const promptSection = $<HTMLDivElement>('create-prompt');
@@ -234,16 +235,19 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
     // Tabs belong to one ticket, so unlike the repo and model they start empty every time, bar a review's PR.
     tabsInput.value = request?.url ?? '';
     tabsInput.setCustomValidity('');
-    void chrome.storage.local.get(['useThisWindow', 'newRepo', 'newModel', 'newWorktree']).then(({ useThisWindow, newRepo, newModel, newWorktree }) => {
-      // This window unless a new one was chosen last time: a new window opens without the side panel, which looks like it closed.
-      target.select(useThisWindow !== false && windowId !== undefined ? 'here' : 'new');
-      worktreeBox.checked = newWorktree === true;
-      syncBranch();
-      modelSelect.value = typeof newModel === 'string' ? newModel : '';
-      if (modelSelect.value !== newModel) modelSelect.value = '';
-      savedRepo = typeof newRepo === 'string' ? newRepo : '';
-      selectRepo();
-    });
+    void chrome.storage.local
+      .get(['useThisWindow', 'newRepo', 'newModel', 'newCodeMode', 'newWorktree'])
+      .then(({ useThisWindow, newRepo, newModel, newCodeMode, newWorktree }) => {
+        // This window unless a new one was chosen last time: a new window opens without the side panel, which looks like it closed.
+        target.select(useThisWindow !== false && windowId !== undefined ? 'here' : 'new');
+        worktreeBox.checked = newWorktree === true;
+        syncBranch();
+        modelSelect.value = typeof newModel === 'string' ? newModel : '';
+        if (modelSelect.value !== newModel) modelSelect.value = '';
+        codeModeSelect.value = newCodeMode === 'on' || newCodeMode === 'off' ? newCodeMode : '';
+        savedRepo = typeof newRepo === 'string' ? newRepo : '';
+        selectRepo();
+      });
     onToggle();
     (request ? filter : nameInput).focus();
   }
@@ -341,6 +345,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
     void chrome.storage.local.set({
       useThisWindow: target.value() === 'here',
       newModel: modelSelect.value,
+      newCodeMode: codeModeSelect.value,
       newWorktree: worktreeBox.checked,
       // A review's repo and tabs belong to that PR, not to the next workspace.
       ...(review ? {} : { newRepo: repoSelect.value }),
@@ -353,6 +358,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
       ...(useHere && workspace ? { group: true } : {}),
       ...(urls.length ? { urls } : {}),
       ...(modelSelect.value ? { model: modelSelect.value } : {}),
+      ...(codeModeSelect.value ? { codeMode: codeModeSelect.value === 'on' } : {}),
       ...(color ? { color } : {}),
       ...(repoSelect.value ? { cwd: repoSelect.value } : {}),
       ...(worktree ? { worktree } : {}),

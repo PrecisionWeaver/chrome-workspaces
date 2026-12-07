@@ -48,4 +48,15 @@ export interface SessionFile {
   /** The directory claude started in. */
   cwd?: string;
   transcript_path?: string;
+  /** Whether the session was started with Code Mode on or off; null when its terminal left that to claude's own settings. */
+  code_mode?: boolean | null;
 }
+
+/** The variable claude reads to start a session in Code Mode (`1`) or keep it out (`0`). */
+export const CODE_MODE_ENV = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
+
+/** The helper's own copy of what it asked for, which claude's settings cannot rewrite on the way to a hook. */
+export const CW_CODE_MODE_ENV = 'CW_CODE_MODE';
+
+/** What the variable's value asks for; null when it is unset or anything else, which leaves the choice to claude. */
+export const codeModeFromEnv = (value: string | undefined): boolean | null => (value === '1' ? true : value === '0' ? false : null);

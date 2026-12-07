@@ -254,6 +254,13 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     );
 
     item.append(badge, name);
+    if (ws.codeMode !== null) {
+      const mode = el('span', ws.codeMode ? 'code' : 'chrome', 'mode');
+      mode.title = ws.codeMode
+        ? 'Code Mode on. Claude in Chrome and computer use are off here; right-click to switch.'
+        : 'Code Mode off, so Claude in Chrome and computer use work here; right-click to switch.';
+      item.append(mode);
+    }
     if (ws.pinned) {
       const pin = document.createElement('span');
       pin.innerHTML = '<svg class="icon"><use href="#i-pin"/></svg>';
@@ -282,11 +289,11 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
   function showSessions(message: Extract<ControlToClient, { type: 'sessions' }>): void {
     const items = message.sessions.map((session) =>
       menuItem(
-        `${new Date(session.startedAt).toLocaleString()} · ${session.firstPrompt ?? 'no prompt recorded'}${session.status ? ' (current)' : ''}`,
+        `${new Date(session.startedAt).toLocaleString()} · ${session.firstPrompt ?? 'no prompt recorded'}${session.codeMode === null ? '' : session.codeMode ? ' · Code Mode' : ' · Chrome tools'}${session.status ? ' (current)' : ''}`,
         () => options.send({ type: 'resumeSession', id: message.id, sessionId: session.id }),
         {
           disabled: session.status !== null,
-          title: session.status ? 'The conversation this workspace is on now' : 'End the current session and resume this one',
+          title: session.status ? 'The conversation this workspace is on now' : 'End the current session and resume this one, in the mode it was started in',
         },
       ),
     );
@@ -338,6 +345,21 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
           menuAt = { x, y };
           options.send({ type: 'listSessions', id: ws.id });
         }),
+        // claude cannot move a conversation between the two, so a switch starts a new one that reads where the last left off.
+        ...(ws.codeMode === true
+          ? []
+          : [
+              menuItem('Switch to Code Mode', () => options.send({ type: 'switchCodeMode', id: ws.id, codeMode: true }), {
+                title: 'Ends this conversation and starts a new one with Code Mode on, picking up from this one',
+              }),
+            ]),
+        ...(ws.codeMode === false
+          ? []
+          : [
+              menuItem('Switch to Chrome tools', () => options.send({ type: 'switchCodeMode', id: ws.id, codeMode: false }), {
+                title: 'Ends this conversation and starts a new one with Code Mode off, picking up from this one',
+              }),
+            ]),
         ...(ticket ? [menuItem(`Open ${ws.ticket}`, () => void chrome.tabs.create({ url: ticket }))] : []),
         swatches,
       ],

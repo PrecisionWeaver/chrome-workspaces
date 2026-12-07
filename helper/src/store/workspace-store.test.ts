@@ -314,4 +314,26 @@ describe('WorkspaceStore', () => {
     store.pairWindow(a.id, 7);
     expect(changes).toBe(2);
   });
+
+  it('keeps the Code Mode a workspace picks, unset by default and in files from before it existed', () => {
+    const file = tempFile();
+    const store = new WorkspaceStore(file);
+    const plain = store.create({ name: 'plain', cwd: '/tmp' });
+    const chrome = store.create({ name: 'chrome', cwd: '/tmp', codeMode: false });
+    expect(new WorkspaceStore(file).list().map((w) => w.codeMode)).toEqual([null, false]);
+
+    let saves = 0;
+    store.onChange(() => saves++);
+    store.setCodeMode(plain.id, true, 'continue from the last one');
+    store.setCodeMode(plain.id, true, 'continue from the last one');
+    store.setCodeMode(chrome.id, false);
+    expect(saves).toBe(1);
+    expect(new WorkspaceStore(file).get(plain.id)).toMatchObject({ codeMode: true, prompt: 'continue from the last one' });
+    store.setCodeMode(plain.id, null);
+    expect(store.get(plain.id)).toMatchObject({ codeMode: null, prompt: 'continue from the last one' });
+
+    const old = tempFile();
+    writeFileSync(old, JSON.stringify({ workspaces: [{ id: 'ws-00000001', name: 'old', cwd: '/tmp', lastTabUrls: [] }] }));
+    expect(new WorkspaceStore(old).list()[0].codeMode).toBeNull();
+  });
 });

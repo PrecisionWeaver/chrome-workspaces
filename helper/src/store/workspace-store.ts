@@ -12,6 +12,7 @@ export interface NewWorkspace {
   pr?: string | null;
   prompt?: string | null;
   model?: string | null;
+  codeMode?: boolean | null;
   color?: WorkspaceColor | null;
   resume?: string | null;
   /** Tabs to open with the workspace; they become its remembered tabs. */
@@ -74,6 +75,7 @@ export class WorkspaceStore {
       pinned: false,
       color: input.color ?? null,
       model: input.model ?? null,
+      codeMode: input.codeMode ?? null,
       lastTabUrls: [...(input.tabs ?? [])],
       pr: input.pr ?? null,
       prompt: input.prompt ?? null,
@@ -166,6 +168,15 @@ export class WorkspaceStore {
     this.save();
   }
 
+  /** Sets the mode the workspace's next claude starts in and, with `prompt`, the first message of that conversation. */
+  setCodeMode(id: string, codeMode: boolean | null, prompt?: string | null): void {
+    const ws = this.require(id);
+    if (ws.codeMode === codeMode && (prompt === undefined || ws.prompt === prompt)) return;
+    ws.codeMode = codeMode;
+    if (prompt !== undefined) ws.prompt = prompt;
+    this.save();
+  }
+
   clearPrompt(id: string): void {
     const ws = this.require(id);
     if (ws.prompt === null) return;
@@ -203,6 +214,7 @@ export class WorkspaceStore {
         pinned: ws.pinned ?? false,
         color: ws.color ?? null,
         model: ws.model ?? null,
+        codeMode: ws.codeMode ?? null,
       }));
     } catch (error) {
       throw new Error(`cannot read ${this.file}: ${errorMessage(error)}`);

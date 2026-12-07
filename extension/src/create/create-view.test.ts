@@ -365,6 +365,34 @@ describe('model, colour and window controls', () => {
     expect($<HTMLSelectElement>('create-model').value).toBe('sonnet');
   });
 
+  it('offers Code Mode as claude has it, on, or off, restores the last pick and sends it', async () => {
+    fake.storage.local.newCodeMode = 'off';
+    await open();
+    const select = $<HTMLSelectElement>('create-code-mode');
+    expect([...select.options].map((option) => option.value)).toEqual(['', 'on', 'off']);
+    expect(select.value).toBe('off');
+    type('create-name', 'w');
+    submit();
+    expect(created()).toMatchObject({ name: 'w', codeMode: false });
+    await flush();
+
+    await open();
+    type('create-name', 'x');
+    type('create-code-mode', 'on');
+    submit();
+    expect(sentOfType('create').at(-1)).toMatchObject({ name: 'x', codeMode: true });
+    await flush();
+    expect(fake.storage.local).toMatchObject({ newCodeMode: 'on' });
+
+    fake.storage.local.newCodeMode = 'sometimes';
+    await open();
+    expect(select.value).toBe('');
+    type('create-name', 'y');
+    submit();
+    expect(sentOfType('create').at(-1)).toMatchObject({ name: 'y' });
+    expect(sentOfType('create').at(-1)).not.toHaveProperty('codeMode');
+  });
+
   it('ignores a saved model that is no longer offered', async () => {
     fake.storage.local.newModel = 'retired';
     await open();

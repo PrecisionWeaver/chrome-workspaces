@@ -14,6 +14,8 @@ export interface HistoryEntry {
   url: string | null;
   pr: string | null;
   model: string | null;
+  /** Absent in entries from before this was kept. */
+  codeMode?: boolean | null;
   tabs: string[];
   pinned: boolean;
   color: WorkspaceColor | null;
@@ -46,6 +48,11 @@ export interface Workspace {
   resume: string | null;
   /** `claude --model` value; null uses the helper's `defaultModel`. */
   model: string | null;
+  /**
+   * Whether its claude starts in Code Mode: true turns it on, false keeps it off (Claude in Chrome and computer use
+   * need it off), null leaves it to claude's own settings. A conversation stays in the mode it started in.
+   */
+  codeMode: boolean | null;
   /** Tab URLs last seen in its window or group; used to re-pair after Chrome restarts. */
   lastTabUrls: string[];
   /** GitHub PR URL the workspace was created to work on. */
@@ -65,6 +72,8 @@ export interface PastSession {
   status: WorkspaceStatus;
   /** The first words typed to it, when its hooks recorded them. */
   firstPrompt: string | null;
+  /** The Code Mode setting it was started with; null when that was left to claude's own settings. */
+  codeMode: boolean | null;
 }
 
 /** What a workspace at `needs_input` waits on, from claude's Notification: its type (`permission_prompt`, `idle_prompt`, ...) and its words. */

@@ -15,6 +15,7 @@ const workspace: Workspace = {
   pinned: false,
   color: null,
   model: null,
+  codeMode: null,
   lastTabUrls: [],
   pr: null,
   prompt: null,
@@ -129,5 +130,13 @@ describe('shellSpec', () => {
     expect(spec).toEqual({ id: 'shell', command: '/bin/zsh', args: ['-l', '-i'], cwd: '/Users/me/code' });
     expect(shellSpec('/bin/zsh', '/Users/me/code/app', 'shell-ws-0123abcd')).toMatchObject({ id: 'shell-ws-0123abcd', cwd: '/Users/me/code/app' });
     expect(spec).not.toHaveProperty('env');
+  });
+
+  it('sets Code Mode on or off for a workspace that picks one, and leaves it to claude otherwise', () => {
+    const env = (codeMode: boolean | null) => launchSpec({ ...workspace, codeMode }, { shell: '/bin/zsh', resumeId: null }).env;
+    expect(env(true)).toMatchObject({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', CW_CODE_MODE: '1' });
+    expect(env(false)).toMatchObject({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '0', CW_CODE_MODE: '0' });
+    expect(env(null)).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
+    expect(env(null)).not.toHaveProperty('CW_CODE_MODE');
   });
 });

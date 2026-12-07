@@ -19,6 +19,8 @@ export interface StartSessionDeps {
   sessions: { create(spec: SessionSpec): Session };
   /** An earlier conversation picked for a workspace; used by its next start alone. */
   resumeOverride: Map<string, string>;
+  /** Workspaces whose next start is a new conversation, not the one they were on. */
+  freshStart?: Set<string>;
   /** The claude session the hooks last reported for a workspace. */
   claudeSessionId(id: string): string | null;
   /** Where a workspace's claude last was: the worktree it moved into, else where it started. */
@@ -44,7 +46,8 @@ export function startSession(id: string, deps: StartSessionDeps): Session | unde
   const workspace = store.get(id);
   if (!workspace) return undefined;
   // A restored workspace has no session of its own yet, so it resumes the one it had.
-  const resumeId = deps.resumeOverride.get(id) ?? deps.claudeSessionId(id) ?? workspace.resume ?? null;
+  const fresh = deps.freshStart?.delete(id) === true;
+  const resumeId = fresh ? null : (deps.resumeOverride.get(id) ?? deps.claudeSessionId(id) ?? workspace.resume ?? null);
   deps.resumeOverride.delete(id);
   // Resuming starts where claude was, which may be a worktree it moved into; a new conversation starts in the workspace's directory.
   const resumeDir = resumeId ? (deps.launchDirectory ?? launchDirectory)(workspace.cwd, deps.workingDir(id)) : undefined;

@@ -169,7 +169,7 @@ describe('control channel', () => {
 
   it("lists a workspace's earlier conversations, and resumes one by ending the session with a reset", async () => {
     const workspace = h.store.create({ name: 'w', cwd: h.defaultCwd });
-    const past = { id: '169128c8-8b10-48e0-993f-a743c8fad9ef', startedAt: '2026-01-01T10:00:00Z', status: null, firstPrompt: 'fix it' };
+    const past = { id: '169128c8-8b10-48e0-993f-a743c8fad9ef', startedAt: '2026-01-01T10:00:00Z', status: null, firstPrompt: 'fix it', codeMode: null };
     h.pastSessions[workspace.id] = [past];
     const { ws, messages } = connectControl(h);
     await opened(ws);
@@ -182,6 +182,45 @@ describe('control channel', () => {
     await waitFor(() => messages.some((m) => m.type === 'sessionReset'));
     expect(h.resumed).toEqual([[workspace.id, past.id]]);
     expect(messages.find((m) => m.type === 'sessionReset')).toEqual({ type: 'sessionReset', id: workspace.id });
+    ws.close();
+  });
+
+  it('puts a workspace back in the mode an earlier conversation started in when resuming it', async () => {
+    const workspace = h.store.create({ name: 'w', cwd: h.defaultCwd, codeMode: true });
+    const past = { id: '169128c8-8b10-48e0-993f-a743c8fad9ef', startedAt: '2026-01-01T10:00:00Z', status: null, firstPrompt: 'fix it', codeMode: false };
+    h.pastSessions[workspace.id] = [past];
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'resumeSession', id: workspace.id, sessionId: past.id }));
+    await waitFor(() => messages.some((m) => m.type === 'sessionReset'));
+    expect(h.store.get(workspace.id)?.codeMode).toBe(false);
+    ws.close();
+  });
+
+  it('switches a workspace between Code Mode on and off with a new conversation that is pointed at the last one', async () => {
+    const SESSION = '169128c8-8b10-48e0-993f-a743c8fad9ef';
+    const workspace = h.store.create({ name: 'w', cwd: h.defaultCwd });
+    const untouched = h.store.create({ name: 'new', cwd: h.defaultCwd, prompt: 'first message', codeMode: true });
+    h.resumeIds[workspace.id] = SESSION;
+    h.transcripts[workspace.id] = '/Users/me/.claude/projects/app/t.jsonl';
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'switchCodeMode', id: 'ws-missing', codeMode: false }));
+    // Already on: nothing to switch.
+    ws.send(JSON.stringify({ type: 'switchCodeMode', id: untouched.id, codeMode: true }));
+    ws.send(JSON.stringify({ type: 'switchCodeMode', id: workspace.id, codeMode: false }));
+    await waitFor(() => messages.some((m) => m.type === 'sessionReset'));
+    expect(h.startedFresh).toEqual([workspace.id]);
+    expect(messages.filter((m) => m.type === 'sessionReset')).toEqual([{ type: 'sessionReset', id: workspace.id }]);
+    const switched = h.store.get(workspace.id);
+    expect(switched?.codeMode).toBe(false);
+    expect(switched?.prompt).toContain(`Claude session ${SESSION}`);
+    expect(switched?.prompt).toContain('/Users/me/.claude/projects/app/t.jsonl');
+
+    // No conversation to continue: the first message it was waiting to send stays.
+    ws.send(JSON.stringify({ type: 'switchCodeMode', id: untouched.id, codeMode: false }));
+    await waitFor(() => h.startedFresh.length === 2);
+    expect(h.store.get(untouched.id)).toMatchObject({ codeMode: false, prompt: 'first message' });
     ws.close();
   });
 

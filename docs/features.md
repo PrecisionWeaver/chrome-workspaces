@@ -10,7 +10,7 @@
 
 ## Create
 
-`+ New workspace` opens one view: a **Name**, the **Repo** to start in, the **Model** (`claude --model`), an optional **Worktree** (start in a new git worktree of that repo, on a branch named for the workspace unless you type another; it is made under the repo's `.claude/worktrees/`, where Claude keeps its own, and kept out of `git status`; a branch that already exists, locally or on the remote, is checked out instead; for a review it is the PR's branch), optional **Tabs** (one URL per line, opened with the workspace), a first message, and where it lives. Scripts can create one too, through the helper's [HTTP API](setup.md#scripting-workspaces). A window that isn't a workspace offers to become one.
+`+ New workspace` opens one view: a **Name**, the **Repo** to start in, the **Model** (`claude --model`), **Code Mode** (see [Code Mode](#code-mode)), an optional **Worktree** (start in a new git worktree of that repo, on a branch named for the workspace unless you type another; it is made under the repo's `.claude/worktrees/`, where Claude keeps its own, and kept out of `git status`; a branch that already exists, locally or on the remote, is checked out instead; for a review it is the PR's branch), optional **Tabs** (one URL per line, opened with the workspace), a first message, and where it lives. Scripts can create one too, through the helper's [HTTP API](setup.md#scripting-workspaces). A window that isn't a workspace offers to become one.
 
 ## Templates
 
@@ -107,6 +107,12 @@ Drag files onto the terminal, or paste a screenshot, and they are saved under `~
 ## Sessions
 
 Closing the panel leaves `claude` running; reopening reattaches with scrollback. `exit` closes the shell; the next open resumes the last conversation (right-click a workspace for **Resume an earlier conversation…**, which lists its past sessions by date and first words and restarts the terminal on the one you pick), in the worktree it had moved into if that is still there (otherwise the workspace's own directory), including after a helper restart. A restart ends every terminal, but what each one showed is saved as the helper stops and is back in the terminal when it is next opened, above a dim line marking where the old output ends; the system monitor is left out, and a helper that crashed saves nothing.
+
+## Code Mode
+
+[Code Mode](https://code.claude.com/docs/en/code-mode) is an experimental way for claude to run its tools, and it turns Claude in Chrome and computer use off. A workspace picks **Default** (whatever your own claude settings say), **On** or **Off, for Chrome tools** when it is created; the pick is remembered for the next one. On and Off set `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in that workspace's terminal, which outranks your settings file either way. A workspace that picked one wears a small `code` or `chrome` tag in the list.
+
+A conversation stays in the mode it started in: claude will not resume one in the other. So right-click a workspace for **Switch to Code Mode** or **Switch to Chrome tools**, which ends its terminal and starts a new conversation in that mode. The new one opens with a message naming the conversation it continues and its transcript, and asks claude to read where things stood and wait for you. The tabs, directory and worktree stay. The earlier conversation is still under **Resume an earlier conversation…**, marked with its mode; picking it puts the workspace back in that mode.
 
 ## Rename / archive
 

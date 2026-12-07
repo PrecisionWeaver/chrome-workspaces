@@ -5,7 +5,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, renameSyn
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { ACTIVITY_EVENTS, type ActivityEvent, type ActivityEventName } from '../shared/sessions/activity.ts';
-import { notificationWaits, STATUS_BY_EVENT } from '../shared/protocol/session-file.ts';
+import { CODE_MODE_ENV, CW_CODE_MODE_ENV, codeModeFromEnv, notificationWaits, STATUS_BY_EVENT } from '../shared/protocol/session-file.ts';
 import type { HookStatus, SessionFile } from '../shared/protocol/session-file.ts';
 import { describeTool, oneLine } from '../shared/sessions/timeline.ts';
 
@@ -124,6 +124,7 @@ try {
         state.cwd ||= input.cwd;
         state.transcript_path ||= input.transcript_path;
         state.cw_workspace_id ||= process.env.CW_WORKSPACE_ID || null;
+        state.code_mode ??= codeModeFromEnv(process.env[CW_CODE_MODE_ENV] || process.env[CODE_MODE_ENV]);
         if (event === 'PostToolUse' && input.tool_name?.startsWith('mcp__claude-in-chrome__')) state.browser_at = now;
         state.status = next;
         delete state.waiting_agent_id;

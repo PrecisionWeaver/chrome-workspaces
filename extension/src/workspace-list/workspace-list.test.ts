@@ -233,7 +233,7 @@ describe('the context menu', () => {
     rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
   };
 
-  it('offers pin, archive, archive and close, rename, a shell and earlier conversations', async () => {
+  it('offers pin, archive, archive and close, rename, a shell, earlier conversations and both modes', async () => {
     await openMenu(ws('a'));
     expect(menuButtons().map((b) => b.textContent)).toEqual([
       'Pin to top',
@@ -242,7 +242,29 @@ describe('the context menu', () => {
       'Rename',
       'Open a shell here',
       'Resume an earlier conversation…',
+      'Switch to Code Mode',
+      'Switch to Chrome tools',
     ]);
+  });
+
+  it('offers only the mode a workspace is not in, and asks the helper to switch to it', async () => {
+    const offered = () => menuButtons().filter((b) => b.textContent?.startsWith('Switch to'));
+    await openMenu(ws('a', { codeMode: true }));
+    expect(offered().map((b) => b.textContent)).toEqual(['Switch to Chrome tools']);
+    offered()[0]!.click();
+    expect(sentOfType('switchCodeMode')).toEqual([{ type: 'switchCodeMode', id: 'a', codeMode: false }]);
+
+    state([ws('a', { codeMode: false })]);
+    rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(offered().map((b) => b.textContent)).toEqual(['Switch to Code Mode']);
+    offered()[0]!.click();
+    expect(sentOfType('switchCodeMode').at(-1)).toEqual({ type: 'switchCodeMode', id: 'a', codeMode: true });
+  });
+
+  it('tags a row with the mode its workspace picked, and leaves one that picked none bare', async () => {
+    await build();
+    state([ws('a', { codeMode: true }), ws('b', { codeMode: false }), ws('c')]);
+    expect(rows().map((row) => row.querySelector('.mode')?.textContent ?? null)).toEqual(['code', 'chrome', null]);
   });
 
   it('pins and unpins', async () => {
@@ -288,19 +310,21 @@ describe('the context menu', () => {
       type: 'sessions',
       id: 'a',
       sessions: [
-        { id: '22222222-2222-2222-2222-222222222222', startedAt: '2026-02-01T10:00:00Z', status: 'idle', firstPrompt: 'and the tests' },
-        { id: '11111111-1111-1111-1111-111111111111', startedAt: '2026-01-01T10:00:00Z', status: null, firstPrompt: null },
+        { id: '22222222-2222-2222-2222-222222222222', startedAt: '2026-02-01T10:00:00Z', status: 'idle', firstPrompt: 'and the tests', codeMode: true },
+        { id: '11111111-1111-1111-1111-111111111111', startedAt: '2026-01-01T10:00:00Z', status: null, firstPrompt: null, codeMode: null },
       ],
     });
     const menu = document.querySelector<HTMLElement>('.ctx-menu')!;
     expect(menu.style.left).toBe('10px');
     const labels = menuButtons().map((b) => b.textContent);
     expect(labels[0]).toContain('and the tests');
+    expect(labels[0]).toContain('· Code Mode');
+    expect(labels[1]).not.toContain('Code Mode');
     expect(labels[0]).toContain('current');
     expect(menuButtons()[0]!.disabled).toBe(true);
     expect(menuButtons()[0]!.title).toBe('The conversation this workspace is on now');
     expect(labels[1]).toContain('no prompt recorded');
-    expect(menuButtons()[1]!.title).toBe('End the current session and resume this one');
+    expect(menuButtons()[1]!.title).toBe('End the current session and resume this one, in the mode it was started in');
     menuButtons()[1]!.click();
     expect(sentOfType('resumeSession')).toEqual([{ type: 'resumeSession', id: 'a', sessionId: '11111111-1111-1111-1111-111111111111' }]);
     list.showSessions({ type: 'sessions', id: 'a', sessions: [] });

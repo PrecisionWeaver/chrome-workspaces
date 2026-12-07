@@ -13,7 +13,8 @@ function fire(data: string, event: unknown, env: Record<string, string> = { CW_W
   const stdin = typeof event === 'string' ? event : JSON.stringify(event);
   return spawnSync(process.execPath, [HOOK_SCRIPT], {
     input: stdin,
-    env: { ...process.env, CW_DATA_DIR: data, CW_WORKSPACE_ID: '', ...env },
+    // The mode variables are emptied so the result does not depend on the terminal the tests run in.
+    env: { ...process.env, CW_DATA_DIR: data, CW_WORKSPACE_ID: '', CW_CODE_MODE: '', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '', ...env },
     encoding: 'utf8',
   });
 }
@@ -253,5 +254,17 @@ describe('hooks/session-state.ts activity', () => {
     const data = mkdtempSync(join(tmpdir(), 'cw-hook-'));
     fire(data, { hook_event_name: 'SubagentStart', session_id: '../x', agent_id: 'a1' });
     expect(() => readdirSync(sessions(data))).toThrow();
+  });
+
+  it("records the Code Mode setting the session started with, taking the helper's own word over the variable claude can rewrite", () => {
+    const start = (env: Record<string, string>) => {
+      const data = mkdtempSync(join(tmpdir(), 'cw-hook-'));
+      fire(data, { hook_event_name: 'SessionStart', session_id: ID, cwd: '/repo' }, { CW_WORKSPACE_ID: 'ws-0123abcd', ...env });
+      return read(data).code_mode;
+    };
+    expect(start({})).toBeNull();
+    expect(start({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' })).toBe(true);
+    expect(start({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '0' })).toBe(false);
+    expect(start({ CW_CODE_MODE: '0', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' })).toBe(false);
   });
 });

@@ -17,11 +17,11 @@ describe('HistoryStore', () => {
     const f = file();
     const history = new HistoryStore(f);
     const store = new WorkspaceStore(join(mkdtempSync(join(tmpdir(), 'cw-hist-ws-')), 'w.json'));
-    const a = store.create({ name: 'a', cwd: '/tmp', ticket: 'PROJ-1', pr: 'https://github.com/o/r/pull/1', model: 'opus' });
+    const a = store.create({ name: 'a', cwd: '/tmp', ticket: 'PROJ-1', pr: 'https://github.com/o/r/pull/1', model: 'opus', codeMode: false });
     history.record(a, RESUME);
     history.record(store.create({ name: 'b', cwd: '/tmp' }), null);
     expect(history.list().map((e) => e.name)).toEqual(['b', 'a']);
-    expect(new HistoryStore(f).list()[1]).toMatchObject({ name: 'a', ticket: 'PROJ-1', model: 'opus', resumeId: RESUME });
+    expect(new HistoryStore(f).list()[1]).toMatchObject({ name: 'a', ticket: 'PROJ-1', model: 'opus', codeMode: false, resumeId: RESUME });
 
     for (let i = 0; i < MAX_HISTORY + 5; i++) history.record(a, null);
     expect(history.list()).toHaveLength(MAX_HISTORY);

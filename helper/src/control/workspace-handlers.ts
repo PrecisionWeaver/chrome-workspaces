@@ -94,6 +94,7 @@ async function makeWorkspace(hub: HubContext, message: Extract<ControlToHelper, 
     name: message.name.trim(),
     prompt: message.prompt?.trim() || null,
     model: message.model ?? null,
+    codeMode: message.codeMode ?? null,
     color: message.color ?? null,
     tabs: message.urls ?? [],
   });
@@ -119,6 +120,7 @@ export function restoreWorkspace(hub: HubContext, historyId: string, windowId: n
     url: entry.url,
     pr: entry.pr,
     model: entry.model,
+    codeMode: entry.codeMode ?? null,
     tabs: entry.tabs,
     resume: entry.resumeId,
   });
