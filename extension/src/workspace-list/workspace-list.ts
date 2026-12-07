@@ -15,7 +15,14 @@ const ARM_MS = 3000;
 export interface WorkspaceListOptions {
   send(message: ControlToHelper): void;
   /** The panel owns this data: the terminal, the picker and the palette read it too. */
-  state(): { workspaces: Workspace[]; statuses: Record<string, WorkspaceStatus>; waiting: Record<string, WaitingOn>; history: HistoryEntry[] };
+  state(): {
+    workspaces: Workspace[];
+    statuses: Record<string, WorkspaceStatus>;
+    waiting: Record<string, WaitingOn>;
+    history: HistoryEntry[];
+    /** Whether a workspace that picks no Code Mode starts in it. */
+    codeModeDefault: boolean;
+  };
   /** The workspace this window is showing. */
   current(): Workspace | undefined;
   windowId(): number | undefined;
@@ -254,11 +261,18 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     );
 
     item.append(badge, name);
-    if (ws.codeMode !== null) {
-      const mode = el('span', ws.codeMode ? 'code' : 'chrome', 'mode');
+    // A helper from before workspaces had a mode sends none at all, which is no pick either.
+    if (typeof ws.codeMode === 'boolean') {
+      // Chrome tools are shown by the browser's mark; Code Mode has no mark of its own, so it stays a word.
+      const mode = el('span', ws.codeMode ? 'code' : '', ws.codeMode ? 'mode' : 'mode chrome');
       mode.title = ws.codeMode
         ? 'Code Mode on. Claude in Chrome and computer use are off here; right-click to switch.'
-        : 'Code Mode off, so Claude in Chrome and computer use work here; right-click to switch.';
+        : 'Chrome tools: Code Mode is off, so Claude in Chrome and computer use work here; right-click to switch.';
+      if (!ws.codeMode) {
+        mode.setAttribute('role', 'img');
+        mode.setAttribute('aria-label', 'Chrome tools');
+        mode.append(icon('chrome'));
+      }
       item.append(mode);
     }
     if (ws.pinned) {
@@ -345,21 +359,15 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
           menuAt = { x, y };
           options.send({ type: 'listSessions', id: ws.id });
         }),
+        // One item, for the mode it is not in; a workspace that picked none is in whatever claude's own settings say.
         // claude cannot move a conversation between the two, so a switch starts a new one that reads where the last left off.
-        ...(ws.codeMode === true
-          ? []
-          : [
-              menuItem('Switch to Code Mode', () => options.send({ type: 'switchCodeMode', id: ws.id, codeMode: true }), {
-                title: 'Ends this conversation and starts a new one with Code Mode on, picking up from this one',
-              }),
-            ]),
-        ...(ws.codeMode === false
-          ? []
-          : [
-              menuItem('Switch to Chrome tools', () => options.send({ type: 'switchCodeMode', id: ws.id, codeMode: false }), {
-                title: 'Ends this conversation and starts a new one with Code Mode off, picking up from this one',
-              }),
-            ]),
+        (ws.codeMode ?? options.state().codeModeDefault)
+          ? menuItem('Switch to Chrome tools', () => options.send({ type: 'switchCodeMode', id: ws.id, codeMode: false }), {
+              title: 'Ends this conversation and starts a new one with Code Mode off, picking up from this one',
+            })
+          : menuItem('Switch to Code Mode', () => options.send({ type: 'switchCodeMode', id: ws.id, codeMode: true }), {
+              title: 'Ends this conversation and starts a new one with Code Mode on, picking up from this one',
+            }),
         ...(ticket ? [menuItem(`Open ${ws.ticket}`, () => void chrome.tabs.create({ url: ticket }))] : []),
         swatches,
       ],

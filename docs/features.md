@@ -4,6 +4,10 @@
 
 `⌘K` (or `Ctrl+K`), even from the terminal, opens one box that fuzzy-finds every workspace and review request and runs actions (new workspace, settings, refresh). `nw` finds _New workspace_. While a workspace is in view it also lists every saved prompt from your prompts notes, after the workspaces; picking one pastes it into that workspace's terminal, never submitted, with `PR-URL` and `PROJ-XXX` filled in from the workspace's PR and ticket, so a follow-up you send often (a `**Follow-ups**` section of `yes, continue` and the like) is `⌘K`, a few letters, `Enter`, `Enter`. After the prompts come the slash commands and skills that claude offers in that workspace's directory, the same set its `/` completes: the project's `.claude` and the folders above it, your own in `~/.claude`, and each plugin installed for that directory (a plugin installed for one project, say `ai-tooling`, shows in its worktrees too, and nowhere else; one turned off in `enabledPlugins` does not show), each with its description. Picking one pastes `/name ` to type the arguments after; when its first argument asks for a ticket (`<TICKET>`) or a pull request link (`<PR#|URL>`) and the workspace has one, that is filled in too, so `/ai-tooling:quest` arrives as `/ai-tooling:quest PROJ-123`. A skill marked `user-invocable: false` is left out. They are read again each time the palette opens, so a plugin installed or updated shows on the next open.
 
+## Focus the panel
+
+`⌘⇧K` (`Ctrl+Shift+K`) moves the keyboard into the panel from the page, opening it if it is closed: the terminal when one is showing, else the workspace list. From there `⌘K` and the panel's other shortcuts work without a click. Change the key at `chrome://extensions/shortcuts` (**Focus the workspace panel**). Chrome's own `F6` cycles through its panes, the side panel among them, and works too.
+
 ## Switch
 
 `⌃⇧←` / `⌃⇧→` or click a workspace. All workspace windows share the size you last set, so switching swaps content in place.
@@ -110,9 +114,9 @@ Closing the panel leaves `claude` running; reopening reattaches with scrollback.
 
 ## Code Mode
 
-[Code Mode](https://code.claude.com/docs/en/code-mode) is an experimental way for claude to run its tools, and it turns Claude in Chrome and computer use off. A workspace picks **Default** (whatever your own claude settings say), **On** or **Off, for Chrome tools** when it is created; the pick is remembered for the next one. On and Off set `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in that workspace's terminal, which outranks your settings file either way. A workspace that picked one wears a small `code` or `chrome` tag in the list.
+[Code Mode](https://code.claude.com/docs/en/code-mode) is an experimental way for claude to run its tools, and it turns Claude in Chrome and computer use off. A workspace picks **Default** (whatever your own claude settings say), **On** or **Off, for Chrome tools** when it is created; the pick is remembered for the next one. On and Off set `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` in that workspace's terminal, which outranks your settings file either way. A workspace that picked one wears a small `code` tag or, for Chrome tools, a Chrome icon in the list.
 
-A conversation stays in the mode it started in: claude will not resume one in the other. So right-click a workspace for **Switch to Code Mode** or **Switch to Chrome tools**, which ends its terminal and starts a new conversation in that mode. The new one opens with a message naming the conversation it continues and its transcript, and asks claude to read where things stood and wait for you. The tabs, directory and worktree stay. The earlier conversation is still under **Resume an earlier conversation…**, marked with its mode; picking it puts the workspace back in that mode.
+A conversation stays in the mode it started in: claude will not resume one in the other. So right-click a workspace for **Switch to Chrome tools** or **Switch to Code Mode**, whichever it is not in (a workspace on Default counts as what your claude settings say), which ends its terminal and starts a new conversation in that mode. The new one opens with a message naming the conversation it continues and its transcript, and asks claude to read where things stood and wait for you. The tabs, directory and worktree stay. The earlier conversation is still under **Resume an earlier conversation…**, marked with its mode; picking it puts the workspace back in that mode.
 
 ## Rename / archive
 

@@ -28,6 +28,13 @@
     "_execute_action": {
       "description": "Open the workspace panel"
     },
+    "focus-panel": {
+      "description": "Focus the workspace panel",
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
+      }
+    },
     "next-workspace": {
       "description": "Next workspace",
       "suggested_key": {

@@ -87,6 +87,7 @@ export function createMessageHandler({ state, views, session, showNotice, render
     const wasStatus = shown ? state.statuses[shown.id] : undefined;
     state.workspaces = message.workspaces;
     state.statuses = message.statuses;
+    state.codeModeDefault = message.codeModeDefault;
     state.waiting = message.waiting;
     // Claude starting or finishing work means files likely changed.
     if (shown && state.statuses[shown.id] !== wasStatus) git.refresh();

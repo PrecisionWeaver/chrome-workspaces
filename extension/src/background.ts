@@ -163,6 +163,8 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
 chrome.commands.onCommand.addListener((command) => {
   if (command === 'next-workspace') cycle(1);
   if (command === 'prev-workspace') cycle(-1);
+  // The panel takes the keyboard itself (panel/focus-command.ts); this opens it first when it is closed, which only a gesture may do.
+  if (command === 'focus-panel' && focusedWindowId !== undefined) chrome.sidePanel.open({ windowId: focusedWindowId }).catch(() => {});
 });
 
 function cycle(step: 1 | -1): void {

@@ -47,6 +47,7 @@ describe('control channel', () => {
       statuses: { [a.id]: 'needs_input' },
       waiting: {},
       reviews: { items: [], error: null, fetchedAt: null, refreshing: false },
+      codeModeDefault: false,
     });
     ws.close();
   });
@@ -203,11 +204,14 @@ describe('control channel', () => {
     const untouched = h.store.create({ name: 'new', cwd: h.defaultCwd, prompt: 'first message', codeMode: true });
     h.resumeIds[workspace.id] = SESSION;
     h.transcripts[workspace.id] = '/Users/me/.claude/projects/app/t.jsonl';
+    // The workspace picked no mode, so it is in the one claude's settings give it: on.
+    h.codeModeDefault = true;
     const { ws, messages } = connectControl(h);
     await opened(ws);
     ws.send(JSON.stringify({ type: 'switchCodeMode', id: 'ws-missing', codeMode: false }));
-    // Already on: nothing to switch.
+    // Already on, by its own pick or by the default: nothing to switch.
     ws.send(JSON.stringify({ type: 'switchCodeMode', id: untouched.id, codeMode: true }));
+    ws.send(JSON.stringify({ type: 'switchCodeMode', id: workspace.id, codeMode: true }));
     ws.send(JSON.stringify({ type: 'switchCodeMode', id: workspace.id, codeMode: false }));
     await waitFor(() => messages.some((m) => m.type === 'sessionReset'));
     expect(h.startedFresh).toEqual([workspace.id]);

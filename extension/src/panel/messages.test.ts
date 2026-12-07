@@ -43,7 +43,14 @@ const render = vi.fn();
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const ws = (id: string, overrides = {}) => makeWorkspace({ id, name: `acme/${id}`, windowId, ...overrides });
 const REVIEWS = { items: [], error: null, fetchedAt: null, refreshing: false };
-const stateMessage = (workspaces = [ws('a')], statuses = {}): ControlToClient => ({ type: 'state', workspaces, statuses, waiting: {}, reviews: REVIEWS });
+const stateMessage = (workspaces = [ws('a')], statuses = {}): ControlToClient => ({
+  type: 'state',
+  workspaces,
+  statuses,
+  waiting: {},
+  reviews: REVIEWS,
+  codeModeDefault: false,
+});
 
 beforeEach(() => {
   installChrome();
