@@ -35,8 +35,8 @@ export interface WorkspaceListOptions {
   popOut(ws: Workspace): void;
   /** Makes a copy of the workspace (same directory, model and settings, a new session) and shows it beside the original. */
   duplicate(ws: Workspace): void;
-  /** Shows the workspace in a pane beside the one in view. */
-  showBeside(ws: Workspace): void;
+  /** Shows the workspace in a pane on `edge` of the one in view. */
+  showBeside(ws: Workspace, edge: 'bottom' | 'right'): void;
   /** The current workspace was clicked again: close whatever view covers its terminal. */
   onReselect(): void;
   /** A drag moved a workspace; the panel keeps the new order until the helper confirms it. */
@@ -361,7 +361,10 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
         menuItem('Open a shell here', () => options.openShell(ws)),
         menuItem('Duplicate', () => options.duplicate(ws), { title: 'A new workspace with the same directory, model and settings, shown beside this one' }),
         ...(options.current() && options.current()?.id !== ws.id
-          ? [menuItem('Show beside current', () => options.showBeside(ws), { title: 'Both terminals at once, in panes' })]
+          ? [
+              menuItem('Show below current', () => options.showBeside(ws, 'bottom'), { title: 'Both terminals at once, stacked' }),
+              menuItem('Show right of current', () => options.showBeside(ws, 'right'), { title: 'Both terminals at once, side by side' }),
+            ]
           : []),
         menuItem('Resume an earlier conversation…', () => {
           menuAt = { x, y };

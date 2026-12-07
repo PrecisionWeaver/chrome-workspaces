@@ -1,6 +1,6 @@
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { Workspace } from '../../../shared/protocol/workspace';
-import { singleLayout, split } from '../../../shared/workspaces/layout';
+import { type Edge, edgeAt, singleLayout, split } from '../../../shared/workspaces/layout';
 import { select } from '../background/selection';
 import { switchTo } from '../background/windows';
 import { openGrid } from '../grid/grid-window';
@@ -9,8 +9,9 @@ import { windowLayoutKey } from '../tiling/layout-store';
 import { createTiling, type Tiling } from '../tiling/tiling';
 import type { PanelState } from './state';
 
-/** The least height a pane gets in the panel; past it, another pane would open in the grid window instead. */
+/** The least height or width a pane gets in the panel; past both, another pane would open in the grid window instead. */
 export const MIN_PANE_HEIGHT = 140;
+export const MIN_PANE_WIDTH = 240;
 
 export interface PanelTilingOptions {
   /** Where the panes are drawn. */
@@ -28,8 +29,8 @@ export interface PanelTiling {
   tiling: Tiling;
   /** Makes a copy of the workspace: beside it in the panes when they are open, else with it in the grid window. */
   duplicateWorkspace(ws: Workspace): void;
-  /** Shows the workspace in a pane below the one in view. */
-  showBeside(ws: Workspace): void;
+  /** Shows the workspace in a pane on `edge` of the one in view (below it by default). */
+  showBeside(ws: Workspace, edge?: Edge): void;
   /** Shows the panes, or the workspace in view, in the grid window. */
   openInGrid(): void;
 }
@@ -41,8 +42,6 @@ export interface PanelTiling {
 export function createPanelTiling({ container, main, state, send, notice, render }: PanelTilingOptions): PanelTiling {
   const tiling: Tiling = createTiling({
     container,
-    // The panel is narrow, so panes only stack.
-    edges: ['top', 'bottom'],
     copyEdge: 'bottom',
     storageKey: () => (state.windowId === undefined ? null : windowLayoutKey(state.windowId)),
     workspaces: () => state.workspaces,
@@ -66,7 +65,8 @@ export function createPanelTiling({ container, main, state, send, notice, render
       }
       render();
     },
-    fits: (panes) => main.clientHeight / panes >= MIN_PANE_HEIGHT,
+    // Panes stack or sit side by side, so there is room while the panel is tall enough or wide enough for each.
+    fits: (panes) => main.clientHeight / panes >= MIN_PANE_HEIGHT || main.clientWidth / panes >= MIN_PANE_WIDTH,
     onCrowded(id) {
       notice('No room for another pane in the panel, so the panes opened in the grid window.');
       const base = tiling.layout.root !== null ? tiling.layout : singleLayout(state.current()?.id ?? id);
@@ -78,9 +78,9 @@ export function createPanelTiling({ container, main, state, send, notice, render
   return {
     tiling,
     duplicateWorkspace: (ws) => tiling.duplicate(ws, tiling.tiled ? 'here' : 'grid'),
-    showBeside(ws) {
+    showBeside(ws, edge = 'bottom') {
       const current = state.current();
-      if (current && current.id !== ws.id) tiling.add(current.id, ws.id, 'bottom');
+      if (current && current.id !== ws.id) tiling.add(current.id, ws.id, edge);
     },
     openInGrid() {
       const current = state.current();
@@ -89,8 +89,8 @@ export function createPanelTiling({ container, main, state, send, notice, render
   };
 }
 
-/** Lets a workspace row from the list be dropped on `target` (the single terminal), which then shows it beside the one in view. */
-export function attachWorkspaceDrop(target: HTMLElement, workspaces: () => readonly Workspace[], onDrop: (ws: Workspace) => void): void {
+/** Lets a workspace row from the list be dropped on `target` (the single terminal), which then shows it beside the one in view, on the edge the drop was nearest. */
+export function attachWorkspaceDrop(target: HTMLElement, workspaces: () => readonly Workspace[], onDrop: (ws: Workspace, edge: Edge) => void): void {
   target.addEventListener('dragover', (event) => {
     if (event.dataTransfer?.types.includes(WORKSPACE_DRAG)) event.preventDefault();
   });
@@ -99,6 +99,7 @@ export function attachWorkspaceDrop(target: HTMLElement, workspaces: () => reado
     const dropped = workspaces().find((ws) => ws.id === id);
     if (!dropped) return;
     event.preventDefault();
-    onDrop(dropped);
+    const rect = target.getBoundingClientRect();
+    onDrop(dropped, edgeAt(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height));
   });
 }

@@ -5,7 +5,6 @@ import { emptyLayout, type Layout, singleLayout, split } from '../../../shared/w
 import { makeWorkspace } from '../../testing/fixtures';
 
 type TilingOptions = {
-  edges: string[];
   copyEdge: string;
   storageKey(): string | null;
   workspaces(): Workspace[];
@@ -64,9 +63,9 @@ beforeEach(() => {
 });
 
 describe('what the tiling is given', () => {
-  it('stacks panes, copies below, and keeps the layout under the window’s own key once the window is known', async () => {
+  it('lets panes go on any edge, copies below, and keeps the layout under the window’s own key once the window is known', async () => {
     await make();
-    expect(options.edges).toEqual(['top', 'bottom']);
+    expect(options).not.toHaveProperty('edges');
     expect(options.copyEdge).toBe('bottom');
     expect(options.storageKey()).toBe('layout:window:7');
     state.windowId = undefined;
@@ -75,12 +74,18 @@ describe('what the tiling is given', () => {
     expect(options.statuses()).toBe(state.statuses);
   });
 
-  it('lets another pane in while each would keep a usable height', async () => {
+  it('lets another pane in while each would keep a usable height, or a usable width', async () => {
     await make();
-    Object.defineProperty(main, 'clientHeight', { value: 420 });
+    Object.defineProperty(main, 'clientHeight', { value: 420, configurable: true });
+    Object.defineProperty(main, 'clientWidth', { value: 300, configurable: true });
     expect(options.fits(2)).toBe(true);
     expect(options.fits(3)).toBe(true);
     expect(options.fits(4)).toBe(false);
+    // Too short to stack, but wide enough for two side by side.
+    Object.defineProperty(main, 'clientHeight', { value: 100, configurable: true });
+    Object.defineProperty(main, 'clientWidth', { value: 500, configurable: true });
+    expect(options.fits(2)).toBe(true);
+    expect(options.fits(3)).toBe(false);
   });
 
   it('hands a layout it is given to the grid window', async () => {
@@ -178,10 +183,12 @@ describe('duplicating', () => {
 });
 
 describe('showing a workspace beside the one in view', () => {
-  it('adds it below, and not the one already in view or when none is', async () => {
+  it('adds it below, or on the edge asked for, and not the one already in view or when none is', async () => {
     const panel = await make();
     panel.showBeside(B);
     expect(fake.add).toHaveBeenCalledWith(A.id, B.id, 'bottom');
+    panel.showBeside(B, 'right');
+    expect(fake.add).toHaveBeenLastCalledWith(A.id, B.id, 'right');
     fake.add.mockClear();
     panel.showBeside(A);
     state.current.mockImplementation(() => undefined);
@@ -215,8 +222,9 @@ describe('attachWorkspaceDrop', () => {
     const target = document.createElement('div');
     const onDrop = vi.fn();
     attachWorkspaceDrop(target, () => state.workspaces, onDrop);
-    const drag = (type: string, data: Record<string, string>) => {
-      const event = new Event(type, { bubbles: true, cancelable: true });
+    target.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100, right: 100, bottom: 100, x: 0, y: 0, toJSON() {} }) as DOMRect;
+    const drag = (type: string, data: Record<string, string>, point = { x: 50, y: 95 }) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y });
       Object.defineProperty(event, 'dataTransfer', { value: { types: Object.keys(data), getData: (key: string) => data[key] ?? '' } });
       target.dispatchEvent(event);
       return event;
@@ -236,10 +244,12 @@ describe('attachWorkspaceDrop', () => {
   it('passes a dropped workspace on, but ignores one that is not listed or a drop with no workspace', async () => {
     const { drag, onDrop, target } = await setup();
     expect(drag('drop', { 'application/x-cw-workspace': B.id }).defaultPrevented).toBe(true);
-    expect(onDrop).toHaveBeenCalledWith(B);
+    expect(onDrop).toHaveBeenCalledWith(B, 'bottom');
+    drag('drop', { 'application/x-cw-workspace': B.id }, { x: 95, y: 50 });
+    expect(onDrop).toHaveBeenLastCalledWith(B, 'right');
     expect(drag('drop', { 'application/x-cw-workspace': 'ws-gone0000' }).defaultPrevented).toBe(false);
     expect(drag('drop', { Files: '' }).defaultPrevented).toBe(false);
     target.dispatchEvent(new Event('drop', { cancelable: true }));
-    expect(onDrop).toHaveBeenCalledTimes(1);
+    expect(onDrop).toHaveBeenCalledTimes(2);
   });
 });
