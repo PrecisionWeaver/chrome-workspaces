@@ -76,6 +76,8 @@ describe('isControlToHelper', () => {
     bad({ type: 'create', name: 'Acme app', windowId: null, pr: 'https://example.com/not-a-pr' });
     bad({ type: 'create', name: 'Acme app', windowId: null, prompt: 'p'.repeat(MAX_PROMPT_LENGTH + 1) });
     bad({ type: 'create', name: 'Acme app', windowId: null, model: 'not a model' });
+    ok({ type: 'create', name: 'Acme app', windowId: null, codeMode: false });
+    bad({ type: 'create', name: 'Acme app', windowId: null, codeMode: 'off' });
     bad({ type: 'create', name: 'Acme app', windowId: null, color: 'mauve' });
     bad({ type: 'create', name: 'Acme app', windowId: null, urls: Array.from({ length: MAX_TAB_URLS + 1 }, () => 'https://example.com') });
     bad({ type: 'create', name: 'Acme app', windowId: null, urls: ['ftp://example.com'] });
@@ -102,6 +104,9 @@ describe('isControlToHelper', () => {
   it('checks a resumed session id is a uuid', () => {
     ok({ type: 'resumeSession', id: 'ws1', sessionId: '0f1e2d3c-4b5a-4968-8776-655443322110' });
     bad({ type: 'resumeSession', id: 'ws1', sessionId: 'latest' });
+    ok({ type: 'switchCodeMode', id: 'ws1', codeMode: false });
+    bad({ type: 'switchCodeMode', id: 'ws1', codeMode: 'off' });
+    bad({ type: 'switchCodeMode', id: 'ws1' });
     ok({ type: 'activity', id: null });
     ok({ type: 'listSessions', id: 'ws1' });
   });
@@ -226,6 +231,7 @@ const CONTROL_SAMPLES: { [T in ControlToHelper['type']]: Extract<ControlToHelper
   sendText: { type: 'sendText', id: WS, text: 'hello' },
   listSessions: { type: 'listSessions', id: WS },
   resumeSession: { type: 'resumeSession', id: WS, sessionId: '11111111-2222-3333-4444-555555555555' },
+  switchCodeMode: { type: 'switchCodeMode', id: WS, codeMode: true },
   listPrompts: { type: 'listPrompts' },
   listCommands: { type: 'listCommands', id: WS },
   listTemplates: { type: 'listTemplates' },

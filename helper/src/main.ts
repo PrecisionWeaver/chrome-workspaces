@@ -163,6 +163,8 @@ const git = createGitService();
 
 // An earlier conversation picked for a workspace, used by its next start alone.
 const resumeOverride = new Map<string, string>();
+// Workspaces whose next start is a new conversation: one switched between Code Mode on and off.
+const freshStart = new Set<string>();
 const control = new ControlHub({
   store,
   sessions,
@@ -192,9 +194,16 @@ const control = new ControlHub({
   resumeId: (id) => sessionState.get(id)?.claudeSessionId ?? store.get(id)?.resume ?? null,
   pastSessions: (id) => listWorkspaceSessions(SESSIONS_DIR, id, store.get(id)?.cwd ?? null),
   resumeWith: (id, sessionId) => {
+    freshStart.delete(id);
     resumeOverride.set(id, sessionId);
     sessions.remove(id);
   },
+  startFresh: (id) => {
+    resumeOverride.delete(id);
+    freshStart.add(id);
+    sessions.remove(id);
+  },
+  transcriptPath: (id) => sessionState.get(id)?.transcriptPath ?? null,
   workingDir,
   activity: (id) => {
     const session = sessionState.get(id);
@@ -248,6 +257,7 @@ const server = await startServer({
       store,
       sessions,
       resumeOverride,
+      freshStart,
       claudeSessionId: (workspaceId) => sessionState.get(workspaceId)?.claudeSessionId ?? null,
       workingDir,
       log: console.log,

@@ -75,6 +75,17 @@
   color: var(--faint);
 }
 
+/* The mode a workspace's claude starts in, shown only when the workspace sets one. */
+.ws .mode {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 14px;
+}
+
 .ws .pin .icon {
   width: 11px;
   height: 11px;

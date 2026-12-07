@@ -1,4 +1,5 @@
 import { MODEL_PATTERN, MONITOR_SESSION, SHELL_SESSION } from '../../../shared/protocol/protocol';
+import { CODE_MODE_ENV, CW_CODE_MODE_ENV } from '../../../shared/protocol/session-file';
 import type { Workspace } from '../../../shared/protocol/workspace';
 import type { SessionSpec } from './session';
 
@@ -47,6 +48,8 @@ export function launchSpec(
 ): SessionSpec {
   const env: Record<string, string> = { CW_WORKSPACE_ID: workspace.id };
   if (workspace.ticket) env.DEVSPACE_TICKET = workspace.ticket;
+  // The terminal's environment outranks the user's settings file, so this decides the mode either way; unset, those settings do.
+  if (workspace.codeMode !== null) env[CODE_MODE_ENV] = env[CW_CODE_MODE_ENV] = workspace.codeMode ? '1' : '0';
 
   // The pattern keeps quotes and spaces out, so the value is safe inside single quotes.
   const model = workspace.model ?? defaultModel;

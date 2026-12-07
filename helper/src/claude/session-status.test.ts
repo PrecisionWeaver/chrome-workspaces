@@ -355,7 +355,7 @@ describe('listWorkspaceSessions', () => {
   const ID_OTHER = '33333333-3333-3333-3333-333333333333';
   const ID_STRAY = '44444444-4444-4444-4444-444444444444';
 
-  it("lists a workspace's sessions newest first, each with its first prompt, leaving out other workspaces' and strays", () => {
+  it("lists a workspace's sessions newest first, each with its first prompt, and the Code Mode setting it started with, leaving out other workspaces' and strays", () => {
     const dir = stateDir({
       [`${ID_OLD}.json`]: { session_id: ID_OLD, cw_workspace_id: 'ws-a', cwd: '/repo', status: 'ended', started_at: '2026-01-01T10:00:00Z' },
       [`${ID_OLD}.events.jsonl`]: [
@@ -363,14 +363,21 @@ describe('listWorkspaceSessions', () => {
         JSON.stringify({ at: '2026-01-01T10:00:05Z', event: 'UserPromptSubmit', summary: 'fix the email table' }),
         JSON.stringify({ at: '2026-01-01T10:01:00Z', event: 'UserPromptSubmit', summary: 'and the tests' }),
       ].join('\n'),
-      [`${ID_NEW}.json`]: { session_id: ID_NEW, cw_workspace_id: 'ws-a', cwd: '/repo/.claude/worktrees/x', status: 'idle', started_at: '2026-02-01T10:00:00Z' },
+      [`${ID_NEW}.json`]: {
+        session_id: ID_NEW,
+        cw_workspace_id: 'ws-a',
+        cwd: '/repo/.claude/worktrees/x',
+        status: 'idle',
+        started_at: '2026-02-01T10:00:00Z',
+        code_mode: false,
+      },
       [`${ID_OTHER}.json`]: { session_id: ID_OTHER, cw_workspace_id: 'ws-b', cwd: '/repo', status: 'idle', started_at: '2026-03-01T10:00:00Z' },
       [`${ID_STRAY}.json`]: { session_id: ID_STRAY, cw_workspace_id: 'ws-a', cwd: '/elsewhere', status: 'idle', started_at: '2026-03-01T10:00:00Z' },
       'junk.json': 'not json',
     });
     expect(listWorkspaceSessions(dir, 'ws-a', '/repo')).toEqual([
-      { id: ID_NEW, startedAt: '2026-02-01T10:00:00Z', status: 'idle', firstPrompt: null },
-      { id: ID_OLD, startedAt: '2026-01-01T10:00:00Z', status: null, firstPrompt: 'fix the email table' },
+      { id: ID_NEW, startedAt: '2026-02-01T10:00:00Z', status: 'idle', firstPrompt: null, codeMode: false },
+      { id: ID_OLD, startedAt: '2026-01-01T10:00:00Z', status: null, firstPrompt: 'fix the email table', codeMode: null },
     ]);
     expect(listWorkspaceSessions(dir, 'ws-c', '/repo')).toEqual([]);
     expect(listWorkspaceSessions('/no/such/dir', 'ws-a', '/repo')).toEqual([]);

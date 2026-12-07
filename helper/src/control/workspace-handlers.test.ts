@@ -194,6 +194,19 @@ describe('workspace requests over the control channel', () => {
     ws.close();
   });
 
+  it('creates a workspace in the Code Mode asked for, and leaves it unset when none is', async () => {
+    const { ws } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'create', name: 'chrome', windowId: null, codeMode: false }));
+    ws.send(JSON.stringify({ type: 'create', name: 'plain', windowId: null }));
+    await waitFor(() => h.store.list().length >= 2);
+    expect(h.store.list().map((w) => [w.name, w.codeMode])).toEqual([
+      ['chrome', false],
+      ['plain', null],
+    ]);
+    ws.close();
+  });
+
   it('rejects a model that is not a plain id', async () => {
     const { ws } = connectControl(h);
     await opened(ws);

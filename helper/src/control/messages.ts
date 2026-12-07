@@ -117,6 +117,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         (m.prompt === undefined || (typeof m.prompt === 'string' && m.prompt.length <= MAX_PROMPT_LENGTH)) &&
         (m.cwd === undefined || (typeof m.cwd === 'string' && m.cwd.length <= 1024)) &&
         (m.model === undefined || (typeof m.model === 'string' && MODEL_PATTERN.test(m.model))) &&
+        (m.codeMode === undefined || typeof m.codeMode === 'boolean') &&
         (m.color === undefined || (WORKSPACE_COLORS as readonly string[]).includes(m.color as string)) &&
         (m.group === undefined || typeof m.group === 'boolean') &&
         (m.urls === undefined || (Array.isArray(m.urls) && m.urls.length <= MAX_TAB_URLS && m.urls.every(isWebUrl))) &&
@@ -127,6 +128,8 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
       return typeof m.id === 'string';
     case 'resumeSession':
       return typeof m.id === 'string' && typeof m.sessionId === 'string' && SESSION_ID.test(m.sessionId);
+    case 'switchCodeMode':
+      return typeof m.id === 'string' && typeof m.codeMode === 'boolean';
     case 'activity':
       return m.id === null || typeof m.id === 'string';
     case 'system':

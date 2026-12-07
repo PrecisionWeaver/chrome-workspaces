@@ -228,6 +228,7 @@ export function listWorkspaceSessions(dir: string, workspaceId: string, home: st
       startedAt: session.started_at,
       status: LIVE_STATUSES.has(session.status ?? '') ? (session.status as WorkspaceStatus) : null,
       firstPrompt: firstPrompt(join(dir, `${session.session_id}.events.jsonl`)),
+      codeMode: session.code_mode ?? null,
     });
   }
   return sessions.sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0));

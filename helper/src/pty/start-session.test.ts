@@ -22,6 +22,7 @@ const workspace = (over: Partial<Workspace> = {}): Workspace => ({
   pinned: false,
   color: null,
   model: null,
+  codeMode: null,
   lastTabUrls: [],
   pr: null,
   prompt: null,
@@ -127,5 +128,22 @@ describe('startSession', () => {
     expect(command).toContain('wrap');
     expect(command).toContain("'--verbose'");
     expect(created[0].env?.CW_HOOKS).toBe('/data/hooks.json');
+  });
+
+  it('starts a new conversation once for a workspace marked to start fresh, whatever it could resume', () => {
+    const freshStart = new Set(['ws-0123abcd']);
+    const { start, created, clearPrompt } = setup([workspace({ resume: RESUME, prompt: 'carry on from the last one' })], {
+      freshStart,
+      resumeOverride: new Map([['ws-0123abcd', RESUME]]),
+      claudeSessionId: () => OTHER,
+    });
+    start('ws-0123abcd');
+    expect(created[0].args.join(' ')).not.toContain('--resume');
+    expect(created[0].env?.CW_PROMPT).toBe('carry on from the last one');
+    expect(clearPrompt).toHaveBeenCalledWith('ws-0123abcd');
+    expect(freshStart.size).toBe(0);
+
+    start('ws-0123abcd');
+    expect(created[1].args.join(' ')).toContain(`--resume ${OTHER}`);
   });
 });

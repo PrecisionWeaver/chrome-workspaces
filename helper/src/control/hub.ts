@@ -10,6 +10,7 @@ import { isControlToHelper } from './messages';
 import type { AdminService } from '../admin/admin';
 import type { Template } from '../../../shared/workspaces/templates';
 import { asPaste, MAX_PASTE_LENGTH } from '../pty/paste';
+import { handoffPrompt } from '../claude/handoff';
 import type { GitService } from '../git/git';
 import type { HistoryStore } from '../store/history';
 import type { SessionManager } from '../pty/session';
@@ -60,6 +61,10 @@ export interface ControlHubOptions {
   pastSessions: (id: string) => PastSession[];
   /** Ends the workspace's terminal so that its next start resumes `sessionId`. */
   resumeWith: (id: string, sessionId: string) => void;
+  /** Ends the workspace's terminal so that its next start is a new conversation. */
+  startFresh: (id: string) => void;
+  /** The transcript of the claude session a workspace is on; null when it has none or the file is gone. */
+  transcriptPath: (id: string) => string | null;
   /** The directory a workspace's claude last reported working in, if it has reported one. */
   workingDir: (id: string) => string | null;
   /** The recent turns of a workspace's claude session; null when it has no session. */
@@ -242,10 +247,24 @@ export class ControlHub implements HubContext {
         break;
       case 'resumeSession':
         if (store.get(message.id)) {
+          // claude refuses to resume a conversation in the other mode, so the workspace goes back to the one it started in.
+          const picked = this.options.pastSessions(message.id).find((session) => session.id === message.sessionId);
+          if (picked) store.setCodeMode(message.id, picked.codeMode);
           this.options.resumeWith(message.id, message.sessionId);
           this.send({ type: 'sessionReset', id: message.id });
         }
         break;
+      case 'switchCodeMode': {
+        const { id, codeMode } = message;
+        if (store.get(id) && store.get(id)?.codeMode !== codeMode) {
+          const prompt = handoffPrompt(this.options.resumeId(id), this.options.transcriptPath(id), codeMode);
+          // Without a conversation to continue, a first message still waiting to be sent stays.
+          store.setCodeMode(id, codeMode, prompt ?? undefined);
+          this.options.startFresh(id);
+          this.send({ type: 'sessionReset', id });
+        }
+        break;
+      }
       case 'sendText': {
         const { id } = message;
         const session = store.get(id) ? this.options.sessions.get(id) : undefined;

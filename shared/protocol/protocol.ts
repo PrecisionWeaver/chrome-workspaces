@@ -141,6 +141,8 @@ export type ControlToHelper =
       prompt?: string;
       cwd?: string;
       model?: string;
+      /** Start its claude with Code Mode on or off; left out, claude's own settings decide. */
+      codeMode?: boolean;
       color?: WorkspaceColor;
       group?: boolean;
       urls?: string[];
@@ -167,6 +169,11 @@ export type ControlToHelper =
   | { type: 'listSessions'; id: string }
   /** Ends the workspace's terminal and starts it again on this earlier session. */
   | { type: 'resumeSession'; id: string; sessionId: string }
+  /**
+   * Ends the workspace's terminal and starts a new conversation with Code Mode on or off. Claude cannot move a
+   * conversation between the two, so the new one opens with a message pointing it at the one it continues.
+   */
+  | { type: 'switchCodeMode'; id: string; codeMode: boolean }
   | { type: 'listPrompts' }
   /** The slash commands and skills claude offers in the workspace's directory. */
   | { type: 'listCommands'; id: string }
