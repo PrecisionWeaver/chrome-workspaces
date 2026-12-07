@@ -21,6 +21,9 @@ export interface SessionTerminal {
  * The xterm every view uses (the panel, the tool view, a pop-out): fitted, with links opening in a tab, and typing
  * sent to `send` as input. A side panel cannot window.open, so links go to a tab of their own.
  */
+const MAX_WEBGL_RETRIES = 3;
+const WEBGL_RETRY_MS = 1000;
+
 export function createSessionTerminal(send: (message: ClientMessage) => void): SessionTerminal {
   // allowProposedApi: the Unicode 11 addon reads term.unicode, which xterm treats as proposed API and throws on otherwise.
   const term = new Terminal({
@@ -42,18 +45,27 @@ export function createSessionTerminal(send: (message: ClientMessage) => void): S
   term.onData((data) => {
     if (!replaying) send({ type: 'input', data });
   });
+  // Chrome reclaims a WebGL context when the panel is hidden or the GPU resets (it logs "CONTEXT_LOST_WEBGL"). The dead renderer is
+  // disposed, which leaves xterm's DOM renderer, and a fresh one is tried after a pause. A few tries, so a GPU that keeps
+  // failing does not loop; after that the DOM renderer stays.
+  let webglLosses = 0;
+  const attachWebgl = () => {
+    try {
+      const webgl = new WebglAddon();
+      webgl.onContextLoss(() => {
+        webgl.dispose();
+        if (++webglLosses <= MAX_WEBGL_RETRIES) setTimeout(attachWebgl, WEBGL_RETRY_MS);
+      });
+      term.loadAddon(webgl);
+    } catch {
+      /* no WebGL here */
+    }
+  };
   return {
     term,
     open(parent) {
       term.open(parent);
-      // The WebGL renderer must be loaded after open(). Without WebGL, or once its context is lost, xterm's DOM renderer stays.
-      try {
-        const webgl = new WebglAddon();
-        webgl.onContextLoss(() => webgl.dispose());
-        term.loadAddon(webgl);
-      } catch {
-        /* no WebGL here */
-      }
+      attachWebgl();
     },
     refit() {
       fit.fit();
