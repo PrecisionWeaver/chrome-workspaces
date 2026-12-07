@@ -1,4 +1,5 @@
 import { SearchAddon } from '@xterm/addon-search';
+import { onFocusCommand } from './panel/focus-command';
 import { ticketUrl } from '../../shared/lib/jira';
 import type { ControlToClient } from '../../shared/protocol/protocol';
 import type { Workspace } from '../../shared/protocol/workspace';
@@ -279,6 +280,12 @@ document.addEventListener('keydown', (event) => {
     term.focus();
   }
 });
+
+// From the page, or straight after switching to Chrome: the terminal when it is showing, else the workspace list.
+onFocusCommand(
+  () => state.windowId,
+  () => (terminalEl.hidden ? document.querySelector<HTMLElement>('.ws[tabindex="0"], .ws')?.focus() : term.focus()),
+);
 
 makeSectionsResizable(session.fit);
 

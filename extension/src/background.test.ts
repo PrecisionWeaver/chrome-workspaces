@@ -28,7 +28,7 @@ async function boot(options: { fresh?: boolean } = {}) {
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 const state = (workspaces: ReturnType<typeof makeWorkspace>[], statuses: Record<string, WorkspaceStatus> = {}, waiting: Record<string, WaitingOn> = {}) =>
-  handle({ type: 'state', workspaces, statuses, waiting, reviews: REVIEWS });
+  handle({ type: 'state', workspaces, statuses, waiting, reviews: REVIEWS, codeModeDefault: false });
 const sentOfType = <T extends ControlToHelper['type']>(type: T) =>
   sent.filter((message): message is Extract<ControlToHelper, { type: T }> => message.type === type);
 
@@ -425,6 +425,14 @@ describe('keyboard shortcuts', () => {
     fake.events.commands.onCommand.emit('prev-workspace');
     await settle();
     expect(fake.group(groupB)?.collapsed).toBe(false);
+  });
+
+  it('opens the side panel of the focused window for the focus shortcut', async () => {
+    const { windowId } = fake.addWindow();
+    await boot();
+    fake.events.commands.onCommand.emit('focus-panel');
+    await settle();
+    expect(fake.mock.sidePanel.open).toHaveBeenLastCalledWith({ windowId });
   });
 
   it('does nothing with no workspaces, with one, or for another command', async () => {

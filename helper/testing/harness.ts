@@ -63,6 +63,7 @@ export interface Harness {
   /** `[workspace id, session id]` for each resume asked for. */
   resumed: [string, string][];
   startedFresh: string[];
+  codeModeDefault: boolean;
   /** The claude transcript of each workspace, by id, for token counts. */
   transcripts: Record<string, string>;
   /** Event files by workspace, read as the helper reads them. */
@@ -109,6 +110,7 @@ export async function startHarness(): Promise<Harness> {
     pastSessions: {} as Record<string, PastSession[]>,
     resumed: [] as [string, string][],
     startedFresh: [] as string[],
+    codeModeDefault: false,
     transcripts: {} as Record<string, string>,
     /** Event files by workspace, read as the helper reads them. */
     activityFiles: {} as Record<string, string>,
@@ -220,6 +222,7 @@ export async function startHarness(): Promise<Harness> {
     resumeWith: (id, sessionId) => void fakes.resumed.push([id, sessionId]),
     startFresh: (id) => void fakes.startedFresh.push(id),
     transcriptPath: (id) => fakes.transcripts[id] ?? null,
+    codeModeDefault: () => fakes.codeModeDefault,
     workingDir: (id) => fakes.workingDirs[id] ?? null,
     activity: (id) => (fakes.activityFiles[id] ? readActivity(fakes.activityFiles[id]) : null),
   });

@@ -63,6 +63,8 @@ export interface ControlHubOptions {
   resumeWith: (id: string, sessionId: string) => void;
   /** Ends the workspace's terminal so that its next start is a new conversation. */
   startFresh: (id: string) => void;
+  /** Whether a workspace that picks no Code Mode starts in it. */
+  codeModeDefault: () => boolean;
   /** The transcript of the claude session a workspace is on; null when it has none or the file is gone. */
   transcriptPath: (id: string) => string | null;
   /** The directory a workspace's claude last reported working in, if it has reported one. */
@@ -199,7 +201,14 @@ export class ControlHub implements HubContext {
 
   private state(): ControlToClient {
     const { store, statuses, waiting, reviews } = this.options;
-    return { type: 'state', workspaces: store.list(), statuses: statuses(), waiting: waiting(), reviews: reviews.state() };
+    return {
+      type: 'state',
+      workspaces: store.list(),
+      statuses: statuses(),
+      waiting: waiting(),
+      reviews: reviews.state(),
+      codeModeDefault: this.options.codeModeDefault(),
+    };
   }
 
   /** A reply that carries what `read` returns, or an empty one naming why it could not be read. */
@@ -256,7 +265,9 @@ export class ControlHub implements HubContext {
         break;
       case 'switchCodeMode': {
         const { id, codeMode } = message;
-        if (store.get(id) && store.get(id)?.codeMode !== codeMode) {
+        const workspace = store.get(id);
+        // A workspace that picked none is in whatever claude's own settings say.
+        if (workspace && (workspace.codeMode ?? this.options.codeModeDefault()) !== codeMode) {
           const prompt = handoffPrompt(this.options.resumeId(id), this.options.transcriptPath(id), codeMode);
           // Without a conversation to continue, a first message still waiting to be sent stays.
           store.setCodeMode(id, codeMode, prompt ?? undefined);

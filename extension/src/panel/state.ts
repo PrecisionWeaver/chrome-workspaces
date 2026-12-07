@@ -16,6 +16,8 @@ export interface PanelState {
   prompts: Prompt[];
   /** The slash commands and skills claude offers in each workspace's directory, by workspace id, for the palette. */
   commands: Record<string, SlashCommand[]>;
+  /** Whether a workspace that picks no Code Mode starts in it, from the helper's state. */
+  codeModeDefault: boolean;
   /** The Jira site from the config, learned from the system snapshot; null hides every ticket link. */
   jiraBase: string | null;
   /** Which workspace this window shows when it holds several; chosen from the list, or by the tab being worked in. */
@@ -41,6 +43,7 @@ export function createPanelState(): PanelState {
     history: [],
     prompts: [],
     commands: {},
+    codeModeDefault: false,
     jiraBase: null,
     selection: {},
     current() {

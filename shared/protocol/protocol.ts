@@ -68,7 +68,15 @@ export type AdminAction =
   | { action: 'restartHelper' | 'stopHelper' | 'clearUploads' | 'clearLog' | 'pruneWorktrees' | 'checkGh' };
 
 export type ControlToClient =
-  | { type: 'state'; workspaces: Workspace[]; statuses: Record<string, WorkspaceStatus>; waiting: Record<string, WaitingOn>; reviews: ReviewsState }
+  | {
+      type: 'state';
+      workspaces: Workspace[];
+      statuses: Record<string, WorkspaceStatus>;
+      waiting: Record<string, WaitingOn>;
+      reviews: ReviewsState;
+      /** Whether a workspace that picks no Code Mode starts in it, from the user's own claude settings. */
+      codeModeDefault: boolean;
+    }
   | { type: 'open'; id: string }
   /** Make the workspace's tab group in the window it was paired with. */
   | { type: 'group'; id: string }

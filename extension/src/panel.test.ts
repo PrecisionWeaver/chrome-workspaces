@@ -173,7 +173,7 @@ function state(
   reviews: ReviewsState = REVIEWS,
   waiting: Record<string, WaitingOn> = {},
 ) {
-  onControlMessage({ type: 'state', workspaces, statuses, waiting, reviews });
+  onControlMessage({ type: 'state', workspaces, statuses, waiting, reviews, codeModeDefault: false });
 }
 const ws = (id: string, overrides: Partial<Workspace> = {}) => makeWorkspace({ id, name: `acme/${id}`, windowId, ...overrides });
 

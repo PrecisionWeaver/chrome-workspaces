@@ -12,7 +12,13 @@ let fake: ReturnType<typeof installChrome>;
 let windowId: number;
 let list: WorkspaceList;
 let sent: ControlToHelper[];
-let data: { workspaces: Workspace[]; statuses: Record<string, WorkspaceStatus>; waiting: Record<string, WaitingOn>; history: HistoryEntry[] };
+let data: {
+  workspaces: Workspace[];
+  statuses: Record<string, WorkspaceStatus>;
+  waiting: Record<string, WaitingOn>;
+  history: HistoryEntry[];
+  codeModeDefault: boolean;
+};
 let currentId: string | null;
 let jiraBase: string | null;
 /** What the list asked the panel to do, as (action, argument) pairs. */
@@ -32,7 +38,7 @@ beforeEach(() => {
   windowId = fake.addWindow('https://example.com/start').windowId;
   loadPanelHtml();
   sent = [];
-  data = { workspaces: [], statuses: {}, waiting: {}, history: [] };
+  data = { workspaces: [], statuses: {}, waiting: {}, history: [], codeModeDefault: false };
   currentId = null;
   jiraBase = null;
   actions = vi.fn();
@@ -233,7 +239,7 @@ describe('the context menu', () => {
     rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
   };
 
-  it('offers pin, archive, archive and close, rename, a shell, earlier conversations and both modes', async () => {
+  it('offers pin, archive, archive and close, rename, a shell, earlier conversations and the other mode', async () => {
     await openMenu(ws('a'));
     expect(menuButtons().map((b) => b.textContent)).toEqual([
       'Pin to top',
@@ -243,7 +249,6 @@ describe('the context menu', () => {
       'Open a shell here',
       'Resume an earlier conversation…',
       'Switch to Code Mode',
-      'Switch to Chrome tools',
     ]);
   });
 
@@ -259,12 +264,23 @@ describe('the context menu', () => {
     expect(offered().map((b) => b.textContent)).toEqual(['Switch to Code Mode']);
     offered()[0]!.click();
     expect(sentOfType('switchCodeMode').at(-1)).toEqual({ type: 'switchCodeMode', id: 'a', codeMode: true });
+
+    // A workspace that picked none is in the mode claude's own settings give it.
+    data = { ...data, codeModeDefault: true };
+    state([ws('a')]);
+    rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(offered().map((b) => b.textContent)).toEqual(['Switch to Chrome tools']);
   });
 
-  it('tags a row with the mode its workspace picked, and leaves one that picked none bare', async () => {
+  it('marks a row with the mode its workspace picked, a Chrome icon for Chrome tools, and leaves one that picked none bare', async () => {
     await build();
-    state([ws('a', { codeMode: true }), ws('b', { codeMode: false }), ws('c')]);
-    expect(rows().map((row) => row.querySelector('.mode')?.textContent ?? null)).toEqual(['code', 'chrome', null]);
+    const fromOlderHelper = { ...ws('d'), codeMode: undefined } as unknown as Workspace;
+    state([ws('a', { codeMode: true }), ws('b', { codeMode: false }), ws('c'), fromOlderHelper]);
+    expect(rows().map((row) => row.querySelector('.mode')?.textContent ?? null)).toEqual(['code', '', null, null]);
+    const chrome = rows()[1]!.querySelector('.mode')!;
+    expect(chrome.querySelector('use')?.getAttribute('href')).toBe('#i-chrome');
+    expect(chrome.getAttribute('aria-label')).toBe('Chrome tools');
+    expect(rows()[0]!.querySelector('.mode use')).toBeNull();
   });
 
   it('pins and unpins', async () => {

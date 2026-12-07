@@ -29,6 +29,7 @@ import { readSlashCommands } from './claude/slash-commands';
 import { readTemplatesFile } from './store/templates-file';
 import { createGitService } from './git/git';
 import { createGh, newPullRequestUrl } from './git/gh';
+import { codeModeDefault } from './claude/code-mode-default';
 import { startSession } from './pty/start-session';
 import { HistoryStore } from './store/history';
 import { listRepos } from './git/repos';
@@ -204,6 +205,7 @@ const control = new ControlHub({
     sessions.remove(id);
   },
   transcriptPath: (id) => sessionState.get(id)?.transcriptPath ?? null,
+  codeModeDefault: () => codeModeDefault(join(homedir(), '.claude', 'settings.json')),
   workingDir,
   activity: (id) => {
     const session = sessionState.get(id);
