@@ -5,6 +5,7 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import type { ClientMessage, ServerMessage } from '../../../shared/protocol/protocol';
 import { getHelper, openSocket } from '../app/helper-client';
+import { terminalTheme } from './terminal-theme';
 
 export interface SessionTerminal {
   readonly term: Terminal;
@@ -27,7 +28,7 @@ export function createSessionTerminal(send: (message: ClientMessage) => void): S
     fontSize: 12,
     cursorBlink: true,
     allowProposedApi: true,
-    theme: { background: '#1e1e1e' },
+    theme: terminalTheme('dark'),
   });
   const fit = new FitAddon();
   term.loadAddon(fit);

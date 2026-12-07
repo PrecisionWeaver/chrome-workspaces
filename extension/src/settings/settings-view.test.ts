@@ -79,7 +79,10 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   fake = installChrome();
-  fake.mock.commands.getAll.mockResolvedValue([{ name: 'next-workspace', shortcut: 'Ctrl+Shift+Right' }]);
+  fake.mock.commands.getAll.mockResolvedValue([
+    { name: 'next-workspace', shortcut: 'Ctrl+Shift+Right' },
+    { name: 'prev-workspace', shortcut: 'Ctrl+Shift+Left' },
+  ]);
   loadPanelHtml();
   sent = [];
   toggled = 0;
@@ -422,14 +425,16 @@ describe('the cards', () => {
       expect(card('Preferences').querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
     });
 
-    it('shows the switch shortcut, and opens Chrome’s shortcuts page to change it', async () => {
+    it('shows the shortcuts, and opens Chrome’s shortcuts page to change it', async () => {
       await open();
-      expect(kv(card('Preferences'))['Switch workspaces']).toBe('Ctrl+Shift+Right');
+      expect(kv(card('Preferences'))['Next workspace']).toBe('Ctrl+Shift+Right');
+      expect(kv(card('Preferences'))['Previous workspace']).toBe('Ctrl+Shift+Left');
+      expect(kv(card('Preferences'))['Focus the panel']).toBe('not bound');
       button('Change', card('Preferences')).click();
       expect(fake.mock.tabs.create).toHaveBeenCalledWith({ url: 'chrome://extensions/shortcuts' });
       fake.mock.commands.getAll.mockResolvedValue([]);
       await open();
-      expect(kv(card('Preferences'))['Switch workspaces']).toBe('not bound');
+      expect(kv(card('Preferences'))['Next workspace']).toBe('not bound');
     });
 
     it('offers each theme and density, capitalised', async () => {

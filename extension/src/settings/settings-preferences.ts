@@ -22,11 +22,20 @@ function choice<T extends string>(label: string, values: readonly T[], current: 
   return wrapper;
 }
 
-/** Shortcut, theme, density and notifications; each change is saved as it is made. */
-export function preferencesCard(prefs: PrefsHandle, switchShortcut: string): HTMLElement {
+/** The extension's commands, in the order the card lists them; the names are the keys of `commands` in the manifest. */
+export const SHORTCUTS = [
+  ['_execute_action', 'Open the panel'],
+  ['focus-panel', 'Focus the panel'],
+  ['next-workspace', 'Next workspace'],
+  ['prev-workspace', 'Previous workspace'],
+] as const;
+
+/** Shortcut, theme, density and notifications; each change is saved as it is made. `shortcuts` maps a command name to its bound key. */
+export function preferencesCard(prefs: PrefsHandle, shortcuts: Readonly<Record<string, string>>): HTMLElement {
+  // One link for all four: Chrome binds the keys on its own page, and an extension cannot set them.
   const change = plain('Change', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }), "Chrome's shortcuts page, where the keys are bound");
-  const shortcut = row('Switch workspaces', switchShortcut || 'not bound');
-  shortcut.append(change);
+  const bound = SHORTCUTS.map(([name, label]) => row(label, shortcuts[name] || 'not bound'));
+  bound[0]!.append(change);
   // These keys work anywhere in the panel but are bound in code, so nothing else on screen mentions them.
   const keys = row('Keys', '⌘K palette · ⌘F find · ⌘I terminal · ⇧⏎ new line');
   keys.classList.add('kv-end');
@@ -34,7 +43,7 @@ export function preferencesCard(prefs: PrefsHandle, switchShortcut: string): HTM
     'Ctrl instead of ⌘ outside macOS. ⌘K opens the command palette, which finds every workspace and action; ⇧⏎ types a new line in claude without sending.';
   return card(
     'Preferences',
-    shortcut,
+    ...bound,
     keys,
     choice('Theme', THEMES, prefs.get().theme, (theme) => {
       prefs.set({ theme });

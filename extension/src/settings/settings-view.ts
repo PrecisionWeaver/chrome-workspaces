@@ -7,7 +7,7 @@ import { configCard, dataCard } from './settings-data';
 import { type ConfigEditor, createConfigEditor } from './settings-config-edit';
 import type { PrefsHandle, SettingsContext } from './settings-parts';
 import { setupCard, setupChecklist, shownWarnings, warningsCard } from './settings-attention';
-import { preferencesCard } from './settings-preferences';
+import { preferencesCard, SHORTCUTS } from './settings-preferences';
 import { helperCard, type HelperState, newHelperState } from './settings-helper';
 import { newSessionsState, type SessionsState, workspacesCard } from './settings-sessions';
 import { planCard, usageCard } from './settings-usage';
@@ -56,13 +56,13 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
   let pollTimer: ReturnType<typeof setInterval> | undefined;
   let resultTimer: ReturnType<typeof setTimeout> | undefined;
   let prefs: Prefs = normalizePrefs(undefined);
-  // Read once per snapshot; the shortcut is a browser setting the helper cannot see.
-  let switchShortcut = '';
+  // Read once per snapshot; the shortcuts are a browser setting the helper cannot see.
+  let shortcuts: Record<string, string> = {};
   const readShortcut = () =>
     chrome.commands.getAll().then((commands) => {
-      const bound = commands.find((c) => c.name === 'next-workspace')?.shortcut ?? '';
-      if (bound === switchShortcut) return;
-      switchShortcut = bound;
+      const bound = Object.fromEntries(SHORTCUTS.map(([name]) => [name, commands.find((c) => c.name === name)?.shortcut ?? '']));
+      if (SHORTCUTS.every(([name]) => bound[name] === shortcuts[name])) return;
+      shortcuts = bound;
       if (isOpen) render();
     });
   void readShortcut();
@@ -108,11 +108,13 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
       return;
     }
     const cards = [
-      ...[setupCard(ctx, prefsHandle, switchShortcut, snapshot), warningsCard(ctx, prefsHandle, snapshot)].filter((card): card is HTMLElement => card !== null),
+      ...[setupCard(ctx, prefsHandle, shortcuts['next-workspace'] ?? '', snapshot), warningsCard(ctx, prefsHandle, snapshot)].filter(
+        (card): card is HTMLElement => card !== null,
+      ),
       planCard(snapshot),
       usageCard(snapshot, prefs.usageRange, setUsageRange),
       workspacesCard(ctx, sessions, snapshot),
-      preferencesCard(prefsHandle, switchShortcut),
+      preferencesCard(prefsHandle, shortcuts),
       helperCard(ctx, helper, snapshot),
       dataCard(ctx, snapshot),
       configCard(snapshot, () => configEditor.open(snapshot?.helper.configPath ?? '')),
@@ -214,7 +216,7 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
       if (isOpen) render();
     },
     get setupRemaining() {
-      return snapshot && !prefs.setupDismissed ? remaining(setupChecklist(snapshot, switchShortcut)) : 0;
+      return snapshot && !prefs.setupDismissed ? remaining(setupChecklist(snapshot, shortcuts['next-workspace'] ?? '')) : 0;
     },
     get warningCount() {
       return snapshot ? shownWarnings(prefsHandle, snapshot).length : 0;
