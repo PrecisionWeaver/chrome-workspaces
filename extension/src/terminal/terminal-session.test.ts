@@ -193,11 +193,35 @@ describe('the renderer and character widths', () => {
     expect(term().addons.some((addon) => addon instanceof FakeWebgl)).toBe(false);
   });
 
-  it('drops the WebGL renderer when its context is lost', () => {
-    createSessionTerminal(send).open(document.createElement('div'));
-    const webgl = term().addons.find((addon) => addon instanceof FakeWebgl) as FakeWebgl;
-    webgl.contextLoss!();
-    expect(webgl.disposed).toBe(true);
+  it('drops the WebGL renderer when its context is lost, and tries a fresh one after a pause', () => {
+    vi.useFakeTimers();
+    try {
+      createSessionTerminal(send).open(document.createElement('div'));
+      const webglAddons = () => term().addons.filter((addon) => addon instanceof FakeWebgl) as FakeWebgl[];
+      const first = webglAddons()[0]!;
+      first.contextLoss!();
+      expect(first.disposed).toBe(true);
+      expect(webglAddons()).toHaveLength(1);
+      vi.advanceTimersByTime(1000);
+      expect(webglAddons()).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives up on WebGL after three lost contexts', () => {
+    vi.useFakeTimers();
+    try {
+      createSessionTerminal(send).open(document.createElement('div'));
+      const webglAddons = () => term().addons.filter((addon) => addon instanceof FakeWebgl) as FakeWebgl[];
+      for (let i = 0; i < 4; i++) {
+        webglAddons().at(-1)!.contextLoss!();
+        vi.advanceTimersByTime(1000);
+      }
+      expect(webglAddons()).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
