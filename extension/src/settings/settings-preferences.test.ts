@@ -29,8 +29,9 @@ describe('preferencesCard', () => {
     expect(bound.textContent).toContain('Focus the panel⌘⇧K');
     const card = preferencesCard(handle, {});
     expect(card.textContent?.match(/not bound/g)).toHaveLength(4);
-    expect(card.querySelectorAll('.kv button')).toHaveLength(1);
-    (card.querySelector('.kv button') as HTMLButtonElement).click();
+    expect(card.querySelectorAll('.kv button')).toHaveLength(0);
+    expect(card.querySelectorAll('.settings-card-head button')).toHaveLength(1);
+    (card.querySelector('.settings-card-head button') as HTMLButtonElement).click();
     expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome://extensions/shortcuts' });
   });
 
