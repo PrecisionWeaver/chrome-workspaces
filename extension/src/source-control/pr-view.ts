@@ -1,6 +1,7 @@
 import { PR_COMMITS_SHOWN, PR_FILES_SHOWN, type PrDetails, type PrThread, type ReviewRequest } from '../../../shared/protocol/pull-requests';
 import { caret, el } from '../ui/dom';
 import { renderMarkdown } from '../ui/markdown-view';
+import { openLink } from '../ui/open-link';
 
 export const repoName = (review: ReviewRequest) => review.repo.split('/')[1] ?? review.repo;
 export const ref = (review: ReviewRequest) => `${repoName(review)}#${review.number}`;
@@ -172,7 +173,7 @@ export function renderThreads(threads: readonly PrThread[], total: number): Node
     const where = el('button', `${thread.path}${thread.line ? `:${thread.line}` : ''}`, 'thread-where');
     where.type = 'button';
     where.title = 'Open on GitHub';
-    where.addEventListener('click', () => thread.comments[0]?.url && void chrome.tabs.create({ url: thread.comments[0].url }));
+    where.addEventListener('click', () => thread.comments[0]?.url && openLink(thread.comments[0].url));
     box.append(where);
     if (thread.outdated) box.append(el('span', 'outdated', 'thread-flag'));
     for (const comment of thread.comments) {

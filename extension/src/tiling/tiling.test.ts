@@ -384,10 +384,10 @@ describe('duplicating', () => {
     const { tiling, handlers, setWorkspaces } = await make();
     tiling.replace([pair()]);
     tiling.duplicate(A, 'here');
-    expect(handlers.send).toHaveBeenCalledWith({ type: 'create', name: 'acme/app copy', windowId: 5, group: true, cwd: '/Users/me/acme' });
+    expect(handlers.send).toHaveBeenCalledWith({ type: 'create', name: 'acme/app 2', windowId: 5, group: true, cwd: '/Users/me/acme' });
     tiling.workspacesChanged();
     expect(tiling.layout).toEqual(pair());
-    const copy = makeWorkspace({ id: 'ws-00000009', name: 'acme/app copy', windowId: 5 });
+    const copy = makeWorkspace({ id: 'ws-00000009', name: 'acme/app 2', windowId: 5 });
     setWorkspaces([A, B, C, copy]);
     tiling.workspacesChanged();
     expect(tiling.layout.root).toMatchObject({ direction: 'column', children: [{ id: A.id }, { id: copy.id }, { id: B.id }] });
@@ -397,10 +397,16 @@ describe('duplicating', () => {
     expect(handlers.openGrid).not.toHaveBeenCalled();
   });
 
+  it('numbers a copy of a copy: "acme/app 2" becomes "acme/app 3"', async () => {
+    const { tiling, handlers } = await make();
+    tiling.duplicate({ ...A, name: 'acme/app 2' }, 'here');
+    expect(handlers.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'create', name: 'acme/app 3' }));
+  });
+
   it('hands a layout of the pair to the grid when asked for from outside any layout', async () => {
     const { tiling, handlers, setWorkspaces } = await make();
     tiling.duplicate(A, 'grid');
-    const copy = makeWorkspace({ id: 'ws-00000009', name: 'acme/app copy' });
+    const copy = makeWorkspace({ id: 'ws-00000009', name: 'acme/app 2' });
     setWorkspaces([A, B, C, copy]);
     tiling.workspacesChanged();
     expect(handlers.openGrid).toHaveBeenCalledWith(split(singleLayout(A.id), A.id, copy.id, 'right'));
@@ -410,14 +416,14 @@ describe('duplicating', () => {
   it('does nothing more when there is no grid to hand it to', async () => {
     const { tiling, setWorkspaces } = await make({ openGrid: undefined });
     tiling.duplicate(A, 'grid');
-    setWorkspaces([A, B, C, makeWorkspace({ id: 'ws-00000009', name: 'acme/app copy' })]);
+    setWorkspaces([A, B, C, makeWorkspace({ id: 'ws-00000009', name: 'acme/app 2' })]);
     expect(() => tiling.workspacesChanged()).not.toThrow();
   });
 
   it('is asked for from a pane’s Duplicate button', async () => {
     const { view, handlers } = await make();
     view.options.onDuplicate(B.id);
-    expect(handlers.send).toHaveBeenCalledWith(expect.objectContaining({ name: 'acme/api copy' }));
+    expect(handlers.send).toHaveBeenCalledWith(expect.objectContaining({ name: 'acme/api 2' }));
     view.options.onDuplicate('ws-ffffffff');
     expect(handlers.send).toHaveBeenCalledTimes(1);
   });
@@ -425,7 +431,7 @@ describe('duplicating', () => {
   it('does not wait for a copy when the helper is not connected', async () => {
     const { tiling, setWorkspaces } = await make({ send: vi.fn(() => false) });
     tiling.duplicate(A, 'here');
-    setWorkspaces([A, B, C, makeWorkspace({ id: 'ws-00000009', name: 'acme/app copy' })]);
+    setWorkspaces([A, B, C, makeWorkspace({ id: 'ws-00000009', name: 'acme/app 2' })]);
     tiling.workspacesChanged();
     expect(tiling.layout).toEqual(emptyLayout());
   });
@@ -435,7 +441,7 @@ describe('duplicating', () => {
     const { tiling, setWorkspaces } = await make();
     tiling.duplicate(A, 'here');
     vi.advanceTimersByTime(16_000);
-    setWorkspaces([A, B, C, makeWorkspace({ id: 'ws-00000009', name: 'acme/app copy' })]);
+    setWorkspaces([A, B, C, makeWorkspace({ id: 'ws-00000009', name: 'acme/app 2' })]);
     tiling.workspacesChanged();
     expect(tiling.layout).toEqual(emptyLayout());
   });

@@ -1,5 +1,6 @@
 import { parseMarkdown, type Block, type Inline } from '../../../shared/lib/markdown';
 import { el } from './dom';
+import { openLink } from './open-link';
 
 function inline(nodes: readonly Inline[]): Node[] {
   return nodes.map((n): Node => {
@@ -115,7 +116,7 @@ export function renderMarkdown(source: string, foldAfter = 360): HTMLElement {
     const link = (event.target as HTMLElement).closest('a');
     if (!link) return;
     event.preventDefault();
-    void chrome.tabs.create({ url: link.href });
+    openLink(link.href);
   });
   if (source.length <= foldAfter) return root;
 

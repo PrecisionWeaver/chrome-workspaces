@@ -1,4 +1,4 @@
-import type { ControlToHelper } from '../protocol/protocol';
+import { type ControlToHelper, MAX_TAB_URLS } from '../protocol/protocol';
 import type { Workspace } from '../protocol/workspace';
 
 export type CreateRequest = Extract<ControlToHelper, { type: 'create' }>;
@@ -6,31 +6,34 @@ export type CreateRequest = Extract<ControlToHelper, { type: 'create' }>;
 /** The longest name the helper accepts. */
 const MAX_NAME = 80;
 
-/** A name for a copy: "<name> copy", then "<name> copy 2" and so on, cut short enough for the helper to take. */
+/** A name for a copy: "<name> 2", or one more than the number the name already ends in, then the next free one, cut short enough for the helper to take. */
 export function duplicateName(name: string, existing: Iterable<string>): string {
   const taken = new Set(existing);
-  for (let n = 1; ; n++) {
-    const suffix = n === 1 ? ' copy' : ` copy ${n}`;
-    const candidate = `${name
-      .trim()
-      .slice(0, MAX_NAME - suffix.length)
-      .trimEnd()}${suffix}`;
+  const trimmed = name.trim();
+  const numbered = /^(.*\S)\s+(\d+)$/.exec(trimmed);
+  const base = numbered ? numbered[1] : trimmed;
+  for (let n = numbered ? Number(numbered[2]) + 1 : 2; ; n++) {
+    const suffix = ` ${n}`;
+    const candidate = `${base.slice(0, MAX_NAME - suffix.length).trimEnd()}${suffix}`;
     if (!taken.has(candidate)) return candidate;
   }
 }
 
 /**
- * The request that makes a copy of a workspace: its directory, model, Code Mode and color, as a new claude session
+ * The request that makes a copy of a workspace: its directory, model, Code Mode, color and open tabs, as a new claude session
  * (not a fork of the conversation). It joins the source's window as a tab group beside it; a source with no window
  * gives the copy a window of its own.
  */
 export function duplicateRequest(source: Workspace, name: string): CreateRequest {
+  // Only web pages can be reopened (not chrome:// pages, say), and the helper takes a limited number.
+  const urls = source.lastTabUrls.filter((url) => /^https?:\/\//i.test(url)).slice(0, MAX_TAB_URLS);
   return {
     type: 'create',
     name,
     windowId: source.windowId,
     ...(source.windowId === null ? {} : { group: true }),
     cwd: source.cwd,
+    ...(urls.length ? { urls } : {}),
     ...(source.model ? { model: source.model } : {}),
     ...(source.codeMode === null ? {} : { codeMode: source.codeMode }),
     ...(source.color ? { color: source.color } : {}),

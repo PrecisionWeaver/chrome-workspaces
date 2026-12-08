@@ -34,6 +34,7 @@ import { createPalette } from './ui/palette';
 import { makeSectionsResizable } from './ui/sections';
 import { createListResizer } from './workspace-list/list-resizer';
 import { createWorkspaceList } from './workspace-list/workspace-list';
+import { setLinkOpener } from './ui/open-link';
 
 const newButton = $<HTMLButtonElement>('new');
 const pickerEl = $<HTMLElement>('picker');
@@ -71,6 +72,8 @@ const control = connectControl(
 );
 const send = control.send.bind(control);
 const here = () => ({ windowId: state.windowId, workspace: state.current() });
+// Links from the panel (terminal, PR chip, ticket) open in the workspace in view, in its tab group, rather than in a tab of their own.
+setLinkOpener((url) => void openInWorkspace(here().workspace, here().windowId, url));
 
 // ---- tiled workspaces ----
 

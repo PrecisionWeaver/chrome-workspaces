@@ -655,10 +655,12 @@ describe('links and search in the terminal', () => {
   const input = () => $<HTMLInputElement>('term-search-input');
   const key = (init: KeyboardEventInit & { key: string }) => new KeyboardEvent('keydown', init);
 
-  it('opens a link clicked in the terminal in a new tab', async () => {
+  it('opens a link clicked in the terminal in the current window, not a tab outside it', async () => {
     await boot();
     linkHandlers.at(-1)!(new MouseEvent('click'), 'https://example.com/x');
-    expect(fake.mock.tabs.create).toHaveBeenCalledWith({ url: 'https://example.com/x' });
+    await vi.waitFor(() =>
+      expect(fake.mock.tabs.create).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://example.com/x', windowId: expect.any(Number) })),
+    );
   });
 
   it('finds in the terminal from ⌘F: Enter for the next match, Shift+Enter for the previous, Escape to close', async () => {

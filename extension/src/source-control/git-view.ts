@@ -9,6 +9,7 @@ import { renderCommits, showBranches } from './git-commits';
 import { listDiffFiles, renderDiff } from './git-diff';
 import { renderStatus } from './git-status';
 import { emptyTabs, renderTabs, syncTabs, type TabSet } from './git-tabs';
+import { openLink } from '../ui/open-link';
 
 export interface GitViewOptions {
   send(message: ControlToHelper): boolean;
@@ -307,7 +308,7 @@ export function createGitView(options: GitViewOptions): GitView {
       if (message.ok && message.action === 'commit') ctx.messageInput.value = '';
       if (message.action === 'push' || message.action === 'pr') {
         ctx.pushing = false;
-        if (message.ok && message.url) void chrome.tabs.create({ url: message.url });
+        if (message.ok && message.url) openLink(message.url);
         renderStatus(ctx);
       }
       // What changed on disk shows at once, instead of at the next poll.
