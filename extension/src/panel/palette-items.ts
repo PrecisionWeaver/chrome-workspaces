@@ -24,11 +24,28 @@ export interface PaletteItemsOptions {
   git: Pick<GitView, 'refresh'>;
   workspaceList: Pick<WorkspaceList, 'restore'>;
   openWorkspace: (workspace: Workspace) => void;
+  /** Makes a copy of the workspace and shows it beside the original. */
+  duplicate: (workspace: Workspace) => void;
+  /** Shows the layout, or the workspace in view, in the grid window. */
+  openGrid: () => void;
   startReview: (review: ReviewRequest) => void;
 }
 
 /** Everything the command palette offers: actions, then each workspace, saved prompt, slash command, ticket, archived workspace and review request. */
-export function createPaletteItems({ state, send, creator, tools, activity, settings, git, workspaceList, openWorkspace, startReview }: PaletteItemsOptions) {
+export function createPaletteItems({
+  state,
+  send,
+  creator,
+  tools,
+  activity,
+  settings,
+  git,
+  workspaceList,
+  openWorkspace,
+  duplicate,
+  openGrid,
+  startReview,
+}: PaletteItemsOptions) {
   return function paletteItems(): PaletteItem[] {
     // The notes are read when asked for, so the answer brings an edit to them into the next open.
     send({ type: 'listPrompts' });
@@ -48,6 +65,17 @@ export function createPaletteItems({ state, send, creator, tools, activity, sett
             },
           ]
         : []),
+      ...(shown
+        ? [
+            {
+              kind: 'Action',
+              label: `Duplicate ${shown.name}`,
+              hint: 'A new workspace with the same setup, beside it',
+              run: () => duplicate(shown),
+            },
+          ]
+        : []),
+      { kind: 'Action', label: 'Open in grid window', hint: 'Workspaces side by side, in a window of their own', run: openGrid },
       { kind: 'Action', label: 'System monitor', hint: 'btop, in the panel', run: () => tools.show('monitor') },
       { kind: 'Action', label: 'Expand activity', hint: "What this workspace's claude is doing, as a timeline", run: () => activity.expand() },
       { kind: 'Action', label: 'Open settings', hint: 'Helper, sessions, housekeeping', run: () => settings.show() },

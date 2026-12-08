@@ -1,0 +1,175 @@
+/* Tiled workspaces: panes in nested splits, with dividers between them. Used by the side panel and the grid page. */
+
+.tiles {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.tiles[hidden] {
+  display: none;
+}
+
+.tile-split {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tile-split.row {
+  flex-direction: row;
+}
+
+.tile-split.column {
+  flex-direction: column;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.tile.focused {
+  border-color: var(--accent);
+}
+
+.tile-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  background: var(--list-bg);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  cursor: grab;
+  user-select: none;
+}
+
+.tile-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-status {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.tile-status[data-status='working'] {
+  background: var(--working);
+}
+
+.tile-status[data-status='needs_input'] {
+  background: var(--needs-input);
+}
+
+.tile-btn {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tile-btn:hover,
+.tile-btn:focus-visible {
+  color: var(--text);
+}
+
+.tile-term {
+  flex: 1;
+  min-height: 0;
+  padding: 4px;
+}
+
+.tile-divider {
+  flex: none;
+  z-index: 1;
+}
+
+.tile-divider.row {
+  width: 5px;
+  cursor: col-resize;
+}
+
+.tile-divider.column {
+  height: 5px;
+  cursor: row-resize;
+}
+
+.tile-divider:hover {
+  background: var(--accent-soft);
+}
+
+/* Where a dragged pane or workspace would land: the half of the pane nearest the edge it is over. */
+.tile-drop {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+.tile-drop[data-edge='left'] {
+  right: 50%;
+}
+
+.tile-drop[data-edge='right'] {
+  left: 50%;
+}
+
+.tile-drop[data-edge='top'] {
+  bottom: 50%;
+}
+
+.tile-drop[data-edge='bottom'] {
+  top: 50%;
+}
+
+/* The same shading over the single terminal while a workspace is dragged onto it. */
+#terminal {
+  position: relative;
+}
+
+#terminal[data-drop-edge]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+#terminal[data-drop-edge='left']::after {
+  right: 50%;
+}
+
+#terminal[data-drop-edge='right']::after {
+  left: 50%;
+}
+
+#terminal[data-drop-edge='top']::after {
+  bottom: 50%;
+}
+
+#terminal[data-drop-edge='bottom']::after {
+  top: 50%;
+}

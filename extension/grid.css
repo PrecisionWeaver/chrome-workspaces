@@ -1,0 +1,63 @@
+/* The grid page's styles: the shared variables and menus, and a bar over the tiled panes. */
+@import './styles/base.css';
+@import './styles/menus.css';
+@import './styles/tiles.css';
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ui);
+  font-size: 12px;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+#bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--list-bg);
+  border-bottom: 1px solid var(--border);
+}
+
+#title {
+  flex: 1;
+  color: var(--faint);
+}
+
+#add {
+  padding: 3px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+#add:hover,
+#add:focus-visible {
+  border-color: var(--accent);
+}
+
+#empty {
+  margin: auto;
+  max-width: 28em;
+  padding: 24px;
+  color: var(--faint);
+  text-align: center;
+  line-height: 1.5;
+}
+
+#tiles {
+  padding: 4px;
+  gap: 0;
+}

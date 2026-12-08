@@ -22,7 +22,7 @@ let data: {
 let currentId: string | null;
 let jiraBase: string | null;
 /** What the list asked the panel to do, as (action, argument) pairs. */
-let actions: Mock<(action: string, detail?: string) => void>;
+let actions: Mock<(action: string, detail?: string, extra?: string) => void>;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -59,6 +59,8 @@ async function build(overrides: Partial<WorkspaceListOptions> = {}) {
     open: (w) => actions('open', w.id),
     openShell: (w) => actions('openShell', w.id),
     popOut: (w) => actions('popOut', w.id),
+    duplicate: (w) => actions('duplicate', w.id),
+    showBeside: (w, edge) => actions('showBeside', w.id, edge),
     onReselect: () => actions('reselect'),
     reorder: (next) => {
       data.workspaces = next;
@@ -247,9 +249,35 @@ describe('the context menu', () => {
       'Archive & close tabs',
       'Rename',
       'Open a shell here',
+      'Duplicate',
       'Resume an earlier conversation…',
       'Switch to Code Mode',
     ]);
+  });
+
+  it('duplicates the workspace', async () => {
+    await openMenu(ws('a'));
+    menuButtons()
+      .find((b) => b.textContent === 'Duplicate')!
+      .click();
+    expect(actions).toHaveBeenCalledWith('duplicate', 'a');
+  });
+
+  it('offers to show another workspace below or to the right of the one in view, but not the one in view itself', async () => {
+    await build();
+    state([ws('a'), ws('b')]);
+    rows()[1]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    menuButtons()
+      .find((b) => b.textContent === 'Show below current')!
+      .click();
+    expect(actions).toHaveBeenCalledWith('showBeside', 'b', 'bottom');
+    rows()[1]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    menuButtons()
+      .find((b) => b.textContent === 'Show right of current')!
+      .click();
+    expect(actions).toHaveBeenCalledWith('showBeside', 'b', 'right');
+    rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    expect(menuButtons().map((b) => b.textContent)).not.toContain('Show below current');
   });
 
   it('offers only the mode a workspace is not in, and asks the helper to switch to it', async () => {
