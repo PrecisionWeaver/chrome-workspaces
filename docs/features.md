@@ -134,7 +134,7 @@ Each pane keeps at least 140px of height or 240px of width, whichever way the pa
 
 Links opened from the side panel (in the terminal, a PR's chip or comments, a ticket button) open in the workspace in view, in its tab group, and a page already open there is brought forward instead.
 
-**Duplicate** (a pane's button, a workspace's right-click menu, or `⌘K`) makes a new workspace with the same directory, model, Code Mode, color and open tabs (web pages only, up to 20), as a fresh claude session (not a fork of the conversation), named "<name> 2" (or one more than the number the name ends in: "app 2" becomes "app 3"), in the same window as its own tab group. With panes open it appears beside the original; with none, the pair opens in the grid window.
+**Duplicate** (a pane's button, a workspace's right-click menu, or `⌘K`) makes a new workspace with the same directory, model, Code Mode, color and open tabs (web pages only, up to 20), as a fresh claude session (not a fork of the conversation), named "<name> 2" (or one more than the number the name ends in: "app 2" becomes "app 3"), in the same window as its own tab group. It appears in a pane beside the original (with no room in the panel, the pair opens in the grid window).
 
 ## Appearance
 
