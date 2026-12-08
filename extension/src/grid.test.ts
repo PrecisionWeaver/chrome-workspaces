@@ -17,6 +17,9 @@ type TilingOptions = {
 let options: TilingOptions;
 const tiling = {
   layout: emptyLayout() as Layout,
+  get layouts() {
+    return tiling.layout.root ? [tiling.layout] : [];
+  },
   render: vi.fn(),
   load: vi.fn(async () => {}),
   replace: vi.fn(),
@@ -43,7 +46,7 @@ vi.mock('./app/helper-client', () => ({
 }));
 const select = vi.fn();
 vi.mock('./background/selection', () => ({ select: (ws: Workspace) => select(ws) }));
-let onLayout: (layout: Layout) => void;
+let onLayout: (layouts: Layout[]) => void;
 vi.mock('./tiling/layout-store', () => ({
   GRID_LAYOUT_KEY: 'layout:grid',
   onLayoutChange: (_key: string, listener: typeof onLayout) => (onLayout = listener),
@@ -126,12 +129,12 @@ describe('the grid page', () => {
   });
 
   it('takes a layout the side panel hands it, and ignores its own echo', () => {
-    onLayout(pair());
-    expect(tiling.replace).toHaveBeenCalledWith(pair());
+    onLayout([pair()]);
+    expect(tiling.replace).toHaveBeenCalledWith([pair()]);
     expect(tiling.workspacesChanged).toHaveBeenCalledTimes(1);
     tiling.replace.mockClear();
     tiling.layout = pair();
-    onLayout(pair());
+    onLayout([pair()]);
     expect(tiling.replace).not.toHaveBeenCalled();
   });
 });

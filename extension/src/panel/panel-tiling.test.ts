@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Workspace } from '../../../shared/protocol/workspace';
-import { emptyLayout, type Layout, singleLayout, split } from '../../../shared/workspaces/layout';
+import { emptyLayout, hasPane, type Layout, singleLayout, split } from '../../../shared/workspaces/layout';
 import { makeWorkspace } from '../../testing/fixtures';
 
 type TilingOptions = {
@@ -20,6 +20,7 @@ let options: TilingOptions;
 const fake = {
   layout: emptyLayout() as Layout,
   tiled: false,
+  groupOf: (id: string): Layout | null => (hasPane(fake.layout, id) ? fake.layout : null),
   reset: vi.fn(),
   duplicate: vi.fn(),
   add: vi.fn(),

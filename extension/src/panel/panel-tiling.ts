@@ -69,7 +69,8 @@ export function createPanelTiling({ container, main, state, send, notice, render
     fits: (panes) => main.clientHeight / panes >= MIN_PANE_HEIGHT || main.clientWidth / panes >= MIN_PANE_WIDTH,
     onCrowded(id) {
       notice('No room for another pane in the panel, so the panes opened in the grid window.');
-      const base = tiling.layout.root !== null ? tiling.layout : singleLayout(state.current()?.id ?? id);
+      const current = state.current();
+      const base = (current && tiling.groupOf(current.id)) ?? singleLayout(current?.id ?? id);
       void openGrid(split(base, base.focused ?? id, id, 'right'));
     },
     openGrid: (layout) => void openGrid(layout),
