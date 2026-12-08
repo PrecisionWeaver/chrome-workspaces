@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Workspace } from '../../../shared/protocol/workspace';
-import { emptyLayout, type Layout, singleLayout, split } from '../../../shared/workspaces/layout';
+import { emptyLayout, type Layout, layoutIds, singleLayout, split } from '../../../shared/workspaces/layout';
 import { installChrome } from '../../testing/chrome-mock';
 import { makeWorkspace } from '../../testing/fixtures';
 
@@ -51,6 +51,7 @@ vi.mock('./tile-view', () => ({
 const A = makeWorkspace({ id: 'ws-00000001', name: 'acme/app', windowId: 5 });
 const B = makeWorkspace({ id: 'ws-00000002', name: 'acme/api', windowId: 5 });
 const C = makeWorkspace({ id: 'ws-00000003', name: 'PROJ-123', windowId: 5 });
+const D = makeWorkspace({ id: 'ws-00000004', name: 'acme/web', windowId: 5 });
 const pair = (): Layout => split(singleLayout(A.id), A.id, B.id, 'bottom');
 
 let chromeMock: ReturnType<typeof installChrome>;
@@ -103,7 +104,7 @@ describe('what the view is given', () => {
     expect(view.options.canAdd()).toBe(true);
     const fits = vi.fn(() => false);
     const crowded = await make({ fits });
-    crowded.tiling.replace(pair());
+    crowded.tiling.replace([pair()]);
     expect(crowded.view.options.canAdd()).toBe(false);
     expect(fits).toHaveBeenCalledWith(3);
     expect(tiling.tiled).toBe(false);
@@ -125,7 +126,7 @@ describe('what the view is given', () => {
     expect(tiling.layout).toEqual(pair());
     expect(tiling.tiled).toBe(true);
     expect(handlers.onChange).toHaveBeenCalledTimes(1);
-    expect(await stored()).toEqual(pair());
+    expect(await stored()).toEqual([pair()]);
   });
 
   it('does not store a layout while its key is not known', async () => {
@@ -138,7 +139,7 @@ describe('what the view is given', () => {
 describe('showing', () => {
   it('draws the layout when shown and nothing when not, keeping the layout', async () => {
     const { tiling, view } = await make();
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     expect(view.rendered).toEqual([]);
     tiling.render(true);
     expect(view.rendered.at(-1)).toEqual(pair());
@@ -150,7 +151,7 @@ describe('showing', () => {
   it('draws a layout that is replaced while it is showing', async () => {
     const { tiling, view, handlers } = await make();
     tiling.render(true);
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     expect(view.rendered.at(-1)).toEqual(pair());
     expect(handlers.onChange).toHaveBeenCalledTimes(1);
   });
@@ -168,10 +169,10 @@ describe('showing', () => {
   it('redraws when it resets, or is told of a stale pane, while showing', async () => {
     const { tiling, view, setWorkspaces } = await make();
     tiling.render(true);
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     tiling.reset();
     expect(view.rendered.at(-1)).toEqual(emptyLayout());
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     setWorkspaces([A]);
     tiling.workspacesChanged();
     expect(view.rendered.at(-1)).toEqual(singleLayout(A.id));
@@ -180,7 +181,7 @@ describe('showing', () => {
   it('selects without telling the host that asked, and draws the change while showing', async () => {
     const { tiling, view, handlers } = await make();
     tiling.render(true);
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     handlers.onChange.mockClear();
     tiling.select(A.id);
     expect(view.rendered.at(-1)?.focused).toBe(A.id);
@@ -191,10 +192,10 @@ describe('showing', () => {
     const { tiling, handlers, stored } = await make();
     tiling.reset();
     expect(handlers.onChange).not.toHaveBeenCalled();
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     tiling.reset();
     expect(tiling.layout).toEqual(emptyLayout());
-    expect(await stored()).toEqual(emptyLayout());
+    expect(await stored()).toEqual([]);
     expect(handlers.onChange).toHaveBeenCalledTimes(2);
   });
 });
@@ -237,7 +238,7 @@ describe('has', () => {
   it('says whether a workspace has a pane', async () => {
     const { tiling } = await make();
     expect(tiling.has(A.id)).toBe(false);
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     expect(tiling.has(A.id)).toBe(true);
     expect(tiling.has(C.id)).toBe(false);
   });
@@ -246,7 +247,7 @@ describe('has', () => {
 describe('selecting from the list', () => {
   it('focuses the workspace’s pane and puts the keyboard there', async () => {
     const { tiling, view, handlers } = await make();
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     tiling.select(A.id);
     expect(tiling.layout.focused).toBe(A.id);
     expect(view.focused).toBe(1);
@@ -256,7 +257,7 @@ describe('selecting from the list', () => {
 
   it('does nothing for a workspace with no pane or one already focused', async () => {
     const { tiling, handlers } = await make();
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     tiling.select(C.id);
     tiling.select(B.id);
     expect(handlers.onChange).toHaveBeenCalledTimes(1);
@@ -274,12 +275,12 @@ describe('adding a workspace', () => {
 
   it('adds to a layout that is open, beside the base when it is in it and else beside the focused pane', async () => {
     const { tiling } = await make();
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     tiling.add(A.id, C.id, 'right');
     expect(tiling.layout.root).toMatchObject({ direction: 'column', children: [{ direction: 'row', children: [{ id: A.id }, { id: C.id }] }, { id: B.id }] });
     const other = await make();
-    other.tiling.replace(pair());
-    other.tiling.add('ws-elsewhere', C.id, 'bottom');
+    other.tiling.replace([pair()]);
+    other.tiling.add(null, C.id, 'bottom');
     expect(other.tiling.layout.root).toMatchObject({ direction: 'column', children: [{ id: A.id }, { id: B.id }, { id: C.id }] });
   });
 
@@ -291,14 +292,14 @@ describe('adding a workspace', () => {
 
   it('only focuses a workspace that already has a pane, however crowded', async () => {
     const { tiling } = await make({ fits: () => false });
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     expect(tiling.add(A.id, A.id, 'bottom')).toBe(true);
     expect(tiling.layout.focused).toBe(A.id);
   });
 
   it('refuses a new pane that would not fit, and says so', async () => {
     const { tiling, handlers } = await make({ fits: (panes: number) => panes <= 2 });
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     expect(tiling.add(A.id, C.id, 'bottom')).toBe(false);
     expect(handlers.onCrowded).toHaveBeenCalledWith(C.id);
     expect(tiling.layout).toEqual(pair());
@@ -310,10 +311,78 @@ describe('adding a workspace', () => {
   });
 });
 
+describe('groups of panes', () => {
+  const second = (): Layout => split(singleLayout(C.id), C.id, D.id, 'right');
+
+  it('starts a group of its own when the base is in none, leaving the group in view as it is', async () => {
+    const { tiling, handlers, stored, setWorkspaces } = await make();
+    setWorkspaces([A, B, C, D]);
+    tiling.replace([pair()]);
+    expect(tiling.add(C.id, D.id, 'right')).toBe(true);
+    expect(tiling.layouts).toEqual([pair(), second()]);
+    expect(tiling.layout).toEqual(second());
+    expect(handlers.onFocus).toHaveBeenCalledWith(D);
+    expect(await stored()).toEqual([pair(), second()]);
+  });
+
+  it('adds to the group the base is in, even when another is in view', async () => {
+    const { tiling } = await make();
+    tiling.replace([pair(), second()]);
+    tiling.add(A.id, C.id, 'right');
+    // C is only in one pane, so it leaves its group, which is left with one pane and closes.
+    expect(tiling.layouts).toHaveLength(1);
+    expect(tiling.layout.root).toMatchObject({ direction: 'column', children: [{ direction: 'row', children: [{ id: A.id }, { id: C.id }] }, { id: B.id }] });
+  });
+
+  it('keeps a pane in one group, closing a group a pane was dragged out of when it is left with one', async () => {
+    const { tiling, view } = await make();
+    tiling.replace([pair(), second()]);
+    tiling.activate(C.id);
+    view.options.onLayout(split(second(), D.id, A.id, 'bottom'));
+    expect(tiling.layouts.map(layoutIds)).toEqual([[C.id, D.id, A.id]]);
+  });
+
+  it('brings the group of a workspace into view, with or without moving focus', async () => {
+    const { tiling, view } = await make();
+    tiling.render(true);
+    tiling.replace([pair(), second()]);
+    expect(tiling.has(A.id)).toBe(true);
+    expect(tiling.has(C.id)).toBe(false);
+    tiling.activate(C.id);
+    expect(tiling.layout).toEqual(second());
+    expect(tiling.groupOf(A.id)).toEqual(pair());
+    expect(tiling.groupOf('ws-ffffffff')).toBeNull();
+    tiling.activate('ws-ffffffff');
+    expect(tiling.layout).toEqual(second());
+    tiling.select(B.id);
+    expect(tiling.layout.focused).toBe(B.id);
+    expect(tiling.layouts[1]).toEqual(second());
+    expect(view.rendered.at(-1)?.focused).toBe(B.id);
+  });
+
+  it('resets only the group in view', async () => {
+    const { tiling } = await make();
+    tiling.replace([pair(), second()]);
+    tiling.activate(C.id);
+    tiling.reset();
+    expect(tiling.layouts).toEqual([pair()]);
+    expect(tiling.layout).toEqual(pair());
+  });
+
+  it('closes the panes of workspaces that are gone in every group', async () => {
+    const { tiling, setWorkspaces } = await make();
+    setWorkspaces([A, B, C, D]);
+    tiling.replace([pair(), second()]);
+    setWorkspaces([A, B, C]);
+    tiling.workspacesChanged();
+    expect(tiling.layouts).toEqual([pair()]);
+  });
+});
+
 describe('duplicating', () => {
   it('asks the helper for a copy with a name nothing has, and adds it beside the original once listed', async () => {
     const { tiling, handlers, setWorkspaces } = await make();
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     tiling.duplicate(A, 'here');
     expect(handlers.send).toHaveBeenCalledWith({ type: 'create', name: 'acme/app copy', windowId: 5, group: true, cwd: '/Users/me/acme' });
     tiling.workspacesChanged();
@@ -375,18 +444,18 @@ describe('duplicating', () => {
 describe('workspaces leaving', () => {
   it('closes the panes of workspaces that are no longer listed, storing and reporting the change', async () => {
     const { tiling, handlers, setWorkspaces, stored } = await make();
-    tiling.replace(split(pair(), B.id, C.id, 'bottom'));
+    tiling.replace([split(pair(), B.id, C.id, 'bottom')]);
     handlers.onChange.mockClear();
     setWorkspaces([A, C]);
     tiling.workspacesChanged();
     expect(tiling.layout.root).toMatchObject({ children: [{ id: A.id }, { id: C.id }] });
     expect(handlers.onChange).toHaveBeenCalledTimes(1);
-    expect(await stored()).toEqual(tiling.layout);
+    expect(await stored()).toEqual([tiling.layout]);
   });
 
   it('does nothing while every pane’s workspace is listed', async () => {
     const { tiling, handlers } = await make();
-    tiling.replace(pair());
+    tiling.replace([pair()]);
     handlers.onChange.mockClear();
     tiling.workspacesChanged();
     expect(handlers.onChange).not.toHaveBeenCalled();

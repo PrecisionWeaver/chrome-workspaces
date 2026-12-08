@@ -171,6 +171,8 @@ function render(): void {
   workspaceList.render();
   launcher.renderReviews(state.reviews, state.workspaces);
   const workspace = state.current();
+  // The panes shown are those of the group the workspace in view is in.
+  if (workspace) tiling.activate(workspace.id);
   // Picking a workspace that has a pane moves focus to it. Only a new selection does, so a pane focused for a workspace in another window keeps it.
   if (workspace && workspace.id !== shownId && tiling.tiled) tiling.select(workspace.id);
   // The panes show while the workspace in view has one; picking another shows that workspace on its own, and the panes return with their next pick.

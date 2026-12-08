@@ -42,9 +42,9 @@ const control = connectControl((message) => {
 tiling.render(true);
 void tiling.load();
 // The side panel can hand this page a layout while it is open.
-onLayoutChange(GRID_LAYOUT_KEY, (layout) => {
-  if (JSON.stringify(layout) === JSON.stringify(tiling.layout)) return;
-  tiling.replace(layout);
+onLayoutChange(GRID_LAYOUT_KEY, (layouts) => {
+  if (JSON.stringify(layouts) === JSON.stringify(tiling.layouts)) return;
+  tiling.replace(layouts);
   tiling.workspacesChanged();
 });
 
