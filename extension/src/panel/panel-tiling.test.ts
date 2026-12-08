@@ -172,14 +172,14 @@ describe('when the panel has no room', () => {
 });
 
 describe('duplicating', () => {
-  it('adds the copy to the panes when they are open, and opens the pair in the grid when they are not', async () => {
+  it('adds the copy in a pane beside the original, whether or not panes are already open', async () => {
     const panel = await make();
     fake.tiled = true;
     panel.duplicateWorkspace(A);
     expect(fake.duplicate).toHaveBeenLastCalledWith(A, 'here');
     fake.tiled = false;
     panel.duplicateWorkspace(A);
-    expect(fake.duplicate).toHaveBeenLastCalledWith(A, 'grid');
+    expect(fake.duplicate).toHaveBeenLastCalledWith(A, 'here');
   });
 });
 

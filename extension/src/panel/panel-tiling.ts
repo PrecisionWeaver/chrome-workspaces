@@ -27,7 +27,7 @@ export interface PanelTilingOptions {
 
 export interface PanelTiling {
   tiling: Tiling;
-  /** Makes a copy of the workspace: beside it in the panes when they are open, else with it in the grid window. */
+  /** Makes a copy of the workspace, in a pane beside it (the grid window only when the panel has no room). */
   duplicateWorkspace(ws: Workspace): void;
   /** Shows the workspace in a pane on `edge` of the one in view (below it by default). */
   showBeside(ws: Workspace, edge?: Edge): void;
@@ -78,7 +78,7 @@ export function createPanelTiling({ container, main, state, send, notice, render
 
   return {
     tiling,
-    duplicateWorkspace: (ws) => tiling.duplicate(ws, tiling.tiled ? 'here' : 'grid'),
+    duplicateWorkspace: (ws) => tiling.duplicate(ws, 'here'),
     showBeside(ws, edge = 'bottom') {
       const current = state.current();
       if (current && current.id !== ws.id) tiling.add(current.id, ws.id, edge);
