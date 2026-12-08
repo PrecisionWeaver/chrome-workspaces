@@ -397,6 +397,12 @@ describe('duplicating', () => {
     expect(handlers.openGrid).not.toHaveBeenCalled();
   });
 
+  it('numbers a copy of a copy: "acme/app 2" becomes "acme/app 3"', async () => {
+    const { tiling, handlers } = await make();
+    tiling.duplicate({ ...A, name: 'acme/app 2' }, 'here');
+    expect(handlers.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'create', name: 'acme/app 3' }));
+  });
+
   it('hands a layout of the pair to the grid when asked for from outside any layout', async () => {
     const { tiling, handlers, setWorkspaces } = await make();
     tiling.duplicate(A, 'grid');

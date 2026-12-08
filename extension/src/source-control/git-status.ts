@@ -4,6 +4,7 @@ import { keepFocus } from '../ui/focus';
 import { openBranchMenu } from './git-commits';
 import { openCompare } from './git-diff';
 import type { GitViewContext } from './git-view';
+import { openLink } from '../ui/open-link';
 
 /** The branch line: the branch with its switch menu, sync counts, push, compare, the pull request chip and what claude is doing. */
 export function renderStatus(ctx: GitViewContext): void {
@@ -65,7 +66,7 @@ function drawStatus(ctx: GitViewContext): void {
       );
       chip.type = 'button';
       chip.title = `${pr.pr.title}${checks?.failing.length ? `\nFailing: ${checks.failing.join(', ')}` : ''}\nOpen on GitHub`;
-      chip.addEventListener('click', () => void chrome.tabs.create({ url: pr.pr.url }));
+      chip.addEventListener('click', () => openLink(pr.pr.url));
       branchEl.append(chip);
       // Merged means the work is done here; offer to put the workspace away.
       if (merged && ctx.archive) {

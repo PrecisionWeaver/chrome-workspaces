@@ -12,6 +12,7 @@ import { ref, renderDetails, renderThreads, repoName } from '../source-control/p
 import { findTab, noteReviewTab, openInWorkspace } from '../background/tabs';
 import { createPromptPicker } from './prompt-picker';
 import { createTemplatePicker } from './template-picker';
+import { openLink } from '../ui/open-link';
 
 export interface CreateViewOptions {
   send(message: ControlToHelper): boolean;
@@ -304,7 +305,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
   wireBack('create-close', close, () => isOpen);
 
   ticketButton.addEventListener('click', () => {
-    if (ticketButton.dataset.url) void chrome.tabs.create({ url: ticketButton.dataset.url });
+    if (ticketButton.dataset.url) openLink(ticketButton.dataset.url);
   });
 
   githubButton.addEventListener('click', () => {

@@ -132,6 +132,8 @@ Show two or more workspaces' terminals at once, as panes. In the side panel, rig
 
 Each pane keeps at least 140px of height or 240px of width, whichever way the panel is split. When another pane would not fit, the panes open in the **grid window** instead (also **Open in grid window** in `⌘K`): a window of its own that tiles panes side by side, with nested splits, dividers and drag-to-rearrange on any edge. Its **+ Add workspace** button lists the workspaces not shown yet. Focusing a pane there selects its workspace but does not bring that workspace's Chrome window forward. One grid window; the panel hands it a layout and it follows.
 
+Links opened from the side panel (in the terminal, a PR's chip or comments, a ticket button) open in the workspace in view, in its tab group, and a page already open there is brought forward instead.
+
 **Duplicate** (a pane's button, a workspace's right-click menu, or `⌘K`) makes a new workspace with the same directory, model, Code Mode, color and open tabs (web pages only, up to 20), as a fresh claude session (not a fork of the conversation), named "<name> 2" (or one more than the number the name ends in: "app 2" becomes "app 3"), in the same window as its own tab group. With panes open it appears beside the original; with none, the pair opens in the grid window.
 
 ## Appearance

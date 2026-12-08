@@ -6,6 +6,7 @@ import { Terminal } from '@xterm/xterm';
 import type { ClientMessage, ServerMessage } from '../../../shared/protocol/protocol';
 import { getHelper, openSocket } from '../app/helper-client';
 import { terminalTheme } from './terminal-theme';
+import { openLink } from '../ui/open-link';
 
 export interface SessionTerminal {
   readonly term: Terminal;
@@ -35,7 +36,7 @@ export function createSessionTerminal(send: (message: ClientMessage) => void): S
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
-  term.loadAddon(new WebLinksAddon((_event, uri) => void chrome.tabs.create({ url: uri })));
+  term.loadAddon(new WebLinksAddon((_event, uri) => openLink(uri)));
   // Emoji and CJK take two cells; without Unicode 11 widths Claude's boxes and spinners drift out of line.
   term.loadAddon(new Unicode11Addon());
   term.unicode.activeVersion = '11';
