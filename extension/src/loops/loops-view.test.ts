@@ -195,7 +195,9 @@ describe('the Teams watcher form', () => {
     click('New Teams watcher');
     const inputs = () => [...body().querySelectorAll<HTMLInputElement>('input[type="text"]')];
     type(inputs()[1], 'Deploys');
-    type(inputs()[2], 'asks for a deploy check');
+    expect(problems()).toContain('Paste a link to a message in the chat or channel (… → Copy link in Teams).');
+    type(inputs()[2], 'https://teams.microsoft.com/l/message/19%3aabc%40thread.v2/17?context=x');
+    type(inputs()[3], 'asks for a deploy check');
     const loop = body().querySelector('.loops-rule select') as HTMLSelectElement;
     loop.value = 'Deploy check';
     loop.dispatchEvent(new Event('change'));
@@ -206,6 +208,7 @@ describe('the Teams watcher form', () => {
       'Bash(cw trigger Deploy check)',
     ]);
     expect(body().querySelector('.loops-preview')?.textContent).toContain('run `cw trigger Deploy check`');
+    expect(body().querySelector('.loops-preview')?.textContent).toContain('Keep only messages whose chatId is 19:abc@thread.v2.');
     saveButton('Save watcher').click();
     expect(sent.at(-1)).toMatchObject({
       type: 'saveLoop',
@@ -213,7 +216,7 @@ describe('the Teams watcher form', () => {
       loop: { name: 'Teams watch', schedule: { every: '15m' }, workspace: 'Teams watch', cwd: '~/watchers/teams', fresh: true },
     });
     view.setResult({ type: 'loopsResult', ok: true, message: 'Saved "Teams watch".' });
-    expect(sent.at(-1)).toEqual({ type: 'writeWatcherSettings', cwd: '~/watchers/teams', key: 'teams-watch', loops: ['Deploy check'] });
+    expect(sent.at(-1)).toEqual({ type: 'writeWatcherSettings', cwd: '~/watchers/teams', key: 'teams-watch', loops: ['Deploy check'], prLoops: [] });
     view.setResult({ type: 'loopsResult', ok: true, message: 'Allowed in ~/watchers/teams/.claude/settings.json.' });
     expect(document.getElementById('loops-result')?.textContent).toBe('Saved "Teams watch". Allowed in ~/watchers/teams/.claude/settings.json.');
   });
@@ -223,7 +226,8 @@ describe('the Teams watcher form', () => {
     click('New Teams watcher');
     const inputs = () => [...body().querySelectorAll<HTMLInputElement>('input[type="text"]')];
     type(inputs()[1], 'Deploys');
-    type(inputs()[2], 'asks for a deploy check');
+    type(inputs()[2], 'https://teams.microsoft.com/l/message/19%3aabc%40thread.v2/17?context=x');
+    type(inputs()[3], 'asks for a deploy check');
     const loop = body().querySelector('.loops-rule select') as HTMLSelectElement;
     loop.value = 'Deploy check';
     loop.dispatchEvent(new Event('change'));
@@ -235,5 +239,23 @@ describe('the Teams watcher form', () => {
     saveButton('Save watcher').click();
     view.setResult({ type: 'loopsResult', ok: true, message: 'Saved.' });
     expect(sent.some((m) => m.type === 'writeWatcherSettings')).toBe(false);
+  });
+
+  it('starts a loop once for each PR a post links, allowed only with a PR link', () => {
+    open();
+    click('New Teams watcher');
+    const inputs = () => [...body().querySelectorAll<HTMLInputElement>('input[type="text"]')];
+    type(inputs()[1], 'Pod');
+    type(inputs()[2], 'https://teams.microsoft.com/l/message/19%3aabc%40thread.v2/17?context=x');
+    type(inputs()[3], 'links a pull request');
+    const loop = body().querySelector('.loops-rule select') as HTMLSelectElement;
+    loop.value = 'Deploy check';
+    loop.dispatchEvent(new Event('change'));
+    (body().querySelector('.loops-rule input[type="checkbox"]') as HTMLInputElement).click();
+    expect([...body().querySelectorAll('.loops-allow li')].map((li) => li.textContent)).toContain('Bash(cw trigger Deploy check --pr:*)');
+    expect(body().querySelector('.loops-preview')?.textContent).toContain('run `cw trigger Deploy check --pr <link>` for each GitHub pull request link in it');
+    saveButton('Save watcher').click();
+    view.setResult({ type: 'loopsResult', ok: true, message: 'Saved.' });
+    expect(sent.at(-1)).toEqual({ type: 'writeWatcherSettings', cwd: '~/watchers/teams', key: 'teams-watch', loops: [], prLoops: ['Deploy check'] });
   });
 });

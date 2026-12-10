@@ -17,7 +17,7 @@ export interface LoopsEditor {
   trigger(name: string): LoopsEditResult;
   cancel(name: string): LoopsEditResult;
   forgetSeen(key: string): LoopsEditResult;
-  writeWatcherSettings(cwd: string, key: string, loops: string[]): LoopsEditResult;
+  writeWatcherSettings(cwd: string, key: string, loops: string[], prLoops: string[]): LoopsEditResult;
 }
 
 export type LoopEditRequest = Extract<
@@ -72,7 +72,7 @@ export function handleLoopEdit(hub: HubContext, message: LoopEditRequest, ws: We
       report(editor.forgetSeen(message.key));
       return;
     case 'writeWatcherSettings':
-      report(editor.writeWatcherSettings(message.cwd, message.key, message.loops));
+      report(editor.writeWatcherSettings(message.cwd, message.key, message.loops, message.prLoops));
       return;
   }
 }

@@ -12,7 +12,7 @@ import {
   type LoopsEdit,
 } from '../../../shared/workspaces/loop-draft';
 import { type Loop, loopOutline, MAX_LOOP_STEPS } from '../../../shared/workspaces/loops';
-import { watcherKey, watcherLoop, watcherPermissions, watcherProblems, type WatcherDraft } from '../../../shared/workspaces/teams-watcher';
+import { ruleLoops, watcherKey, watcherLoop, watcherPermissions, watcherProblems, type WatcherDraft } from '../../../shared/workspaces/teams-watcher';
 import { $, confirmButton, createArming, el, wireBack } from '../ui/dom';
 
 export interface LoopsViewOptions {
@@ -45,7 +45,7 @@ const POLL_MS = 15_000;
 const ARM_MS = 4000;
 
 function newWatcher(): WatcherDraft {
-  return { name: 'Teams watch', channel: '', rules: [{ when: '', loop: '' }], everyMinutes: 15, cwd: '~/watchers/teams' };
+  return { name: 'Teams watch', channel: '', link: '', rules: [{ when: '', loop: '', pr: false }], everyMinutes: 15, cwd: '~/watchers/teams' };
 }
 
 function button(label: string, run: () => void, className = 'settings-btn'): HTMLButtonElement {
@@ -99,7 +99,7 @@ export function createLoopsView({ send, onToggle }: LoopsViewOptions): LoopsView
   let mode: Mode = { kind: 'list' };
   let saving = false;
   // The folder permissions to write once the watcher they are for has been saved.
-  let pendingSettings: { cwd: string; key: string; loops: string[] } | null = null;
+  let pendingSettings: { cwd: string; key: string; loops: string[]; prLoops: string[] } | null = null;
   // What the watcher's save said, shown again beside what writing its folder's permissions says.
   let settingsPrefix: string | null = null;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
@@ -451,7 +451,7 @@ export function createLoopsView({ send, onToggle }: LoopsViewOptions): LoopsView
       () => watcherProblems(draft, loopNames, loopNames),
       () => {
         const key = watcherKey(draft.name);
-        pendingSettings = state.allow ? { cwd: draft.cwd.trim(), key, loops: draft.rules.map((rule) => rule.loop) } : null;
+        pendingSettings = state.allow ? { cwd: draft.cwd.trim(), key, ...ruleLoops(draft.rules) } : null;
         save(null, watcherLoop(draft));
       },
       'Save watcher',
@@ -459,15 +459,14 @@ export function createLoopsView({ send, onToggle }: LoopsViewOptions): LoopsView
     const changed = () => {
       foot.update();
       preview.textContent = watcherLoop(draft).steps[0].prompt;
-      allowList.replaceChildren(
-        ...watcherPermissions(watcherKey(draft.name), draft.rules.map((rule) => rule.loop).filter(Boolean)).map((rule) => el('li', rule)),
-      );
+      const { loops, prLoops } = ruleLoops(draft.rules);
+      allowList.replaceChildren(...watcherPermissions(watcherKey(draft.name), loops, prLoops).map((rule) => el('li', rule)));
     };
     form.append(
       el('h3', 'New Teams watcher'),
       el(
         'p',
-        "A loop that checks a Teams channel on a schedule, through Claude's Microsoft 365 connector, and starts the loop a rule names when a new post matches. Anyone who can post in the channel can steer what it reads, so only point it at loops you would let them start.",
+        "A loop that checks a Teams chat or channel on a schedule, through Claude's Microsoft 365 connector, and starts the loop a rule names when a new post matches. Anyone who can post there can steer what it reads, so only point it at loops you would let them start.",
         'settings-note',
       ),
       field(
@@ -479,12 +478,20 @@ export function createLoopsView({ send, onToggle }: LoopsViewOptions): LoopsView
         'Also the workspace it runs in.',
       ),
       field(
-        'Channel',
+        'Chat or channel',
         textInput(draft.channel, 'Deploys', (value) => {
           draft.channel = value;
           changed();
         }),
-        'The channel name as Teams shows it.',
+        'Its name as Teams shows it.',
+      ),
+      field(
+        'Link to a message in it',
+        textInput(draft.link, 'https://teams.microsoft.com/l/message/19%3a…', (value) => {
+          draft.link = value;
+          changed();
+        }),
+        'In Teams, … on any message there → Copy link. Search results name a chat by this, not by its name.',
       ),
     );
     const rules = el('div', '', 'loops-rules');
@@ -516,12 +523,16 @@ export function createLoopsView({ send, onToggle }: LoopsViewOptions): LoopsView
         render();
       });
       remove.disabled = draft.rules.length === 1;
-      row.append(el('span', 'If a post'), whenInput, el('span', 'start'), loop, remove);
+      const perPr = checkbox('once for each PR it links', rule.pr, (checked) => {
+        rule.pr = checked;
+        changed();
+      });
+      row.append(el('span', 'If a post'), whenInput, el('span', 'start'), loop, perPr, remove);
       rules.append(row);
     });
     rules.append(
       button('Add rule', () => {
-        draft.rules.push({ when: '', loop: '' });
+        draft.rules.push({ when: '', loop: '', pr: false });
         render();
       }),
     );

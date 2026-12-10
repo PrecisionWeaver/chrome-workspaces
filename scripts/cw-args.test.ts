@@ -28,7 +28,17 @@ describe('parseCommand', () => {
     expect(parseCommand(['loop', 'PROJ-1', '--approve'])).toEqual({ command: 'loop', ref: 'PROJ-1', action: 'approve' });
     expect(parseCommand(['new', 'PROJ-1', '--loop', 'Review PR'])).toEqual({ command: 'new', body: { name: 'PROJ-1', loop: 'Review PR' } });
     expect(parseCommand(['loop'])).toEqual({ error: 'loop needs a workspace: its id, name or ticket.' });
-    expect(parseCommand(['trigger', 'Morning', 'triage'])).toEqual({ command: 'trigger', name: 'Morning triage' });
+    expect(parseCommand(['trigger', 'Morning', 'triage'])).toEqual({ command: 'trigger', name: 'Morning triage', pr: null });
+    expect(parseCommand(['trigger', 'PR', 'review', '--pr', 'https://github.com/a/b/pull/1'])).toEqual({
+      command: 'trigger',
+      name: 'PR review',
+      pr: 'https://github.com/a/b/pull/1',
+    });
+    expect(parseCommand(['trigger', 'PR', 'review', '--pr'])).toEqual({ error: '--pr needs one pull request link, and nothing after it.' });
+    expect(parseCommand(['trigger', 'PR', 'review', '--pr', 'https://github.com/a/b/pull/1', '--prompt', 'x'])).toEqual({
+      error: '--pr needs one pull request link, and nothing after it.',
+    });
+    expect(parseCommand(['trigger', '--pr', 'https://github.com/a/b/pull/1'])).toEqual({ error: 'trigger needs the name of a loop.' });
     expect(parseCommand(['trigger'])).toEqual({ error: 'trigger needs the name of a loop.' });
     expect(parseCommand(['seen', 'teams', 'a', 'b'])).toEqual({ command: 'seen', key: 'teams', ids: ['a', 'b'] });
     expect(parseCommand(['seen', 'teams'])).toEqual({ error: 'seen needs a key and at least one id.' });

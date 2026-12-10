@@ -14,6 +14,7 @@ import { type AdminService, createAdmin } from '../src/admin/admin';
 import { ControlHub } from '../src/control/hub';
 import { LoopEngine } from '../src/loops/engine';
 import { LoopScheduler } from '../src/loops/scheduler';
+import { prRunWorkspace } from '../src/git/pr-workspace';
 import { SeenStore } from '../src/store/seen-store';
 import { describeTrigger } from '../src/loops/loops-editor';
 import { createGitService } from '../src/git/git';
@@ -233,6 +234,7 @@ export async function startHarness(): Promise<Harness> {
     maxRuns: () => fakes.maxLoopRuns,
     workspaces: store,
     defaultCwd: () => defaultCwd,
+    prWorkspace: (url) => prRunWorkspace(url, { reviews: fakes.reviews, repoDirs: fakes.repoDirs, defaultCwd }),
     folder: (path) => (path === '/nowhere' ? null : path),
     launch: (id) => void fakes.launched.push(id),
     restart: (id, prompt) => void fakes.restarted.push([id, prompt]),

@@ -176,7 +176,7 @@ async function main(argv: string[]): Promise<void> {
       break;
     }
     case 'trigger': {
-      const result = (await request('POST', '/loops/trigger', { name: parsed.name })) as
+      const result = (await request('POST', '/loops/trigger', { name: parsed.name, pr: parsed.pr })) as
         | { outcome: 'started'; workspace: { name: string }; created: boolean }
         | { outcome: 'queued'; position: number }
         | { outcome: 'skipped'; reason: string };

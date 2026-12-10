@@ -72,6 +72,17 @@ describe("writing a watcher's folder permissions", () => {
     expect(writeWatcherSettings(folder, 'teams-watch', ['Deploy check'], ['Deploy check']).message).toContain('already allows');
   });
 
+  it('allows a pull request loop only with a pull request link, and refuses one that does not exist', () => {
+    const folder = dir();
+    expect(writeWatcherSettings(folder, 'w', [], ['PR review'], ['PR review']).ok).toBe(true);
+    expect(JSON.parse(readFileSync(join(folder, '.claude', 'settings.json'), 'utf8')).permissions.allow).toEqual([
+      'mcp__claude_ai_Microsoft_365__chat_message_search',
+      'Bash(cw seen w:*)',
+      'Bash(cw trigger PR review --pr:*)',
+    ]);
+    expect(writeWatcherSettings(folder, 'w', [], ['PR review'], ['Nope']).message).toBe('Not a loop a watcher can start: Nope.');
+  });
+
   it('makes the folder and its settings file when there are none', () => {
     const folder = join(dir(), 'watchers', 'teams');
     expect(writeWatcherSettings(folder, 'w', ['A'], ['A']).ok).toBe(true);

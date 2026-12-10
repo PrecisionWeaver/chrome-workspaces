@@ -294,6 +294,21 @@ describe('HTTP API: loops', () => {
     expect(h.restarted[1]).toEqual([id, `what is new since ${startedAt}?`]);
   });
 
+  it('starts a run for a pull request in a new workspace for it, filling PR-URL, only for a repo with a folder', async () => {
+    const PR = 'https://github.com/acme/shop/pull/7';
+    h.repoDirs['acme/shop'] = '/tmp';
+    h.loopsFile.push({ name: 'Review', steps: [{ prompt: '/code-review PR-URL', gate: false }] });
+    const res = await call('/loops/trigger', { method: 'POST', body: { name: 'Review', pr: PR } });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { workspace: { id: string; name: string } };
+    expect(body.workspace.name).toBe('shop#7');
+    expect(h.store.get(body.workspace.id)).toMatchObject({ cwd: '/tmp', pr: PR, prompt: `/code-review ${PR}` });
+    expect((await call('/loops/trigger', { method: 'POST', body: { name: 'Review', pr: 'https://evil.example/pull/7' } })).status).toBe(400);
+    const elsewhere = await call('/loops/trigger', { method: 'POST', body: { name: 'Review', pr: 'https://github.com/other/shop/pull/7' } });
+    expect(elsewhere.status).toBeGreaterThanOrEqual(400);
+    expect(await elsewhere.text()).toContain('other/shop has no folder in repoDirs');
+  });
+
   it('queues a trigger past the cap, skips one already in hand, and refuses a loop that does not exist', async () => {
     h.maxLoopRuns = 1;
     h.loopsFile.push({ name: 'A', steps: [{ prompt: 'a', gate: false }] }, { name: 'B', steps: [{ prompt: 'b', gate: false }] });

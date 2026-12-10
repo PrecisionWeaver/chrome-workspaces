@@ -62,6 +62,12 @@ function world(loops: Loop[], file = join(mkdtempSync(join(tmpdir(), 'cw-schedul
         },
       },
       defaultCwd: () => '/home',
+      prWorkspace: (url) => {
+        const match = /github\.com\/(\w+)\/([\w-]+)\/pull\/(\d+)$/.exec(url);
+        if (match?.[1] !== 'acme') throw new Error(`${url} has no folder in repoDirs.`);
+        const [, , repo, number] = match;
+        return { name: `${repo}#${number}`, cwd: `/src/${repo}`, pr: url, url, ticket: null };
+      },
       folder: (path) => (path === '/gone' ? null : path),
       launch: (id) => void w.launched.push(id),
       restart: (id, prompt) => void w.restarted.push([id, prompt]),
@@ -285,5 +291,39 @@ describe('LoopScheduler: the cap', () => {
     w.scheduler.check();
     expect(w.workspaces).toHaveLength(1);
     expect(w.logs.at(-1)).toBe('loop: B did not start: No loop is called "B".');
+  });
+});
+
+describe('LoopScheduler: a run for a pull request', () => {
+  const PR = 'https://github.com/acme/shop/pull/12';
+
+  it('makes a workspace for the pull request, in its repo folder, whatever folder the loop names', () => {
+    const w = world([{ name: 'Review', steps: [step('/code-review PR-URL')], cwd: '/elsewhere' }]);
+    expect(w.scheduler.trigger('review', 'test', PR)).toMatchObject({ outcome: 'started', created: true, workspace: { name: 'shop#12' } });
+    expect(w.workspaces).toEqual([{ id: 'ws-00000000', name: 'shop#12', cwd: '/src/shop', pr: PR, url: PR, ticket: null, prompt: '/code-review PR-URL' }]);
+    expect(w.launched).toEqual(['ws-00000000']);
+    expect(w.runs['ws-00000000']).toMatchObject({ loop: 'Review', state: 'running' });
+  });
+
+  it('refuses a loop that runs in a workspace of its own, and a repo with no folder, before it waits for a slot', () => {
+    const w = world([
+      { name: 'Inbox review', steps: [step('x')], workspace: 'Inbox' },
+      { name: 'Review', steps: [step('x')] },
+    ]);
+    w.max = 0;
+    expect(() => w.scheduler.trigger('Inbox review', 'test', PR)).toThrow('"Inbox review" runs in "Inbox", so it cannot take a pull request');
+    expect(() => w.scheduler.trigger('Review', 'test', 'https://github.com/other/shop/pull/1')).toThrow('has no folder in repoDirs');
+    expect(w.scheduler.queued()).toEqual([]);
+  });
+
+  it('queues each pull request once, and starts each in its own workspace when there is room', () => {
+    const w = world([{ name: 'Review', steps: [step('x')] }]);
+    w.max = 0;
+    expect(w.scheduler.trigger('Review', 'test', PR)).toEqual({ outcome: 'queued', position: 1 });
+    expect(w.scheduler.trigger('Review', 'test', PR)).toEqual({ outcome: 'skipped', reason: `"Review" for ${PR} is already waiting for a run to finish.` });
+    expect(w.scheduler.trigger('Review', 'test', 'https://github.com/acme/shop/pull/13')).toEqual({ outcome: 'queued', position: 2 });
+    w.max = 5;
+    w.scheduler.check();
+    expect(w.workspaces.map((ws) => ws.name)).toEqual(['shop#12', 'shop#13']);
   });
 });
