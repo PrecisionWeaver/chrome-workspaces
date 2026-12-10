@@ -17,6 +17,7 @@ function ws(id: string, lastTabUrls: string[], windowId: number | null = null): 
     color: null,
     model: null,
     codeMode: null,
+    remote: false,
     lastTabUrls,
     pr: null,
     prompt: null,

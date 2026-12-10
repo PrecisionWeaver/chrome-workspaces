@@ -1,5 +1,6 @@
 import type { HistoryEntry, Prompt, SlashCommand, WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { ReviewsState } from '../../../shared/protocol/pull-requests';
+import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
 import { select, shownIn, type Selection } from '../background/selection';
 import { showOnly } from '../background/windows';
 
@@ -16,6 +17,10 @@ export interface PanelState {
   prompts: Prompt[];
   /** The slash commands and skills claude offers in each workspace's directory, by workspace id, for the palette. */
   commands: Record<string, SlashCommand[]>;
+  /** The loops in the loops file, which the palette offers to run in the workspace in view. */
+  loops: Loop[];
+  /** The loops running, by workspace id. */
+  loopRuns: Record<string, LoopRun>;
   /** Whether a workspace that picks no Code Mode starts in it, from the helper's state. */
   codeModeDefault: boolean;
   /** The Jira site from the config, learned from the system snapshot; null hides every ticket link. */
@@ -43,6 +48,8 @@ export function createPanelState(): PanelState {
     history: [],
     prompts: [],
     commands: {},
+    loops: [],
+    loopRuns: {},
     codeModeDefault: false,
     jiraBase: null,
     selection: {},

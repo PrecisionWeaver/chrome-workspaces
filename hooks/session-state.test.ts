@@ -241,6 +241,7 @@ describe('hooks/session-state.ts activity', () => {
         toolUseId: 'u3',
       },
       { at: expect.any(String), event: 'PreCompact', promptId: 'p1', summary: 'auto' },
+      { at: expect.any(String), event: 'Notification', promptId: 'p1', summary: 'needs input' },
       { at: expect.any(String), event: 'Stop', promptId: 'p1' },
     ]);
     // An event that only sets a status leaves no line, and one that only draws activity leaves the status alone.
@@ -266,5 +267,27 @@ describe('hooks/session-state.ts activity', () => {
     expect(start({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' })).toBe(true);
     expect(start({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '0' })).toBe(false);
     expect(start({ CW_CODE_MODE: '0', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' })).toBe(false);
+  });
+});
+
+describe('hooks/session-state.ts: waits', () => {
+  it('keeps a line for each wait, with what it was for, and none for a notification that is only news', () => {
+    const data = mkdtempSync(join(tmpdir(), 'cw-hook-'));
+    fire(data, { hook_event_name: 'SessionStart', session_id: ID });
+    fire(data, { hook_event_name: 'UserPromptSubmit', session_id: ID, prompt: 'go' });
+    fire(data, {
+      hook_event_name: 'Notification',
+      session_id: ID,
+      notification_type: 'permission_prompt',
+      message: 'Claude needs your permission\nto use Bash',
+    });
+    fire(data, { hook_event_name: 'Notification', session_id: ID, notification_type: 'auth_success', message: 'Signed in' });
+    const lines = readFileSync(join(sessions(data), `${ID}.events.jsonl`), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(lines.filter((line) => line.event === 'Notification')).toEqual([
+      { at: expect.any(String), event: 'Notification', summary: 'Claude needs your permission to use Bash', waitType: 'permission_prompt' },
+    ]);
   });
 });

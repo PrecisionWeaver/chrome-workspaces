@@ -16,6 +16,7 @@ const ws = (id: string, windowId: number | null, groupId: number | null = null):
   color: null,
   model: null,
   codeMode: null,
+  remote: false,
   lastTabUrls: [],
   pr: null,
   prompt: null,

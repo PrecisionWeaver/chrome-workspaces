@@ -15,6 +15,7 @@ describe('parseConfig', () => {
       claudeCommand: 'claude',
       promptsFiles: [],
       templatesFile: null,
+      loopsFile: join(homedir(), '.chrome-workspaces/loops.json'),
       claudeArgs: [],
       defaultModel: null,
       problems: [],

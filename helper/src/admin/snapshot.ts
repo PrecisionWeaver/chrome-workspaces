@@ -163,6 +163,7 @@ export async function buildSnapshot(context: SnapshotContext, extra: { reviews: 
       promptsFile: config.promptsFile,
       promptsFiles: config.promptsFiles,
       templatesFile: config.templatesFile,
+      loopsFile: config.loopsFile,
       defaultModel: config.defaultModel,
       claudeCommand: config.claudeCommand,
       claudeArgs: config.claudeArgs,

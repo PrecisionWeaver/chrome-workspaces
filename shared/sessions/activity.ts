@@ -12,7 +12,9 @@ export type ActivityEventName =
   | 'SubagentStart'
   | 'SubagentStop'
   | 'Stop'
-  | 'PreCompact';
+  | 'PreCompact'
+  /** Claude stopped to wait on the person: a permission prompt, a question. */
+  | 'Notification';
 
 export const ACTIVITY_EVENTS: ReadonlySet<string> = new Set<ActivityEventName>([
   'SessionStart',
@@ -24,6 +26,7 @@ export const ACTIVITY_EVENTS: ReadonlySet<string> = new Set<ActivityEventName>([
   'SubagentStop',
   'Stop',
   'PreCompact',
+  'Notification',
 ]);
 
 /** One line of `sessions/<id>.events.jsonl`. */
@@ -43,6 +46,8 @@ export interface ActivityEvent {
   /** The prompt, the tool call in a line, the skill's name, or what triggered a compaction. */
   summary?: string;
   file?: string;
+  /** On a Notification: what kind of wait it is (`permission_prompt`, `idle_prompt`, ...). */
+  waitType?: string;
 }
 
 export interface ToolTally {
@@ -169,10 +174,16 @@ function closeCalls(lane: Lane, at: string): void {
   lane.active = null;
 }
 
+const SUBAGENT_REPORT = 'Subagent reported back';
+const SYSTEM_MESSAGE = 'System message';
+
+/** What a turn's prompt reads as when claude's own plumbing started it, rather than something you typed. */
+export const SYSTEM_PROMPT_LABELS: ReadonlySet<string> = new Set([SUBAGENT_REPORT, SYSTEM_MESSAGE]);
+
 /** A prompt that is claude's own plumbing (a subagent's report, a task notification) rather than something you typed. */
 function promptLabel(summary: string): string {
   if (!summary.startsWith('<')) return summary;
-  return /^<(agent-message|task-notification)/.test(summary) ? 'Subagent reported back' : 'System message';
+  return /^<(agent-message|task-notification)/.test(summary) ? SUBAGENT_REPORT : SYSTEM_MESSAGE;
 }
 
 /**

@@ -68,6 +68,11 @@ export function launchSpec(
     args += ' "$CW_PROMPT"';
     cleanup = 'unset CW_PROMPT; ';
   }
+  // Named after the workspace, which is how it is found in claude.ai/code and the mobile app; through the environment, so the name is never parsed as shell syntax.
+  if (workspace.remote) {
+    env.CW_REMOTE_NAME = workspace.name;
+    args += ' --remote-control "$CW_REMOTE_NAME"';
+  }
   // Through the environment, like the prompt, so the path is never parsed as shell syntax.
   if (hooksFile) {
     env.CW_HOOKS = hooksFile;

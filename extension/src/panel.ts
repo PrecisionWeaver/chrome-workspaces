@@ -11,6 +11,7 @@ import { loadSelection, onSelectionChange, select } from './background/selection
 import { noteReviewTab, openInWorkspace } from './background/tabs';
 import { switchTo } from './background/windows';
 import { createCreateView } from './create/create-view';
+import { createLoopStrip } from './loops/loop-strip';
 import { attachFileDrop } from './create/file-drop';
 import { createSessionAttachment } from './panel/attach';
 import { createMessageHandler } from './panel/messages';
@@ -66,6 +67,7 @@ const control = connectControl(
     notices.show(null);
     // The palette offers the saved prompts, so they are wanted before New workspace first asks for them.
     control.send({ type: 'listPrompts' });
+    control.send({ type: 'listLoops' });
     const shown = state.current();
     if (shown) control.send({ type: 'listCommands', id: shown.id });
   },
@@ -145,6 +147,7 @@ function closeOthers(open: (typeof overlays)[number]): void {
   for (const view of overlays) if (view !== open) view.close();
 }
 const activity = createActivitySection({ send });
+const loopStrip = createLoopStrip({ send, run: (id) => state.loopRuns[id] });
 for (const [id, tool] of [
   ['monitor-open', 'monitor'],
   ['shell-open', 'shell'],
@@ -198,6 +201,8 @@ function render(): void {
   pickerEl.hidden = overlay || workspace !== undefined || tiled;
   terminalEl.hidden = overlay || workspace === undefined || tiled;
   tilesEl.hidden = overlay || !tiled;
+  // The strip belongs to the one terminal: it shows the run of the workspace that terminal is on.
+  loopStrip.render(terminalEl.hidden ? undefined : workspace);
   if (closed && !terminalEl.hidden) term.focus();
   if (closed && !tilesEl.hidden) tiling.focusTerminal();
   // Panes attach to their own sessions, so the panel's single terminal lets go of its: two views of one session would fight over its size.

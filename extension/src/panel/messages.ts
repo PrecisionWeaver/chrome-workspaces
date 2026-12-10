@@ -13,7 +13,7 @@ import type { PanelState } from './state';
 
 /** The views a control message can be for. */
 export interface MessageViews {
-  creator: Pick<CreateView, 'setPrompts' | 'setTemplates' | 'setRepos' | 'setPrDetails' | 'setPrThreads'>;
+  creator: Pick<CreateView, 'setPrompts' | 'setLoops' | 'setTemplates' | 'setRepos' | 'setPrDetails' | 'setPrThreads'>;
   git: Pick<GitView, 'setState' | 'setCommit' | 'setDiff' | 'setResult' | 'setBranches' | 'setChecks' | 'setCompare' | 'refresh'>;
   settings: Pick<
     SettingsView,
@@ -43,6 +43,14 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
       creator.setPrompts(message.prompts, message.error);
     }
     if (message.type === 'commands') state.commands[message.id] = message.commands;
+    if (message.type === 'loops') {
+      state.loops = message.loops;
+      creator.setLoops(message.loops, message.error);
+    }
+    if (message.type === 'loopRuns') {
+      state.loopRuns = message.runs;
+      render();
+    }
     // A prompt pasted from the palette shows in the terminal; only a failure needs saying.
     if (message.type === 'sent' && !message.ok) showNotice(message.message);
     if (message.type === 'templates') creator.setTemplates(message.templates, message.error);

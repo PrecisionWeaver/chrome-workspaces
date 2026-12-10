@@ -48,6 +48,7 @@ describe('what is listed', () => {
     expect(labels()).toEqual([
       'Action: New workspace',
       'Action: Terminal',
+      'Action: Start conductor',
       'Action: Shell in acme/a',
       'Action: Duplicate acme/a',
       'Action: Open in grid window',
@@ -101,7 +102,7 @@ describe('what is listed', () => {
       { section: 'Follow-ups', text: 'yes, continue' },
       { section: 'Reviews', text: '/code-review PR-URL' },
     ];
-    expect(labels().slice(11, 15)).toEqual(['Workspace: acme/a', 'Workspace: acme/b', 'Prompt: yes, continue', 'Prompt: /code-review PR-URL']);
+    expect(labels().slice(12, 16)).toEqual(['Workspace: acme/a', 'Workspace: acme/b', 'Prompt: yes, continue', 'Prompt: /code-review PR-URL']);
     expect(items().find((item) => item.label === 'yes, continue')!.hint).toBe('Follow-ups · insert into acme/a');
   });
 
@@ -129,7 +130,7 @@ describe('what is listed', () => {
       ],
       b: [{ name: 'other', kind: 'command', description: '', argumentHint: '' }],
     };
-    expect(labels().slice(13, 17)).toEqual(['Prompt: yes, continue', 'Command: /acme-kit:quest', 'Command: /acme-kit:commit', 'Skill: /acme-kit:pest']);
+    expect(labels().slice(14, 18)).toEqual(['Prompt: yes, continue', 'Command: /acme-kit:quest', 'Command: /acme-kit:commit', 'Skill: /acme-kit:pest']);
     expect(labels()).not.toContain('Command: /other');
     const hints = Object.fromEntries(items().map((item) => [item.label, item.hint]));
     expect(hints['/acme-kit:quest']).toBe('Run one ticket.');
@@ -212,5 +213,53 @@ describe('running an item', () => {
     expect(deps.workspaceList.restore).toHaveBeenCalledWith(entry);
     run('app#3 Fix it');
     expect(deps.startReview).toHaveBeenCalledWith(review);
+  });
+});
+
+describe('loops', () => {
+  const REVIEW = {
+    name: 'Review PR',
+    steps: [
+      { prompt: '/code-review PR-URL', gate: false },
+      { prompt: 'post it', gate: true },
+    ],
+  };
+
+  it('asks for the loops on every open, and offers each to run in the workspace in view', () => {
+    state.workspaces = [ws('a')];
+    state.loops = [REVIEW];
+    expect(labels()).toContain('Loop: Run loop: Review PR');
+    expect(deps.send).toHaveBeenCalledWith({ type: 'listLoops' });
+    expect(items().find((item) => item.label === 'Run loop: Review PR')!.hint).toBe('2 steps, gate at 2 · in acme/a');
+    run('Run loop: Review PR');
+    expect(deps.send).toHaveBeenCalledWith({ type: 'startLoop', id: 'a', name: 'Review PR' });
+  });
+
+  it('offers no loop without a workspace in view', () => {
+    state.loops = [REVIEW];
+    expect(labels().filter((label) => label.startsWith('Loop'))).toEqual([]);
+  });
+
+  it('offers to stop a run, and to resume one that is paused, in place of starting another', () => {
+    state.workspaces = [ws('a')];
+    state.loops = [REVIEW];
+    state.loopRuns = { a: { loop: 'Review PR', steps: REVIEW.steps, sent: 1, state: 'running', sentAt: '2026-01-01T00:00:00.000Z' } };
+    expect(labels().filter((label) => label.startsWith('Loop'))).toEqual(['Loop: Stop loop: Review PR']);
+    run('Stop loop: Review PR');
+    expect(deps.send).toHaveBeenCalledWith({ type: 'stopLoop', id: 'a' });
+
+    state.loopRuns.a.state = 'paused';
+    expect(labels().filter((label) => label.startsWith('Loop'))).toEqual(['Loop: Resume loop: Review PR', 'Loop: Stop loop: Review PR']);
+    run('Resume loop: Review PR');
+    expect(deps.send).toHaveBeenCalledWith({ type: 'resumeLoop', id: 'a' });
+  });
+});
+
+describe('the conductor', () => {
+  it('starts one with Remote Control on and its brief, and offers no second', () => {
+    run('Start conductor');
+    expect(deps.send).toHaveBeenCalledWith({ type: 'create', name: 'Conductor', windowId: null, prompt: expect.stringContaining('cw list'), remote: true });
+    state.workspaces = [ws('a', { name: 'Conductor' })];
+    expect(labels()).not.toContain('Action: Start conductor');
   });
 });

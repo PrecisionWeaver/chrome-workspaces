@@ -288,3 +288,34 @@ describe('workspace requests over the control channel', () => {
     ws.close();
   });
 });
+
+describe('creating a workspace that runs a loop', () => {
+  it('starts it on the first step, filled in from the pull request, and records the run', async () => {
+    h.loopsFile.push({
+      name: 'Review PR',
+      steps: [
+        { prompt: '/code-review PR-URL for PROJ-XXX', gate: false },
+        { prompt: 'post it', gate: true },
+      ],
+    });
+    h.reviews.push(review);
+    const { ws } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'create', name: 'web-app#482', windowId: null, pr: PR, prompt: 'ignored', loop: 'Review PR' }));
+    await waitFor(() => h.store.list().length === 1);
+    const made = h.store.list()[0];
+    expect(made.prompt).toBe(`/code-review ${PR} for PROJ-9`);
+    expect(h.loops.get(made.id)).toMatchObject({ loop: 'Review PR', sent: 1, state: 'running' });
+    ws.close();
+  });
+
+  it('makes nothing, and says so, for a loop that does not exist', async () => {
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'create', name: 'scratch', windowId: null, loop: 'Ship' }));
+    await waitFor(() => messages.some((m) => m.type === 'createError'));
+    expect(messages.find((m) => m.type === 'createError')).toMatchObject({ name: 'scratch', message: expect.stringContaining('No loop is called "Ship".') });
+    expect(h.store.list()).toEqual([]);
+    ws.close();
+  });
+});

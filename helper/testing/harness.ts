@@ -1,3 +1,4 @@
+import type { Loop } from '../../shared/workspaces/loops';
 import type { Template } from '../../shared/workspaces/templates';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,6 +12,7 @@ import { createApi } from '../src/transport/api';
 import { readActivity } from '../src/claude/activity';
 import { type AdminService, createAdmin } from '../src/admin/admin';
 import { ControlHub } from '../src/control/hub';
+import { LoopEngine } from '../src/loops/engine';
 import { createGitService } from '../src/git/git';
 import { readProcesses, subtree } from '../src/platform/system';
 import { HistoryStore } from '../src/store/history';
@@ -42,6 +44,10 @@ export interface Harness {
   slashCommands: Record<string, SlashCommand[]>;
   teamTemplates: Template[];
   templatesError: string | null;
+  /** What the loops file holds; tests set it. */
+  loopsFile: Loop[];
+  /** The engine, with no settling time, so a test can move a run on by calling `check`. */
+  loops: LoopEngine;
   repoDirs: Record<string, string>;
   repos: Repo[];
   /** Where each workspace's claude reports working, by workspace id. */
@@ -97,6 +103,7 @@ export async function startHarness(): Promise<Harness> {
     slashCommands: {} as Record<string, SlashCommand[]>,
     teamTemplates: [] as Template[],
     templatesError: null as string | null,
+    loopsFile: [] as Loop[],
     repoDirs: {} as Record<string, string>,
     repos: [] as Repo[],
     workingDirs: {} as Record<string, string>,
@@ -158,6 +165,7 @@ export async function startHarness(): Promise<Harness> {
       claudeCommand: 'claude',
       promptsFiles: ['/team/prompts.md'],
       templatesFile: '/team/templates.json',
+      loopsFile: '/team/loops.json',
       claudeArgs: ['--permission-mode', 'acceptEdits'],
       problems: fakes.configProblems,
     },
@@ -184,6 +192,17 @@ export async function startHarness(): Promise<Harness> {
   });
   const git = createGitService();
   const history = new HistoryStore(join(dir, 'history.json'));
+  const loops = new LoopEngine({
+    file: join(dir, 'loop-runs.json'),
+    loops: () => fakes.loopsFile,
+    workspace: (id) => store.get(id),
+    status: (id) => fakes.statuses[id] ?? null,
+    activity: (id) => (fakes.activityFiles[id] ? readActivity(fakes.activityFiles[id]) : null),
+    terminal: (id) => sessions.get(id),
+    onChange: () => control.broadcastLoops(),
+    settleMs: 0,
+    submitDelayMs: 0,
+  });
   const control = new ControlHub({
     store,
     sessions,
@@ -194,6 +213,7 @@ export async function startHarness(): Promise<Harness> {
     prompts,
     slashCommands: (cwd) => fakes.slashCommands[cwd] ?? [],
     templates,
+    loops,
     prDetails,
     prThreads: async (parts) => {
       fakes.prThreadRequests.push(`${parts.owner}/${parts.repo}#${parts.number}`);
@@ -233,7 +253,7 @@ export async function startHarness(): Promise<Harness> {
     auth,
     sessions,
     control,
-    api: createApi({ auth, store, control, sessions, defaultCwd, statuses, waiting, history, waitPollMs: 10, reviews, repoDirs: fakes.repoDirs, git }),
+    api: createApi({ auth, store, control, sessions, defaultCwd, statuses, waiting, history, waitPollMs: 10, reviews, repoDirs: fakes.repoDirs, git, loops }),
   });
   return Object.assign(fakes, {
     server,
@@ -242,9 +262,11 @@ export async function startHarness(): Promise<Harness> {
     admin,
     control,
     history,
+    loops,
     defaultCwd,
     url: (path: string) => `http://127.0.0.1:${server.port}${path}`,
     close: async () => {
+      loops.close();
       await server.close();
       sessions.killAll();
     },

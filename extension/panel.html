@@ -212,10 +212,16 @@
               <button type="button" data-value="blank">Blank</button>
               <button type="button" data-value="prompt" class="active">From prompt</button>
               <button type="button" data-value="text">From text</button>
+              <button type="button" data-value="loop" title="A sequence of messages, each sent once the one before it is answered">Loop</button>
             </div>
           </div>
           <div id="create-message" hidden>
             <textarea id="create-message-text" maxlength="8000" rows="6" aria-label="First message" placeholder="The first message Claude receives" spellcheck="true"></textarea>
+          </div>
+          <div id="create-loop" hidden>
+            <select id="create-loop-select" aria-label="Loop"></select>
+            <ol id="create-loop-steps"></ol>
+            <div id="create-loop-empty" hidden></div>
           </div>
           <div id="create-prompt" hidden>
             <div id="create-choose">
@@ -284,6 +290,7 @@
         <button type="button" id="term-search-next" class="icon-btn" title="Next match (Enter)" aria-label="Next match">›</button>
         <button type="button" id="term-search-close" class="icon-btn" title="Close (Esc)" aria-label="Close search">×</button>
       </div>
+      <div id="loop-strip" hidden></div>
       <div id="terminal"></div>
       <div id="tiles" class="tiles" hidden></div>
       <div id="palette" hidden>

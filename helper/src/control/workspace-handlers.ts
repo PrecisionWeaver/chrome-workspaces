@@ -80,6 +80,8 @@ async function makeWorkspace(hub: HubContext, message: Extract<ControlToHelper, 
   // A PR workspace starts in its repo's configured directory unless one was picked.
   const base = message.pr ? prWorkspace(message.pr, { reviews: reviews.state().items, repoDirs, defaultCwd }) : { cwd: defaultCwd };
   if (chosen) base.cwd = chosen;
+  // Found before anything is made, so a loop that does not exist leaves no worktree behind; the failure is reported by the caller.
+  const loop = message.loop ? hub.options.loops.prepare(message.loop, { prUrl: message.pr ?? null, ticket: ('ticket' in base && base.ticket) || null }) : null;
   if (message.worktree) {
     try {
       base.cwd = await git.addWorktree(base.cwd, message.worktree);
@@ -92,12 +94,15 @@ async function makeWorkspace(hub: HubContext, message: Extract<ControlToHelper, 
   const workspace = store.create({
     ...base,
     name: message.name.trim(),
-    prompt: message.prompt?.trim() || null,
+    // A loop's first step is the first message.
+    prompt: loop?.prompt ?? (message.prompt?.trim() || null),
     model: message.model ?? null,
     codeMode: message.codeMode ?? null,
+    remote: message.remote ?? false,
     color: message.color ?? null,
     tabs: message.urls ?? [],
   });
+  loop?.commit(workspace.id);
   if (message.windowId === null) hub.send({ type: 'open', id: workspace.id });
   else {
     store.pairWindow(workspace.id, message.windowId);
@@ -121,6 +126,7 @@ export function restoreWorkspace(hub: HubContext, historyId: string, windowId: n
     pr: entry.pr,
     model: entry.model,
     codeMode: entry.codeMode ?? null,
+    remote: entry.remote ?? false,
     tabs: entry.tabs,
     resume: entry.resumeId,
   });

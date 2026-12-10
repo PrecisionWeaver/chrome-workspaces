@@ -2,6 +2,8 @@ import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { Workspace } from '../../../shared/protocol/workspace';
 import type { ReviewRequest } from '../../../shared/protocol/pull-requests';
 import { ticketUrl } from '../../../shared/lib/jira';
+import { CONDUCTOR_BRIEF, CONDUCTOR_NAME } from '../../../shared/workspaces/conductor';
+import { loopOutline } from '../../../shared/workspaces/loops';
 import { commandText, fillPrompt } from '../../../shared/workspaces/prompts';
 import { statusLabel } from '../../../shared/workspaces/attention';
 import type { ActivitySection } from '../activity/activity-section';
@@ -15,7 +17,10 @@ import type { WorkspaceList } from '../workspace-list/workspace-list';
 import type { PanelState } from './state';
 
 export interface PaletteItemsOptions {
-  state: Pick<PanelState, 'workspaces' | 'statuses' | 'waiting' | 'history' | 'prompts' | 'commands' | 'reviews' | 'jiraBase' | 'current'>;
+  state: Pick<
+    PanelState,
+    'workspaces' | 'statuses' | 'waiting' | 'history' | 'prompts' | 'commands' | 'loops' | 'loopRuns' | 'reviews' | 'jiraBase' | 'current'
+  >;
   send: (message: ControlToHelper) => void;
   creator: Pick<CreateView, 'show'>;
   tools: Pick<ToolView, 'show' | 'showShell'>;
@@ -49,12 +54,24 @@ export function createPaletteItems({
   return function paletteItems(): PaletteItem[] {
     // The notes are read when asked for, so the answer brings an edit to them into the next open.
     send({ type: 'listPrompts' });
+    send({ type: 'listLoops' });
     const shown = state.current();
     // Asked again on every open, as the prompts are, so a plugin installed or updated since shows on the next.
     if (shown) send({ type: 'listCommands', id: shown.id });
     const items: PaletteItem[] = [
       { kind: 'Action', label: 'New workspace', hint: 'Start a workspace', run: () => creator.show() },
       { kind: 'Action', label: 'Terminal', hint: 'A plain shell, not tied to a workspace', run: () => tools.show('shell') },
+      // Once it exists it is listed with the other workspaces.
+      ...(state.workspaces.some((ws) => ws.name === CONDUCTOR_NAME)
+        ? []
+        : [
+            {
+              kind: 'Action',
+              label: 'Start conductor',
+              hint: 'A workspace that directs the others, reachable from the Claude mobile app',
+              run: () => send({ type: 'create', name: CONDUCTOR_NAME, windowId: null, prompt: CONDUCTOR_BRIEF, remote: true }),
+            },
+          ]),
       ...(shown
         ? [
             {
@@ -97,6 +114,34 @@ export function createPaletteItems({
           .join(' · '),
         run: () => openWorkspace(ws),
       });
+    }
+    if (shown) {
+      const running = state.loopRuns[shown.id];
+      if (running) {
+        if (running.state === 'paused')
+          items.push({
+            kind: 'Loop',
+            label: `Resume loop: ${running.loop}`,
+            hint: `Carries on from step ${running.sent + 1} in ${shown.name}`,
+            run: () => send({ type: 'resumeLoop', id: shown.id }),
+          });
+        items.push({
+          kind: 'Loop',
+          label: `Stop loop: ${running.loop}`,
+          hint: `Sends no more steps to ${shown.name}; what claude is doing carries on`,
+          run: () => send({ type: 'stopLoop', id: shown.id }),
+        });
+      } else {
+        // Unlike a prompt, a loop's steps are sent for you, one after each answer, up to its first gate.
+        for (const loop of state.loops) {
+          items.push({
+            kind: 'Loop',
+            label: `Run loop: ${loop.name}`,
+            hint: `${loopOutline(loop)} · in ${shown.name}`,
+            run: () => send({ type: 'startLoop', id: shown.id, name: loop.name }),
+          });
+        }
+      }
     }
     // Pasted, not submitted, so it can be added to before Enter; closing the palette has put focus back in the terminal.
     if (shown) {

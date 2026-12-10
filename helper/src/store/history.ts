@@ -34,6 +34,7 @@ export class HistoryStore {
       pr: workspace.pr,
       model: workspace.model,
       codeMode: workspace.codeMode,
+      remote: workspace.remote,
       tabs: [...workspace.lastTabUrls],
       pinned: workspace.pinned,
       color: workspace.color,

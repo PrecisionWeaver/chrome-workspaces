@@ -75,9 +75,9 @@ describe('opening and closing', () => {
     expect(pressed('create-start').filter((value) => value === 'true')).toHaveLength(1);
   });
 
-  it('asks the helper for prompts, team templates and repos each time it opens', async () => {
+  it('asks the helper for prompts, loops, team templates and repos each time it opens', async () => {
     await open();
-    expect(sent).toEqual([{ type: 'listPrompts' }, { type: 'listTemplates' }, { type: 'listRepos' }]);
+    expect(sent).toEqual([{ type: 'listPrompts' }, { type: 'listLoops' }, { type: 'listTemplates' }, { type: 'listRepos' }]);
   });
 
   it('closes from the X button or Escape, but only when open, and tells the panel once', async () => {
@@ -924,5 +924,55 @@ describe('repos', () => {
     $('create-repo').dispatchEvent(new Event('change'));
     view.setRepos([{ name: 'web', path: '/Users/me/web', root: '/Users/me' }]);
     expect($<HTMLSelectElement>('create-repo').value).toBe('');
+  });
+});
+
+describe('starting with a loop', () => {
+  const REVIEW = {
+    name: 'Review PR',
+    steps: [
+      { prompt: '/code-review PR-URL', gate: false },
+      { prompt: 'post it', gate: true },
+    ],
+  };
+
+  it('asks for the loops, and lists each with its outline and the steps this workspace would be sent', async () => {
+    await open(makeReview({ url: PR }));
+    expect(sentOfType('listLoops')).toHaveLength(1);
+    view.setLoops([REVIEW, { name: 'Ship', steps: [{ prompt: 'ship it', gate: false }] }], null);
+    choose('loop');
+    expect($('create-loop').hidden).toBe(false);
+    expect($('create-prompt').hidden).toBe(true);
+    expect([...$<HTMLSelectElement>('create-loop-select').options].map((option) => option.textContent)).toEqual([
+      'Review PR (2 steps, gate at 2)',
+      'Ship (1 step, no gate)',
+    ]);
+    expect([...$('create-loop-steps').children].map((li) => [li.textContent, li.className])).toEqual([
+      [`/code-review ${PR}`, ''],
+      ['post it', 'gate'],
+    ]);
+  });
+
+  it('creates the workspace with the loop, and no first message of its own', async () => {
+    await open();
+    view.setLoops([REVIEW], null);
+    type('create-name', 'PROJ-1');
+    choose('loop');
+    submit();
+    expect(created()).toMatchObject({ name: 'PROJ-1', loop: 'Review PR' });
+    expect(created().prompt).toBeUndefined();
+  });
+
+  it('creates nothing when Loop is chosen and there is none, and says where loops come from', async () => {
+    await open();
+    view.setLoops([], null);
+    type('create-name', 'PROJ-1');
+    choose('loop');
+    expect($('create-loop-empty').hidden).toBe(false);
+    expect($('create-loop-empty').textContent).toContain('No loops yet');
+    submit();
+    expect(sentOfType('create')).toEqual([]);
+    view.setLoops([], 'cannot read /team/loops.json');
+    expect($('create-loop-empty').textContent).toBe('Could not read loops: cannot read /team/loops.json');
   });
 });

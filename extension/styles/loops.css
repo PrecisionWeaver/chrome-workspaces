@@ -1,0 +1,105 @@
+/* The strip above the terminal while its workspace runs a loop. */
+
+#loop-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  min-width: 0;
+}
+
+#loop-strip[hidden] {
+  display: none;
+}
+
+#loop-strip .loop-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#loop-strip .loop-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#loop-strip .loop-step {
+  min-width: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* A gate is where the run stops for you, so it is marked before the run gets there. */
+#loop-strip .loop-step.gate {
+  border-style: dashed;
+  border-color: var(--wait);
+}
+
+#loop-strip .loop-step.done {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--text);
+}
+
+#loop-strip .loop-step.current {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+#loop-strip .loop-state {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#loop-strip .loop-state.gate,
+#loop-strip .loop-state.paused {
+  color: var(--wait);
+}
+
+#loop-strip .settings-btn {
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+/* The loop picker of the new-workspace view. */
+
+#create-loop select {
+  width: 100%;
+}
+
+#create-loop-steps {
+  margin: 8px 0 0;
+  padding-left: 22px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+#create-loop-steps li {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+#create-loop-steps .gate::after {
+  content: ' (gate: waits for you)';
+  color: var(--wait);
+}
+
+#create-loop-empty {
+  color: var(--muted);
+  font-size: 12px;
+}
