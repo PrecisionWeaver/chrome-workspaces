@@ -100,3 +100,13 @@ describe('a copy of a loop', () => {
     expect(copyName('x'.repeat(60), []).length).toBeLessThanOrEqual(60);
   });
 });
+
+describe('a loop turned off', () => {
+  it('is written with enabled false, and read back the same', () => {
+    const draft = { ...emptyDraft(), name: 'Off', steps: [{ prompt: 'a', gate: false }], enabled: false };
+    const entry = entryFromDraft(draft);
+    expect(entry).toEqual({ name: 'Off', steps: ['a'], enabled: false });
+    expect(draftFromLoop(parseLoops([entry])[0]).enabled).toBe(false);
+    expect(entryFromDraft({ ...draft, enabled: true })).not.toHaveProperty('enabled');
+  });
+});

@@ -85,6 +85,7 @@ export function watcherLoop(draft: WatcherDraft): LoopDraft {
     workspace: draft.name.trim(),
     cwd: draft.cwd.trim(),
     fresh: true,
+    enabled: true,
   };
 }
 

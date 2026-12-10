@@ -11,12 +11,18 @@ import {
   type LoopDraft,
   type LoopsEdit,
 } from '../../../shared/workspaces/loop-draft';
-import { type Loop, loopOutline, MAX_LOOP_STEPS } from '../../../shared/workspaces/loops';
+import { describeRun, type Loop, type LoopRun, loopOutline, MAX_LOOP_STEPS } from '../../../shared/workspaces/loops';
 import { ruleLoops, watcherKey, watcherLoop, watcherPermissions, watcherProblems, type WatcherDraft } from '../../../shared/workspaces/teams-watcher';
 import { $, confirmButton, createArming, el, wireBack } from '../ui/dom';
 
 export interface LoopsViewOptions {
   send(message: ControlToHelper): boolean;
+  /** The runs under way, by workspace id. */
+  runs(): Record<string, LoopRun>;
+  /** A workspace's name, by id; null when the panel does not know it. */
+  workspaceName(id: string): string | null;
+  /** Shows a workspace's terminal, where its run's strip is. */
+  open(id: string): void;
   /** Called when the view opens or closes, so the panel can swap it with the terminal. */
   onToggle(): void;
 }
@@ -27,6 +33,8 @@ export interface LoopsView {
   close(): void;
   setEdit(message: Extract<ControlToClient, { type: 'loopsEdit' }>): void;
   setResult(message: Extract<ControlToClient, { type: 'loopsResult' }>): void;
+  /** Shows the runs under way again, on the cards and as a mark on the Loops button. */
+  setRuns(): void;
 }
 
 type Mode = { kind: 'list' } | { kind: 'loop'; previous: string | null; draft: LoopDraft } | { kind: 'watcher'; draft: WatcherDraft; allow: boolean };
@@ -88,8 +96,10 @@ function when(at: string): string {
 }
 
 /** The Loops view: every loop in the loops file, made, changed, copied, deleted and started from here. */
-export function createLoopsView({ send, onToggle }: LoopsViewOptions): LoopsView {
+export function createLoopsView(options: LoopsViewOptions): LoopsView {
+  const { send, onToggle } = options;
   const section = $<HTMLElement>('loops');
+  const openButton = $<HTMLButtonElement>('loops-open');
   const body = $<HTMLDivElement>('loops-body');
   const resultEl = $<HTMLDivElement>('loops-result');
 
@@ -119,11 +129,39 @@ export function createLoopsView({ send, onToggle }: LoopsViewOptions): LoopsView
 
   // ---- list ----
 
+  /** The runs of a loop under way, oldest workspace first. */
+  function runsOf(name: string): [string, LoopRun][] {
+    return Object.entries(options.runs()).filter(([, run]) => run.loop.toLowerCase() === name.toLowerCase());
+  }
+
+  /** Where each run of a loop is, with the way to it: Open shows its workspace, where its strip has the rest. */
+  function runList(live: [string, LoopRun][]): HTMLElement {
+    const list = el('ul', '', 'loop-runs');
+    for (const [id, run] of live) {
+      const row = el('li', '', `loop-run ${run.state}`);
+      const where = el('span', '', 'loop-run-text');
+      where.append(el('strong', options.workspaceName(id) ?? id), document.createTextNode(`: ${describeRun(run)}`));
+      row.append(
+        where,
+        button('Open', () => options.open(id)),
+      );
+      if (run.state === 'paused') row.append(button('Resume', () => send({ type: 'resumeLoop', id })));
+      row.append(button('Stop', () => send({ type: 'stopLoop', id })));
+      list.append(row);
+    }
+    return list;
+  }
+
   function loopCard(loop: Loop, current: LoopsEdit): HTMLElement {
-    const card = el('article', '', 'loop-card');
+    const on = loop.enabled !== false;
+    const card = el('article', '', on ? 'loop-card' : 'loop-card off');
     card.dataset.loop = loop.name;
     const head = el('div', '', 'loop-card-head');
-    head.append(el('h3', loop.name), el('span', loopOutline(loop), 'loop-outline'));
+    const toggle = checkbox('On', on, (checked) => save(loop.name, { ...draftFromLoop(loop), enabled: checked }));
+    toggle.classList.add('loop-toggle');
+    toggle.title = on ? 'Turn off: its schedule and cw trigger stop starting it; Run now still works' : 'Turn on: its schedule and cw trigger start it again';
+    (toggle.querySelector('input') as HTMLInputElement).disabled = saving;
+    head.append(el('h3', loop.name), el('span', loopOutline(loop), 'loop-outline'), toggle);
     const facts = el('ul', '', 'loop-facts');
     facts.append(
       el(
@@ -133,7 +171,8 @@ export function createLoopsView({ send, onToggle }: LoopsViewOptions): LoopsView
     );
     if (loop.cwd) facts.append(el('li', `Starts in ${loop.cwd}`));
     const next = current.next[loop.name];
-    if (next) facts.append(el('li', `Next start ${when(next)}`));
+    if (!on) facts.append(el('li', 'Turned off: its schedule and cw trigger do not start it. Run now still does.'));
+    else if (next) facts.append(el('li', `Next start ${when(next)}`));
     const steps = el('ol', '', 'loop-step-list');
     for (const step of loop.steps) {
       const item = el('li', oneLine(step.prompt));
@@ -161,7 +200,10 @@ export function createLoopsView({ send, onToggle }: LoopsViewOptions): LoopsView
         () => save(loop.name, null),
       ),
     );
-    card.append(head, facts, steps, actions);
+    card.append(head, facts);
+    const live = runsOf(loop.name);
+    if (live.length > 0) card.append(runList(live));
+    card.append(steps, actions);
     return card;
   }
 
@@ -629,6 +671,12 @@ export function createLoopsView({ send, onToggle }: LoopsViewOptions): LoopsView
         mode = { kind: 'list' };
       } else if (wasSaving) pendingSettings = null;
       render();
+    },
+    setRuns() {
+      const count = Object.keys(options.runs()).length;
+      openButton.classList.toggle('running', count > 0);
+      openButton.title = count > 0 ? `Loops: ${count} running` : 'Loops';
+      if (isOpen && mode.kind === 'list') render();
     },
   };
 }

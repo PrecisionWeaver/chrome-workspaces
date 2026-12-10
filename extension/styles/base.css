@@ -232,6 +232,7 @@ code {
 
 /* The page's title, in its bar beside Back or below it. */
 .view-title {
+  margin: 0;
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.01em;

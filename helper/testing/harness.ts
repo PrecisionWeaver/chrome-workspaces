@@ -13,7 +13,7 @@ import { readActivity } from '../src/claude/activity';
 import { type AdminService, createAdmin } from '../src/admin/admin';
 import { ControlHub } from '../src/control/hub';
 import { LoopEngine } from '../src/loops/engine';
-import { LoopScheduler } from '../src/loops/scheduler';
+import { BY_HAND, LoopScheduler } from '../src/loops/scheduler';
 import { prRunWorkspace } from '../src/git/pr-workspace';
 import { SeenStore } from '../src/store/seen-store';
 import { describeTrigger } from '../src/loops/loops-editor';
@@ -276,7 +276,7 @@ export async function startHarness(): Promise<Harness> {
         fakes.loopSaves.push([previous, entry]);
         return { ok: true, message: 'Saved.' };
       },
-      trigger: (name) => describeTrigger(name, scheduler.trigger(name, 'panel')),
+      trigger: (name) => describeTrigger(name, scheduler.trigger(name, BY_HAND)),
       cancel: (name) => ({ ok: scheduler.cancel(name), message: name }),
       forgetSeen: () => ({ ok: true, message: 'Forgot.' }),
       writeWatcherSettings: () => ({ ok: true, message: 'Allowed.' }),

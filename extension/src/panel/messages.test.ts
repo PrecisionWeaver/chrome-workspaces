@@ -36,7 +36,7 @@ const views = {
   },
   activity: { setActivity: vi.fn() },
   workspaceList: { render: vi.fn(), showSessions: vi.fn() },
-  loopsView: { setEdit: vi.fn(), setResult: vi.fn() },
+  loopsView: { setEdit: vi.fn(), setResult: vi.fn(), setRuns: vi.fn() },
 };
 const session = { attachedId: () => attachedId, detach: vi.fn() };
 const tiling = { workspacesChanged: vi.fn() };
@@ -255,6 +255,7 @@ describe('loops', () => {
     const runs = { a: { loop: 'Review PR', steps: REVIEW.steps, sent: 1, state: 'gate' as const, sentAt: '2026-01-01T00:00:00.000Z' } };
     handle({ type: 'loopRuns', runs });
     expect(state.loopRuns).toEqual(runs);
+    expect(views.loopsView.setRuns).toHaveBeenCalled();
     expect(render).toHaveBeenCalled();
   });
 });

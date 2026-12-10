@@ -48,6 +48,8 @@ export interface LoopSchedulerOptions {
 }
 
 const TICK_MS = 30_000;
+/** Who starts a loop by hand, from the panel: the one start a loop that is turned off still takes. */
+export const BY_HAND = 'panel';
 // A time of day missed by longer than this (the machine was asleep or off) is skipped, not run late.
 const CATCH_UP_MS = 60 * 60_000;
 // What `LAST-RUN` stands for before a loop has ever run, nor been scheduled.
@@ -106,6 +108,7 @@ export class LoopScheduler {
    */
   trigger(name: string, by: string, pr: string | null = null): TriggerOutcome {
     const loop = this.find(name);
+    if (loop.enabled === false && by !== BY_HAND) return { outcome: 'skipped', reason: `"${loop.name}" is turned off.` };
     if (pr) {
       if (loop.workspace)
         throw new Error(`"${loop.name}" runs in "${loop.workspace}", so it cannot take a pull request; a run for one gets a workspace of its own.`);
@@ -148,7 +151,7 @@ export class LoopScheduler {
     const now = new Date(this.now());
     return Object.fromEntries(
       loops.flatMap((loop) => {
-        if (!loop.schedule) return [];
+        if (!loop.schedule || loop.enabled === false) return [];
         const from = this.since[key(loop)];
         const next = from ? nextAfter(loop.schedule, new Date(from)) : nextAfter(loop.schedule, now);
         return [[loop.name, (next < now ? now : next).toISOString()]];
@@ -206,6 +209,8 @@ export class LoopScheduler {
       if (due.getTime() > now) continue;
       this.since[key(loop)] = stamp;
       changed = true;
+      // Its turn passes while it is off, so turning it on again does not start it at once.
+      if (loop.enabled === false) continue;
       if ('at' in loop.schedule && now - due.getTime() > CATCH_UP_MS) {
         this.log(`${loop.name} missed ${due.toLocaleString()}, while the helper was not running; it waits for the next time`);
         continue;

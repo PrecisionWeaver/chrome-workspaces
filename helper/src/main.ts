@@ -35,7 +35,7 @@ import { createGitService } from './git/git';
 import { createGh, newPullRequestUrl } from './git/gh';
 import { codeModeDefault } from './claude/code-mode-default';
 import { startSession, type StartSessionDeps } from './pty/start-session';
-import { LoopScheduler } from './loops/scheduler';
+import { BY_HAND, LoopScheduler } from './loops/scheduler';
 import { prRunWorkspace } from './git/pr-workspace';
 import { SeenStore } from './store/seen-store';
 import { describeTrigger, readLoopsState, saveLoopEntry, writeWatcherSettings } from './loops/loops-editor';
@@ -252,7 +252,7 @@ const control = new ControlHub({
     save: (previous, entry, version) => saveLoopEntry(config.loopsFile, previous, entry, version),
     trigger: (name) => {
       try {
-        return describeTrigger(name, scheduler.trigger(name, 'panel'));
+        return describeTrigger(name, scheduler.trigger(name, BY_HAND));
       } catch (error) {
         return { ok: false, message: errorMessage(error) };
       }
