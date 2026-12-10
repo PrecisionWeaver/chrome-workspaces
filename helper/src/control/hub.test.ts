@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlToClient } from '../../../shared/protocol/protocol';
 import { connectControl, opened, startHarness, type Harness } from '../../testing/harness';
 import { waitFor } from '../../testing/wait-for';
@@ -468,5 +468,21 @@ describe('control channel: loops', () => {
     await waitFor(() => h.loops.get(made.id)?.state === 'gate');
     await waitFor(() => seen.includes('post it'));
     expect(seen).not.toContain('\r\n');
+  });
+describe('control channel: keep-alive', () => {
+  it('takes a ping without complaint, and answers nothing', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    await waitFor(() => messages.some((m) => m.type === 'state'));
+    const before = messages.length;
+    ws.send(JSON.stringify({ type: 'ping' }));
+    // Answered after the ping, so the ping has been handled by the time it arrives.
+    ws.send(JSON.stringify({ type: 'listPrompts' }));
+    await waitFor(() => messages.some((m) => m.type === 'prompts'));
+    expect(messages.slice(before).map((m) => m.type)).toEqual(['prompts']);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+    ws.close();
   });
 });

@@ -58,7 +58,7 @@ export function connectControl(onMessage: (message: ControlToClient) => void, on
       socket = ws;
       ws.onopen = () => {
         delay = 1000;
-        ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('{"type":"ping"}'), 20_000);
+        ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: 'ping' } satisfies ControlToHelper)), 20_000);
         setConnected(true);
       };
       ws.onmessage = (event) => onMessage(JSON.parse(event.data as string) as ControlToClient);

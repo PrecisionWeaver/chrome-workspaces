@@ -183,6 +183,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
     case 'stopLoop':
     case 'resumeLoop':
       return typeof m.id === 'string';
+    case 'ping':
     case 'listPrompts':
     case 'listLoops':
     case 'listTemplates':

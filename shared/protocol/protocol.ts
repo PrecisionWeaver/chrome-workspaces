@@ -140,6 +140,8 @@ export type ControlToClient =
   | { type: 'prDetails'; url: string; details: PrDetails | null; error: string | null };
 
 export type ControlToHelper =
+  /** Sent on a timer to keep the connection, and the extension's service worker, alive; it asks for nothing. */
+  | { type: 'ping' }
   | { type: 'pair'; id: string; windowId: number; groupId?: number }
   | { type: 'unpair'; windowId: number }
   /** The tab group closed; its workspace keeps its window. */
