@@ -103,6 +103,7 @@ cw loops                                    # every loop, with its steps
 cw new --pr https://github.com/acme/app/pull/7 --loop "Review PR"
 cw loop PROJ-123 Review PR                  # run a loop in a workspace; --stop, --resume, --approve steer it
 cw trigger Morning triage                   # start a loop where its loops-file entry says, as its schedule would
+cw seen teams 1700000000001 1700000000002   # print the ids not seen before under "teams", and remember them
 cw conductor                                # the workspace that directs the others, reachable from your phone
 cw wait PROJ-123 --timeout 900              # until claude waits on you or finishes; exit code 2 on a timeout
 cw rm PROJ-123                              # archive it

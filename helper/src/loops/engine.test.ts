@@ -261,3 +261,36 @@ describe('LoopEngine: a loop that opens on a gate', () => {
     expect(w.engine.get(WS)).toMatchObject({ sent: 1, state: 'gate' });
   });
 });
+
+describe('LoopEngine: when a loop last ran', () => {
+  it('fills LAST-RUN in every step from when the loop last started, and says when this run starts', () => {
+    const starts: [string, string][] = [];
+    const engine = new LoopEngine({
+      file: join(mkdtempSync(join(tmpdir(), 'cw-engine-')), 'loop-runs.json'),
+      loops: () => [
+        {
+          name: 'Watch',
+          steps: [
+            { prompt: 'what is new since LAST-RUN?', gate: false },
+            { prompt: 'and LAST-RUNS stays', gate: true },
+          ],
+        },
+      ],
+      workspace: () => ({ pr: null, ticket: null }),
+      status: () => 'working',
+      activity: () => [],
+      terminal: () => undefined,
+      onChange: () => {},
+      lastRun: (name) => (name === 'Watch' ? '2026-12-10T09:00:00.000Z' : null),
+      onStart: (name, at) => void starts.push([name, at]),
+      now: () => Date.parse('2026-12-10T10:00:00.000Z'),
+    });
+    engines.push(engine);
+    const planned = engine.prepare('watch', { prUrl: null, ticket: null });
+    expect(planned.prompt).toBe('what is new since 2026-12-10T09:00:00.000Z?');
+    expect(starts).toEqual([]);
+    planned.commit(WS);
+    expect(starts).toEqual([['Watch', '2026-12-10T10:00:00.000Z']]);
+    expect(engine.get(WS)?.steps[1].prompt).toBe('and LAST-RUNS stays');
+  });
+});

@@ -36,6 +36,7 @@ import { createGh, newPullRequestUrl } from './git/gh';
 import { codeModeDefault } from './claude/code-mode-default';
 import { startSession, type StartSessionDeps } from './pty/start-session';
 import { LoopScheduler } from './loops/scheduler';
+import { SeenStore } from './store/seen-store';
 import { HistoryStore } from './store/history';
 import { listRepos } from './git/repos';
 import { GH_REVIEW_REQUESTS, ghOwnPrs, ghReviewedPrs, ghWatchedPrs } from './git/review-queries';
@@ -88,13 +89,27 @@ const auth = { token: loadOrCreateToken(DATA_DIR), allowedOrigins: [`chrome-exte
 
 const readSessions = (): Map<string, WorkspaceSession> => readSessionStatus(SESSIONS_DIR, new Map(store.list().map((ws) => [ws.id, ws.cwd])));
 let sessionState: Map<string, WorkspaceSession> = readSessions();
+// Workspaces whose claude a loop started again in a new conversation, with the conversation they were on.
+const restarting = new Map<string, string | null>();
+/**
+ * The status the hooks report for a workspace. Until a restarted workspace's new conversation reports, the old one's
+ * status is not its own: an old idle would have a loop type into a claude still starting.
+ */
+function hookStatus(id: string): WorkspaceStatus {
+  const session = sessionState.get(id);
+  if (restarting.has(id)) {
+    if ((session?.claudeSessionId ?? null) === restarting.get(id)) return null;
+    restarting.delete(id);
+  }
+  return session?.status ?? null;
+}
 // Set once the scheduler exists; the engine reports changes to it from then on.
 let scheduleRuns: LoopScheduler | undefined;
 const loops = new LoopEngine({
   file: join(DATA_DIR, 'loop-runs.json'),
   loops: () => readLoopsFile(config.loopsFile),
   workspace: (id) => store.get(id),
-  status: (id) => sessionState.get(id)?.status ?? null,
+  status: (id) => hookStatus(id),
   activity: (id) => {
     const session = sessionState.get(id);
     return session ? readActivity(activityFile(SESSIONS_DIR, session.claudeSessionId)) : null;
@@ -105,6 +120,8 @@ const loops = new LoopEngine({
     // A run ending makes room for one a trigger queued.
     scheduleRuns?.check();
   },
+  lastRun: (name) => scheduleRuns?.lastRun(name) ?? null,
+  onStart: (name, at) => scheduleRuns?.recordStart(name, at),
   log: console.log,
 });
 /** What an idle workspace's loop waits on the person for: a gate to send, or a paused run to resume. */
@@ -310,6 +327,17 @@ const scheduler = new LoopScheduler({
     return isDirectory(dir) ? dir : null;
   },
   launch,
+  restart: (id, prompt) => {
+    restarting.set(id, sessionState.get(id)?.claudeSessionId ?? null);
+    if (prompt !== null) store.setPrompt(id, prompt);
+    resumeOverride.delete(id);
+    freshStart.add(id);
+    sessions.remove(id);
+    launch(id);
+    // A panel showing the workspace attaches to the new terminal, as it does after its own new conversation.
+    control.send({ type: 'sessionReset', id });
+  },
+  status: hookStatus,
   log: console.log,
 });
 scheduleRuns = scheduler;
@@ -337,6 +365,7 @@ const server = await startServer({
     git,
     loops,
     scheduler,
+    seen: new SeenStore(join(DATA_DIR, 'seen.json'), console.log),
   }),
   onUnknownSession: (id) => startSession(id, sessionDeps()),
 });

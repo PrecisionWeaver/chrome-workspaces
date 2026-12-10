@@ -77,10 +77,15 @@ describe('parseLoops', () => {
       { name: 'Bad schedule', steps: ['a'], schedule: { every: '1m' } },
       { name: 'Bad workspace', steps: ['a'], workspace: '' },
       { name: 'Bad folder', steps: ['a'], cwd: 7 },
+      { name: 'Bad fresh', steps: ['a'], fresh: 'yes' },
+      { name: 'Watch', steps: ['a'], workspace: 'Watcher', fresh: true },
+      { name: 'Not fresh', steps: ['a'], fresh: false },
     ]);
     expect(loops).toEqual([
       { name: 'Triage', steps: [{ prompt: 'a', gate: false }], schedule: { at: ['09:00'], days: [1, 2, 3, 4, 5] }, workspace: 'Triage', cwd: '~/code/app' },
       { name: 'Plain', steps: [{ prompt: 'a', gate: false }] },
+      { name: 'Watch', steps: [{ prompt: 'a', gate: false }], workspace: 'Watcher', fresh: true },
+      { name: 'Not fresh', steps: [{ prompt: 'a', gate: false }] },
     ]);
   });
 

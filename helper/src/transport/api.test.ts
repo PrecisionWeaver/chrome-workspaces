@@ -267,6 +267,33 @@ describe('HTTP API: loops', () => {
     expect(h.launched).toEqual([body.workspace.id]);
   });
 
+  it('remembers ids by key and gives back only the new ones', async () => {
+    const mark = async (body: unknown) => call('/seen', { method: 'POST', body });
+    expect(await (await mark({ key: 'teams', ids: ['a', 'b'] })).json()).toEqual({ new: ['a', 'b'] });
+    expect(await (await mark({ key: 'teams', ids: ['b', 'c'] })).json()).toEqual({ new: ['c'] });
+    for (const bad of [
+      { key: 'no spaces', ids: ['a'] },
+      { key: 'teams', ids: 'a' },
+      { key: 'teams', ids: [''] },
+      { key: 'teams', ids: Array(101).fill('x') },
+    ])
+      expect((await mark(bad)).status, JSON.stringify(bad).slice(0, 60)).toBe(400);
+  });
+
+  it('starts a fresh-conversation loop again in its workspace, its steps filled with when it last ran', async () => {
+    h.loopsFile.push({ name: 'Watch', steps: [{ prompt: 'what is new since LAST-RUN?', gate: false }], workspace: 'Watcher', fresh: true });
+    h.store.create({ name: 'Watcher', cwd: h.defaultCwd });
+    const first = (await (await call('/loops/trigger', { method: 'POST', body: { name: 'Watch' } })).json()) as { workspace: { id: string } };
+    const [[id, prompt]] = h.restarted;
+    expect(id).toBe(first.workspace.id);
+    // Never run before and not scheduled, so it looks back a day.
+    expect(Date.now() - Date.parse(/since (.*)\?$/.exec(prompt ?? '')?.[1] ?? '')).toBeGreaterThan(23 * 60 * 60_000);
+    const startedAt = h.loops.get(id)?.sentAt;
+    h.loops.stop(id);
+    await call('/loops/trigger', { method: 'POST', body: { name: 'Watch' } });
+    expect(h.restarted[1]).toEqual([id, `what is new since ${startedAt}?`]);
+  });
+
   it('queues a trigger past the cap, skips one already in hand, and refuses a loop that does not exist', async () => {
     h.maxLoopRuns = 1;
     h.loopsFile.push({ name: 'A', steps: [{ prompt: 'a', gate: false }] }, { name: 'B', steps: [{ prompt: 'b', gate: false }] });

@@ -14,6 +14,7 @@ import { type AdminService, createAdmin } from '../src/admin/admin';
 import { ControlHub } from '../src/control/hub';
 import { LoopEngine } from '../src/loops/engine';
 import { LoopScheduler } from '../src/loops/scheduler';
+import { SeenStore } from '../src/store/seen-store';
 import { createGitService } from '../src/git/git';
 import { readProcesses, subtree } from '../src/platform/system';
 import { HistoryStore } from '../src/store/history';
@@ -53,6 +54,8 @@ export interface Harness {
   scheduler: LoopScheduler;
   /** Workspaces whose claude the scheduler asked to start. */
   launched: string[];
+  /** Workspaces the scheduler started again in a new conversation, with the first message. */
+  restarted: [string, string | null][];
   /** How many runs may work at once; tests set it. */
   maxLoopRuns: number;
   repoDirs: Record<string, string>;
@@ -112,6 +115,7 @@ export async function startHarness(): Promise<Harness> {
     templatesError: null as string | null,
     loopsFile: [] as Loop[],
     launched: [] as string[],
+    restarted: [] as [string, string | null][],
     maxLoopRuns: 3,
     repoDirs: {} as Record<string, string>,
     repos: [] as Repo[],
@@ -213,6 +217,8 @@ export async function startHarness(): Promise<Harness> {
       control.broadcastLoops();
       scheduler?.check();
     },
+    lastRun: (name) => scheduler?.lastRun(name) ?? null,
+    onStart: (name, at) => scheduler?.recordStart(name, at),
     settleMs: 0,
     submitDelayMs: 0,
   });
@@ -225,6 +231,8 @@ export async function startHarness(): Promise<Harness> {
     defaultCwd: () => defaultCwd,
     folder: (path) => (path === '/nowhere' ? null : path),
     launch: (id) => void fakes.launched.push(id),
+    restart: (id, prompt) => void fakes.restarted.push([id, prompt]),
+    status: (id) => fakes.statuses[id] ?? null,
   });
   const control = new ControlHub({
     store,
@@ -291,6 +299,7 @@ export async function startHarness(): Promise<Harness> {
       git,
       loops,
       scheduler,
+      seen: new SeenStore(join(dir, 'seen.json')),
     }),
   });
   return Object.assign(fakes, {

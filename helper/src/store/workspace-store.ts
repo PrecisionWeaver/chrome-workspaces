@@ -179,6 +179,14 @@ export class WorkspaceStore {
     this.save();
   }
 
+  /** Sets the first message of the workspace's next conversation. */
+  setPrompt(id: string, prompt: string): void {
+    const ws = this.require(id);
+    if (ws.prompt === prompt) return;
+    ws.prompt = prompt;
+    this.save();
+  }
+
   clearPrompt(id: string): void {
     const ws = this.require(id);
     if (ws.prompt === null) return;
