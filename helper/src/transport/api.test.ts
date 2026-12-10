@@ -339,3 +339,27 @@ describe('HTTP API: directing a workspace from elsewhere', () => {
     expect((await call(`/workspaces/${made.id}/loop/approve`, { method: 'POST' })).status).toBe(200);
   });
 });
+
+describe('HTTP API: reading and answering what a terminal asks', () => {
+  it('gives the screen as plain text, and presses only keys it knows by name', async () => {
+    const made = h.store.create({ name: 'a', cwd: h.defaultCwd });
+    expect((await call(`/workspaces/${made.id}/screen`)).status).toBe(409);
+    expect((await call(`/workspaces/${made.id}/keys`, { method: 'POST', body: { keys: ['enter'] } })).status).toBe(409);
+    const session = h.sessions.create({ id: made.id, command: '/bin/cat', args: [], cwd: h.defaultCwd });
+    session.write('proceed?');
+
+    const pressed = await call(`/workspaces/${made.id}/keys`, { method: 'POST', body: { keys: ['y', 'enter'] } });
+    expect(pressed.status).toBe(200);
+    // cat echoes the line back once Enter ends it.
+    await waitFor(() => /proceed\?y[\s\S]*proceed\?y/.test(session.snapshot()));
+    const screen = (await (await call(`/workspaces/${made.id}/screen?lines=5`)).json()) as { text: string };
+    // What was typed, and cat's copy of it under that.
+    expect(screen.text).toBe('proceed?y\nproceed?y');
+
+    for (const keys of [['rm -rf'], [], 'enter', Array(21).fill('enter')])
+      expect((await call(`/workspaces/${made.id}/keys`, { method: 'POST', body: { keys } })).status).toBe(400);
+    expect((await call(`/workspaces/${made.id}/screen?lines=0`)).status).toBe(400);
+    expect((await call('/workspaces/ws-00000000/screen')).status).toBe(404);
+    expect((await call('/workspaces/ws-00000000/keys', { method: 'POST', body: { keys: ['enter'] } })).status).toBe(404);
+  });
+});

@@ -95,7 +95,7 @@ async function makeWorkspace(hub: HubContext, message: Extract<ControlToHelper, 
     ...base,
     name: message.name.trim(),
     // A loop's first step is the first message.
-    prompt: loop?.prompt ?? (message.prompt?.trim() || null),
+    prompt: loop ? loop.prompt : message.prompt?.trim() || null,
     model: message.model ?? null,
     codeMode: message.codeMode ?? null,
     remote: message.remote ?? false,

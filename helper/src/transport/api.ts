@@ -10,11 +10,15 @@ import type { ControlHub, ReviewSource } from '../control/hub';
 import type { GitService } from '../git/git';
 import type { LoopService } from '../loops/engine';
 import { MAX_LOOP_NAME } from '../../../shared/workspaces/loops';
+import { DEFAULT_SCREEN_LINES, KEYS, MAX_KEYS, MAX_SCREEN_LINES } from '../../../shared/sessions/screen';
+import { screenText } from '../pty/screen';
 import { isPullRequestUrl, prWorkspace } from '../git/pr-workspace';
 import type { SessionManager } from '../pty/session';
 import type { HistoryStore } from '../store/history';
 import type { WorkspaceStore } from '../store/workspace-store';
 import { errorMessage } from '../../../shared/protocol/errors';
+
+const KEY_GAP_MS = 50;
 
 export interface ApiOptions {
   auth: AuthPolicy;
@@ -144,6 +148,34 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
   const resume = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/loop\/resume$/);
   if (resume && req.method === 'POST') {
     if (!options.loops.resume(resume[1])) throw new HttpError(409, 'that workspace has no paused loop');
+    return { status: 200, body: { ok: true } };
+  }
+
+  const screen = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/screen$/);
+  if (screen && req.method === 'GET') {
+    if (!store.get(screen[1])) throw new HttpError(404, 'unknown workspace');
+    const session = options.sessions.get(screen[1]);
+    if (!session) throw new HttpError(409, 'that workspace has no terminal; open it first');
+    const lines = Number(searchParams.get('lines') ?? DEFAULT_SCREEN_LINES);
+    if (!Number.isInteger(lines) || lines < 1 || lines > MAX_SCREEN_LINES)
+      throw new HttpError(400, `lines must be a whole number from 1 to ${MAX_SCREEN_LINES}`);
+    return { status: 200, body: { text: await screenText(session.snapshot(), session.size, lines) } };
+  }
+
+  const keys = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/keys$/);
+  if (keys && req.method === 'POST') {
+    if (!store.get(keys[1])) throw new HttpError(404, 'unknown workspace');
+    const body = await readJson(req);
+    const names = typeof body === 'object' && body !== null ? (body as { keys?: unknown }).keys : undefined;
+    if (!Array.isArray(names) || names.length === 0 || names.length > MAX_KEYS || !names.every((name) => typeof name === 'string' && Object.hasOwn(KEYS, name)))
+      throw new HttpError(400, `keys must be a list of 1 to ${MAX_KEYS} of: ${Object.keys(KEYS).join(', ')}`);
+    const session = options.sessions.get(keys[1]);
+    if (!session || session.exited) throw new HttpError(409, 'that workspace has no running terminal; open it first');
+    // One write each, a moment apart: Esc run together with the next key reads as one sequence.
+    for (const [index, name] of (names as string[]).entries()) {
+      if (index > 0) await new Promise((resolve) => setTimeout(resolve, KEY_GAP_MS));
+      session.write(KEYS[name]);
+    }
     return { status: 200, body: { ok: true } };
   }
 

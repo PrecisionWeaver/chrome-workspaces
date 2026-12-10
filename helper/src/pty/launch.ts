@@ -20,6 +20,8 @@ export interface LaunchOptions {
   args?: string[];
   /** A claude settings file that adds the status hooks, from `writeHooksFile`; null leaves claude without them. */
   hooksFile?: string | null;
+  /** A folder holding `cw`, put last on the PATH so claude can run it in a workspace where it was never linked. */
+  binDir?: string | null;
 }
 
 /**
@@ -44,7 +46,7 @@ export function shellSpec(shell: string, cwd: string, id = SHELL_SESSION): Sessi
  */
 export function launchSpec(
   workspace: Workspace,
-  { shell, resumeId, cwd, defaultModel = null, command = 'claude', args: extra = [], hooksFile = null }: LaunchOptions,
+  { shell, resumeId, cwd, defaultModel = null, command = 'claude', args: extra = [], hooksFile = null, binDir = null }: LaunchOptions,
 ): SessionSpec {
   const env: Record<string, string> = { CW_WORKSPACE_ID: workspace.id };
   if (workspace.ticket) env.DEVSPACE_TICKET = workspace.ticket;
@@ -78,12 +80,18 @@ export function launchSpec(
     env.CW_HOOKS = hooksFile;
     args += ' --settings "$CW_HOOKS"';
   }
+  // Last, so a `cw` the person linked themselves is the one found; set after the login shell has built its own PATH.
+  let path = '';
+  if (binDir) {
+    env.CW_BIN_DIR = binDir;
+    path = 'export PATH="$PATH:$CW_BIN_DIR"; ';
+  }
   const claude = command === 'claude' ? `claude${args}` : `if command -v ${command} >/dev/null 2>&1; then ${command}${args}; else claude${args}; fi`;
 
   return {
     id: workspace.id,
     command: shell,
-    args: ['-l', '-i', '-c', `${claude}${attach}; ${cleanup}exec ${shell} -l -i`],
+    args: ['-l', '-i', '-c', `${path}${claude}${attach}; ${cleanup}exec ${shell} -l -i`],
     cwd: cwd ?? workspace.cwd,
     env,
   };

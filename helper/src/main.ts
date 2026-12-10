@@ -293,6 +293,7 @@ const server = await startServer({
       claudeCommand: config.claudeCommand,
       claudeArgs: config.claudeArgs,
       hooksFile,
+      binDir: resolve(import.meta.dirname, '..', '..', 'bin', 'shims'),
       store,
       sessions,
       resumeOverride,

@@ -17,9 +17,10 @@ export interface LoopService {
   start(id: string, name: string): LoopRun;
   /**
    * A loop for a workspace about to be made: its first step, to be the workspace's first message, and `commit`
-   * to call with the new workspace's id. Throws when no loop has that name.
+   * to call with the new workspace's id. The prompt is null when the first step is a gate, which is pasted once
+   * claude is up like any other gate, never sent. Throws when no loop has that name.
    */
-  prepare(name: string, values: PromptValues): { prompt: string; commit(id: string): void };
+  prepare(name: string, values: PromptValues): { prompt: string | null; commit(id: string): void };
   /** Ends a run; false when the workspace has none. */
   stop(id: string): boolean;
   /** Carries a paused run on; false when the workspace has no paused run. */
@@ -57,8 +58,8 @@ const SUBMIT_DELAY_MS = 300;
 
 /**
  * Runs loops: when a workspace's claude finishes a turn, hands the next step of its run to the terminal. A step is
- * the only text the helper ever submits for the person, and it comes from their loops file alone; a gate is pasted
- * and left for them, as everything else sent to a terminal is.
+ * sent for the person, and comes from their loops file alone; a gate is pasted and left for them. The engine is also
+ * where text a holder of the API token asks to send is typed (`submit`), so pasting then pressing Enter lives in one place.
  */
 export class LoopEngine implements LoopService {
   private readonly active = new Map<string, LoopRun>();
@@ -98,10 +99,13 @@ export class LoopEngine implements LoopService {
     return run;
   }
 
-  prepare(name: string, values: PromptValues): { prompt: string; commit(id: string): void } {
-    const run = newRun(this.find(name), values, this.stamp(), true);
+  prepare(name: string, values: PromptValues): { prompt: string | null; commit(id: string): void } {
+    const loop = this.find(name);
+    // A first message is sent, so a gate cannot be one.
+    const first = !loop.steps[0].gate;
+    const run = newRun(loop, values, this.stamp(), first);
     return {
-      prompt: run.steps[0].prompt,
+      prompt: first ? run.steps[0].prompt : null,
       // Stamped again, since making the workspace (a worktree, say) can take a while.
       commit: (id) => this.set(id, { ...run, sentAt: this.stamp() }),
     };

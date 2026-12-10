@@ -240,3 +240,24 @@ describe('LoopEngine: for a person who is elsewhere', () => {
     expect(w.engine.submit(WS, 'again')).toBe(false);
   });
 });
+
+describe('LoopEngine: a loop that opens on a gate', () => {
+  it('gives a new workspace no first message, and pastes the step once claude is idle', () => {
+    const w = world([
+      {
+        name: 'Gated',
+        steps: [
+          { prompt: 'post it', gate: true },
+          { prompt: 'then tidy up', gate: false },
+        ],
+      },
+    ]);
+    const planned = w.engine.prepare('Gated', { prUrl: null, ticket: null });
+    expect(planned.prompt).toBeNull();
+    planned.commit(WS);
+    expect(w.engine.get(WS)).toMatchObject({ sent: 0, state: 'ready' });
+    w.settle();
+    expect(w.written).toEqual([PASTE('post it')]);
+    expect(w.engine.get(WS)).toMatchObject({ sent: 1, state: 'gate' });
+  });
+});

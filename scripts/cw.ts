@@ -113,12 +113,28 @@ async function main(argv: string[]): Promise<void> {
       if (turn.timedOut) process.exitCode = 2;
       break;
     }
+    case 'screen': {
+      const found = await workspace(parsed.ref);
+      const { text } = (await request('GET', `/workspaces/${found.id}/screen${parsed.lines === null ? '' : `?lines=${parsed.lines}`}`)) as { text: string };
+      console.log(text);
+      break;
+    }
+    case 'key': {
+      const found = await workspace(parsed.ref);
+      await request('POST', `/workspaces/${found.id}/keys`, { keys: parsed.keys });
+      console.log(`Pressed ${parsed.keys.join(' ')} in ${found.name}`);
+      break;
+    }
     case 'conductor': {
       const { workspaces } = (await request('GET', '/workspaces')) as { workspaces: Listed[] };
       const existing = workspaces.find((ws) => ws.name === CONDUCTOR_NAME);
       if (existing) {
-        await request('POST', `/workspaces/${existing.id}/focus`);
-        console.log(`Focused ${existing.name}`);
+        // Focusing needs Chrome; without it the conductor is still there, and still reachable from a phone.
+        const focused = await request('POST', `/workspaces/${existing.id}/focus`).then(
+          () => true,
+          () => false,
+        );
+        console.log(`${existing.name} is already running (${existing.id})${focused ? '; focused it' : ''}.`);
         break;
       }
       const { workspace: made } = (await request('POST', '/workspaces', { name: CONDUCTOR_NAME, prompt: CONDUCTOR_BRIEF, remote: true })) as {

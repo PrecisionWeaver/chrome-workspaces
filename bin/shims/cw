@@ -1,0 +1,3 @@
+#!/bin/sh
+# cw for a workspace's own shell, where `npm link` may never have been run: the helper adds this folder to the end of the PATH there.
+exec node "$(dirname "$0")/../cw.mjs" "$@"

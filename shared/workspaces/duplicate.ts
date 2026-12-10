@@ -36,7 +36,6 @@ export function duplicateRequest(source: Workspace, name: string): CreateRequest
     ...(urls.length ? { urls } : {}),
     ...(source.model ? { model: source.model } : {}),
     ...(source.codeMode === null ? {} : { codeMode: source.codeMode }),
-    ...(source.remote ? { remote: true } : {}),
     ...(source.color ? { color: source.color } : {}),
   };
 }

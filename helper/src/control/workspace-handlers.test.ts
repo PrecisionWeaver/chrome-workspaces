@@ -319,3 +319,16 @@ describe('creating a workspace that runs a loop', () => {
     ws.close();
   });
 });
+
+describe('creating a workspace on a loop that opens on a gate', () => {
+  it('starts it with no first message, whatever prompt came with the request', async () => {
+    h.loopsFile.push({ name: 'Gated', steps: [{ prompt: 'post it', gate: true }] });
+    const { ws } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'create', name: 'scratch', windowId: null, prompt: 'ignored', loop: 'Gated' }));
+    await waitFor(() => h.store.list().length === 1);
+    expect(h.store.list()[0].prompt).toBeNull();
+    expect(h.loops.get(h.store.list()[0].id)).toMatchObject({ sent: 0, state: 'ready' });
+    ws.close();
+  });
+});

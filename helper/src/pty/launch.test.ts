@@ -141,6 +141,13 @@ describe('shellSpec', () => {
     expect(spec.env).toMatchObject({ CW_REMOTE_NAME: "Conductor's $(desk)" });
   });
 
+  it('puts the folder holding cw last on the PATH, through the environment', () => {
+    expect(launchSpec(workspace, { shell: '/bin/zsh', resumeId: null }).args[3]).not.toContain('PATH');
+    const spec = launchSpec(workspace, { shell: '/bin/zsh', resumeId: null, binDir: '/Users/me/chrome-workspaces/bin/shims' });
+    expect(spec.args[3].startsWith('export PATH="$PATH:$CW_BIN_DIR"; claude')).toBe(true);
+    expect(spec.env).toMatchObject({ CW_BIN_DIR: '/Users/me/chrome-workspaces/bin/shims' });
+  });
+
   it('sets Code Mode on or off for a workspace that picks one, and leaves it to claude otherwise', () => {
     const env = (codeMode: boolean | null) => launchSpec({ ...workspace, codeMode }, { shell: '/bin/zsh', resumeId: null }).env;
     expect(env(true)).toMatchObject({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', CW_CODE_MODE: '1' });
