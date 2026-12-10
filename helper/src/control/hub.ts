@@ -291,6 +291,9 @@ export class ControlHub implements HubContext {
       case 'remove':
         this.remove(message.id, message.closeTabs === true);
         break;
+      // Its arrival is all it is for.
+      case 'ping':
+        break;
       case 'listPrompts':
         this.sendTo(
           ws,
