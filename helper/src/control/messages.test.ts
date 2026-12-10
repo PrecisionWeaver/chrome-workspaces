@@ -246,7 +246,7 @@ const CONTROL_SAMPLES: { [T in ControlToHelper['type']]: Extract<ControlToHelper
   triggerLoop: { type: 'triggerLoop', name: 'Review' },
   cancelQueuedLoop: { type: 'cancelQueuedLoop', name: 'Review' },
   forgetSeen: { type: 'forgetSeen', key: 'teams-watch' },
-  writeWatcherSettings: { type: 'writeWatcherSettings', cwd: '~/watchers/teams', key: 'teams-watch', loops: ['Deploy check'] },
+  writeWatcherSettings: { type: 'writeWatcherSettings', cwd: '~/watchers/teams', key: 'teams-watch', loops: ['Deploy check'], prLoops: ['PR review'] },
   listCommands: { type: 'listCommands', id: WS },
   listTemplates: { type: 'listTemplates' },
   listRepos: { type: 'listRepos' },

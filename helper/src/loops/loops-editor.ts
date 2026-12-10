@@ -111,9 +111,15 @@ export function saveLoopEntry(file: string, previous: string | null, entry: Loop
  * Adds a watcher's permissions to `.claude/settings.json` in its folder, so it searches Teams, marks posts handled and
  * starts the loops its rules name without asking, and nothing else. What the file already holds stays.
  */
-export function writeWatcherSettings(dir: string, key: string, loops: readonly string[], known: readonly string[]): EditResult {
+export function writeWatcherSettings(
+  dir: string,
+  key: string,
+  loops: readonly string[],
+  known: readonly string[],
+  prLoops: readonly string[] = [],
+): EditResult {
   if (!SEEN_KEY.test(key)) return { ok: false, message: 'That watcher key cannot be used.' };
-  const unknown = loops.filter((loop) => !known.includes(loop) || !permissionSafe(loop));
+  const unknown = [...loops, ...prLoops].filter((loop) => !known.includes(loop) || !permissionSafe(loop));
   if (unknown.length) return { ok: false, message: `Not a loop a watcher can start: ${unknown.join(', ')}.` };
   if (existsSync(dir) && !statSync(dir).isDirectory()) return { ok: false, message: `${dir} is a file, not a folder.` };
   const file = join(dir, '.claude', 'settings.json');
@@ -129,7 +135,7 @@ export function writeWatcherSettings(dir: string, key: string, loops: readonly s
   }
   const permissions = typeof settings.permissions === 'object' && settings.permissions !== null ? (settings.permissions as Record<string, unknown>) : {};
   const allow = Array.isArray(permissions.allow) ? permissions.allow.filter((rule): rule is string => typeof rule === 'string') : [];
-  const added = watcherPermissions(key, loops).filter((rule) => !allow.includes(rule));
+  const added = watcherPermissions(key, loops, prLoops).filter((rule) => !allow.includes(rule));
   if (added.length === 0) return { ok: true, message: `${file} already allows what the watcher needs.` };
   try {
     writeAtomic(file, `${JSON.stringify({ ...settings, permissions: { ...permissions, allow: [...allow, ...added] } }, null, 2)}\n`);

@@ -207,7 +207,10 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         SEEN_KEY.test(m.key) &&
         Array.isArray(m.loops) &&
         m.loops.length <= MAX_LOOPS &&
-        m.loops.every(isLoopName)
+        m.loops.every(isLoopName) &&
+        Array.isArray(m.prLoops) &&
+        m.prLoops.length <= MAX_LOOPS &&
+        m.prLoops.every(isLoopName)
       );
     case 'ping':
     case 'listPrompts':

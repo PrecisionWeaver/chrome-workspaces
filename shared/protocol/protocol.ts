@@ -222,7 +222,7 @@ export type ControlToHelper =
   /** Forgets the posts a watcher has handled, so it acts on them again. */
   | { type: 'forgetSeen'; key: string }
   /** Lets a watcher's folder run it unattended: search Teams, `cw seen <key>`, and `cw trigger` for these loops only. */
-  | { type: 'writeWatcherSettings'; cwd: string; key: string; loops: string[] }
+  | { type: 'writeWatcherSettings'; cwd: string; key: string; loops: string[]; prLoops: string[] }
   /** The slash commands and skills claude offers in the workspace's directory. */
   | { type: 'listCommands'; id: string }
   | { type: 'listTemplates' }
