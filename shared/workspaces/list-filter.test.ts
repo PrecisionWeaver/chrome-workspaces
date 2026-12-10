@@ -16,6 +16,7 @@ const ws = (id: string, name: string, extra: Partial<Workspace> = {}): Workspace
   color: null,
   model: null,
   codeMode: null,
+  remote: false,
   lastTabUrls: [],
   pr: null,
   prompt: null,

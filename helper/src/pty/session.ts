@@ -22,6 +22,8 @@ export class Session {
   private readonly dataListeners = new Set<DataListener>();
   private readonly exitListeners = new Set<ExitListener>();
   private exitCode: number | null = null;
+  private cols = 120;
+  private rows = 40;
 
   /** `restored` is what a session of this id had on screen when the helper last stopped; it is replayed ahead of the new output. */
   constructor(spec: SessionSpec, scrollbackLimit: number, restored: string | null = null) {
@@ -30,8 +32,8 @@ export class Session {
     if (restored) this.scrollback.push(restored + RESTORED_MARK);
     this.pty = spawn(spec.command, spec.args, {
       name: 'xterm-256color',
-      cols: 120,
-      rows: 40,
+      cols: this.cols,
+      rows: this.rows,
       cwd: spec.cwd,
       env: { ...inheritedEnv(), ...spec.env },
     });
@@ -93,7 +95,15 @@ export class Session {
   }
 
   resize(cols: number, rows: number): void {
-    if (!this.exited) this.pty.resize(cols, rows);
+    if (this.exited) return;
+    this.pty.resize(cols, rows);
+    this.cols = cols;
+    this.rows = rows;
+  }
+
+  /** The size its program draws for: the last view to resize it, else the size it started at. */
+  get size(): { cols: number; rows: number } {
+    return { cols: this.cols, rows: this.rows };
   }
 
   kill(): void {

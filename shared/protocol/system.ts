@@ -129,6 +129,7 @@ export interface SystemSnapshot {
     /** The team's prompt notes and templates, when configured. */
     promptsFiles: string[];
     templatesFile: string | null;
+    loopsFile: string;
     defaultModel: string | null;
     claudeCommand: string;
     claudeArgs: string[];

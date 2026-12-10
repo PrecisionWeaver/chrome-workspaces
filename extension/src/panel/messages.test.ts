@@ -11,7 +11,7 @@ let handle: (message: ControlToClient) => void;
 let attachedId: string | null;
 const windowId = 1;
 const views = {
-  creator: { setPrompts: vi.fn(), setTemplates: vi.fn(), setRepos: vi.fn(), setPrDetails: vi.fn(), setPrThreads: vi.fn() },
+  creator: { setPrompts: vi.fn(), setLoops: vi.fn(), setTemplates: vi.fn(), setRepos: vi.fn(), setPrDetails: vi.fn(), setPrThreads: vi.fn() },
   git: {
     setState: vi.fn(),
     setCommit: vi.fn(),
@@ -236,5 +236,22 @@ describe('a session reset', () => {
     handle({ type: 'sessionReset', id: 'other' });
     expect(session.detach).not.toHaveBeenCalled();
     expect(render).not.toHaveBeenCalled();
+  });
+});
+
+describe('loops', () => {
+  const REVIEW = { name: 'Review PR', steps: [{ prompt: 'post it', gate: true }] };
+
+  it('keeps the loops for the palette and hands them to the new-workspace view', () => {
+    handle({ type: 'loops', loops: [REVIEW], error: null });
+    expect(state.loops).toEqual([REVIEW]);
+    expect(views.creator.setLoops).toHaveBeenCalledWith([REVIEW], null);
+  });
+
+  it('keeps the runs and redraws, so the strip follows them', () => {
+    const runs = { a: { loop: 'Review PR', steps: REVIEW.steps, sent: 1, state: 'gate' as const, sentAt: '2026-01-01T00:00:00.000Z' } };
+    handle({ type: 'loopRuns', runs });
+    expect(state.loopRuns).toEqual(runs);
+    expect(render).toHaveBeenCalled();
   });
 });

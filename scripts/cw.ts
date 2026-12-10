@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA_DIR, HOST, PORT } from '../helper/src/platform/config';
+import { CONDUCTOR_BRIEF, CONDUCTOR_NAME } from '../shared/workspaces/conductor';
 import { findWorkspace, parseCommand } from './cw-args';
 
 // A command line for the helper's HTTP API: `cw new PROJ-123` once `npm link` has put bin/cw.mjs on the PATH, or `npm run cw -- new PROJ-123`.
@@ -95,8 +96,8 @@ async function main(argv: string[]): Promise<void> {
     }
     case 'send': {
       const found = await workspace(parsed.ref);
-      await request('POST', `/workspaces/${found.id}/send`, { text: parsed.text });
-      console.log(`Pasted into ${found.name}; press Enter there to send it.`);
+      await request('POST', `/workspaces/${found.id}/send`, { text: parsed.text, ...(parsed.submit ? { submit: true } : {}) });
+      console.log(parsed.submit ? `Sent to ${found.name}` : `Pasted into ${found.name}; press Enter there to send it.`);
       break;
     }
     case 'status': {
@@ -110,6 +111,63 @@ async function main(argv: string[]): Promise<void> {
       console.log(describe(found.name, turn));
       // A script chaining on this must be able to tell a timeout from a finished turn.
       if (turn.timedOut) process.exitCode = 2;
+      break;
+    }
+    case 'screen': {
+      const found = await workspace(parsed.ref);
+      const { text } = (await request('GET', `/workspaces/${found.id}/screen${parsed.lines === null ? '' : `?lines=${parsed.lines}`}`)) as { text: string };
+      console.log(text);
+      break;
+    }
+    case 'key': {
+      const found = await workspace(parsed.ref);
+      await request('POST', `/workspaces/${found.id}/keys`, { keys: parsed.keys });
+      console.log(`Pressed ${parsed.keys.join(' ')} in ${found.name}`);
+      break;
+    }
+    case 'conductor': {
+      const { workspaces } = (await request('GET', '/workspaces')) as { workspaces: Listed[] };
+      const existing = workspaces.find((ws) => ws.name === CONDUCTOR_NAME);
+      if (existing) {
+        // Focusing needs Chrome; without it the conductor is still there, and still reachable from a phone.
+        const focused = await request('POST', `/workspaces/${existing.id}/focus`).then(
+          () => true,
+          () => false,
+        );
+        console.log(`${existing.name} is already running (${existing.id})${focused ? '; focused it' : ''}.`);
+        break;
+      }
+      const { workspace: made } = (await request('POST', '/workspaces', { name: CONDUCTOR_NAME, prompt: CONDUCTOR_BRIEF, remote: true })) as {
+        workspace: Listed;
+      };
+      console.log(`Created ${made.name} (${made.id}). Find it as "${made.name}" in the Claude mobile app or at claude.ai/code.`);
+      break;
+    }
+    case 'loops': {
+      const { loops } = (await request('GET', '/loops')) as { loops: { name: string; steps: { prompt: string; gate: boolean }[] }[] };
+      for (const loop of loops) {
+        console.log(loop.name);
+        for (const [index, step] of loop.steps.entries()) console.log(`  ${index + 1}. ${step.gate ? '[gate] ' : ''}${step.prompt.replace(/\s+/g, ' ')}`);
+      }
+      break;
+    }
+    case 'loop': {
+      const found = await workspace(parsed.ref);
+      if (parsed.action === 'start') {
+        const { loop } = (await request('POST', `/workspaces/${found.id}/loop`, { name: parsed.name })) as { loop: { loop: string; steps: unknown[] } };
+        console.log(
+          `Running ${loop.loop} in ${found.name}: ${loop.steps.length} step${loop.steps.length === 1 ? '' : 's'}; cw wait ${found.name} answers at a gate.`,
+        );
+      } else if (parsed.action === 'stop') {
+        await request('DELETE', `/workspaces/${found.id}/loop`);
+        console.log(`Stopped the loop in ${found.name}`);
+      } else if (parsed.action === 'approve') {
+        await request('POST', `/workspaces/${found.id}/loop/approve`);
+        console.log(`Sent the gate step in ${found.name}`);
+      } else {
+        await request('POST', `/workspaces/${found.id}/loop/resume`);
+        console.log(`Resumed the loop in ${found.name}`);
+      }
       break;
     }
     case 'rm': {

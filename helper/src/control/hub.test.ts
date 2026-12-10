@@ -404,6 +404,73 @@ describe('control channel', () => {
   });
 });
 
+describe('control channel: loops', () => {
+  const REVIEW = {
+    name: 'Review PR',
+    steps: [
+      { prompt: '/code-review PR-URL', gate: false },
+      { prompt: 'draft the review for PROJ-XXX', gate: false },
+      { prompt: 'post it', gate: true },
+    ],
+  };
+
+  it('answers listLoops with the loops file, reporting one it cannot read', async () => {
+    h.loopsFile.push(REVIEW);
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'listLoops' }));
+    await waitFor(() => messages.some((m) => m.type === 'loops'));
+    expect(messages.find((m) => m.type === 'loops')).toEqual({ type: 'loops', loops: [REVIEW], error: null });
+    ws.close();
+  });
+
+  it('sends the runs on connect, and again as a loop starts and stops', async () => {
+    h.loopsFile.push(REVIEW);
+    const made = h.store.create({ name: 'app#7', pr: 'https://github.com/acme/app/pull/7', cwd: h.defaultCwd });
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    const runs = () => messages.filter((m) => m.type === 'loopRuns');
+    await waitFor(() => runs().length === 1);
+    expect(runs()[0]).toEqual({ type: 'loopRuns', runs: {} });
+
+    ws.send(JSON.stringify({ type: 'startLoop', id: made.id, name: 'Review PR' }));
+    await waitFor(() => runs().length === 2);
+    expect(runs()[1]).toMatchObject({ runs: { [made.id]: { loop: 'Review PR', sent: 0, state: 'ready' } } });
+
+    ws.send(JSON.stringify({ type: 'stopLoop', id: made.id }));
+    await waitFor(() => runs().length === 3);
+    expect(runs()[2]).toEqual({ type: 'loopRuns', runs: {} });
+    ws.close();
+  });
+
+  it('says why a loop did not start', async () => {
+    const made = h.store.create({ name: 'a', cwd: h.defaultCwd });
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'startLoop', id: made.id, name: 'Ship' }));
+    await waitFor(() => messages.some((m) => m.type === 'sent'));
+    expect(messages.find((m) => m.type === 'sent')).toEqual({ type: 'sent', id: made.id, ok: false, message: 'No loop is called "Ship".' });
+    ws.close();
+  });
+
+  it('moves a run on when its turn ends, pasting a gate without sending it', async () => {
+    h.loopsFile.push({ name: 'Gated', steps: [{ prompt: 'post it', gate: true }] });
+    const made = h.store.create({ name: 'a', cwd: h.defaultCwd });
+    const session = h.sessions.create({ id: made.id, command: '/bin/cat', args: [], cwd: h.defaultCwd });
+    let seen = '';
+    session.attach(
+      (data) => (seen += data),
+      () => {},
+    );
+    h.statuses[made.id] = 'idle';
+    h.loops.start(made.id, 'Gated');
+    h.loops.check();
+    await waitFor(() => h.loops.get(made.id)?.state === 'gate');
+    await waitFor(() => seen.includes('post it'));
+    expect(seen).not.toContain('\r\n');
+  });
+});
+
 describe('control channel: keep-alive', () => {
   it('takes a ping without complaint, and answers nothing', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});

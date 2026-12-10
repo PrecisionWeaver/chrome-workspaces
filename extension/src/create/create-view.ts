@@ -4,6 +4,7 @@ import { WORKSPACE_COLORS } from '../../../shared/protocol/workspace';
 import { parseTabUrls } from '../../../shared/workspaces/tab-urls';
 import { isBranchName, slugBranch } from '../../../shared/workspaces/branch-name';
 import type { Template } from '../../../shared/workspaces/templates';
+import { type Loop, loopOutline } from '../../../shared/workspaces/loops';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
 import type { Prompt, Repo, Workspace, WorkspaceColor } from '../../../shared/protocol/workspace';
 import type { PrDetails, ReviewRequest } from '../../../shared/protocol/pull-requests';
@@ -32,6 +33,8 @@ export interface CreateView {
   /** The review request being created a workspace for, if any. */
   readonly review: ReviewRequest | null;
   setPrompts(prompts: Prompt[], error: string | null): void;
+  /** The loops from the loops file, offered as a way to start. */
+  setLoops(loops: Loop[], error: string | null): void;
   /** The team's templates from the helper, listed read-only under their own heading. */
   setTemplates(templates: Template[], error: string | null): void;
   setRepos(repos: Repo[]): void;
@@ -70,6 +73,10 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
   const promptSection = $<HTMLDivElement>('create-prompt');
   const messageSection = $<HTMLDivElement>('create-message');
   const messageInput = $<HTMLTextAreaElement>('create-message-text');
+  const loopSection = $<HTMLDivElement>('create-loop');
+  const loopSelect = $<HTMLSelectElement>('create-loop-select');
+  const loopSteps = $<HTMLOListElement>('create-loop-steps');
+  const loopEmpty = $<HTMLDivElement>('create-loop-empty');
   const choose = $<HTMLDivElement>('create-choose');
   const filter = $<HTMLInputElement>('create-filter');
   const errorEl = $<HTMLDivElement>('create-error');
@@ -103,6 +110,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
   let isOpen = false;
   const picker = createPromptPicker({ container: promptsEl, filter, onChoose: (prompt) => choosePrompt(prompt) });
   let repos: Repo[] = [];
+  let loops: Loop[] = [];
   let review: ReviewRequest | null = null;
   // Shown straight away when a PR is reopened, while its fresh details load behind it.
   const detailsCache = new Map<string, PrDetails>();
@@ -145,9 +153,22 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
     const mode = start.value();
     promptSection.hidden = mode !== 'prompt';
     messageSection.hidden = mode !== 'text';
+    loopSection.hidden = mode !== 'loop';
+    if (mode === 'loop') loopSelect.focus();
     if (mode === 'prompt' && chosen.hidden) filter.focus();
     if (mode === 'text') messageInput.focus();
   }
+
+  /** The steps of the loop picked, with what this workspace will fill in, so what is about to be sent can be read first. */
+  function renderLoop(): void {
+    const loop = loops.find((candidate) => candidate.name === loopSelect.value);
+    loopSteps.replaceChildren(
+      ...(loop?.steps ?? []).map((step) =>
+        el('li', fillPrompt(step.prompt, { prUrl: review?.url ?? null, ticket: review?.ticket ?? null }), step.gate ? 'gate' : ''),
+      ),
+    );
+  }
+  loopSelect.addEventListener('change', renderLoop);
 
   // ---- templates ----
 
@@ -231,6 +252,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
     thisWindow.title = workspace ? 'Joins this window as a tab group' : '';
 
     send({ type: 'listPrompts' });
+    send({ type: 'listLoops' });
     send({ type: 'listTemplates' });
     send({ type: 'listRepos' });
     // Tabs belong to one ticket, so unlike the repo and model they start empty every time, bar a review's PR.
@@ -329,6 +351,12 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
       messageInput.focus();
       return;
     }
+    // A loop picked with none to pick would start the workspace blank, which is not what was asked for.
+    const loop = mode === 'loop' ? loopSelect.value : '';
+    if (mode === 'loop' && !loop) {
+      loopSelect.focus();
+      return;
+    }
     const typed = parseTabUrls(tabsInput.value);
     const urls = typed.urls;
     tabsInput.setCustomValidity(
@@ -364,6 +392,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
       ...(repoSelect.value ? { cwd: repoSelect.value } : {}),
       ...(worktree ? { worktree } : {}),
       ...(prompt ? { prompt } : {}),
+      ...(loop ? { loop } : {}),
       ...(review ? { pr: review.url } : {}),
     });
     // Nothing was created, so the form stays as it was for another try.
@@ -391,6 +420,23 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
       errorEl.hidden = error === null;
       errorEl.textContent = error ? `Could not read prompts: ${error}` : '';
       picker.set(next);
+    },
+    setLoops(next, error) {
+      loops = next;
+      const picked = loopSelect.value;
+      loopSelect.replaceChildren(
+        ...next.map((loop) => {
+          const option = el('option', `${loop.name} (${loopOutline(loop)})`);
+          option.value = loop.name;
+          return option;
+        }),
+      );
+      // Kept across a reload of the file; otherwise the first, so Loop always has one picked when there is one.
+      loopSelect.value = next.some((loop) => loop.name === picked) ? picked : (next[0]?.name ?? '');
+      loopSelect.hidden = next.length === 0;
+      loopEmpty.hidden = next.length > 0;
+      loopEmpty.textContent = error ? `Could not read loops: ${error}` : 'No loops yet. Add one to the loops file named in Settings, under Configuration.';
+      renderLoop();
     },
     setTemplates(next, error) {
       templatePicker.setTeam(next, error);

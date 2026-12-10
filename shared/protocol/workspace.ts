@@ -16,6 +16,8 @@ export interface HistoryEntry {
   model: string | null;
   /** Absent in entries from before this was kept. */
   codeMode?: boolean | null;
+  /** Absent in entries from before this was kept. */
+  remote?: boolean;
   tabs: string[];
   pinned: boolean;
   color: WorkspaceColor | null;
@@ -53,6 +55,8 @@ export interface Workspace {
    * need it off), null leaves it to claude's own settings. A conversation stays in the mode it started in.
    */
   codeMode: boolean | null;
+  /** Whether its claude starts with Remote Control on, so the conversation can be carried on from claude.ai/code or the Claude mobile app. */
+  remote: boolean;
   /** Tab URLs last seen in its window or group; used to re-pair after Chrome restarts. */
   lastTabUrls: string[];
   /** GitHub PR URL the workspace was created to work on. */

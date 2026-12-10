@@ -12,6 +12,7 @@ import type { Template } from '../../../shared/workspaces/templates';
 import { asPaste, MAX_PASTE_LENGTH } from '../pty/paste';
 import { handoffPrompt } from '../claude/handoff';
 import type { GitService } from '../git/git';
+import type { LoopService } from '../loops/engine';
 import type { HistoryStore } from '../store/history';
 import type { SessionManager } from '../pty/session';
 import type { WorkspaceStore } from '../store/workspace-store';
@@ -40,6 +41,7 @@ export interface ControlHubOptions {
   slashCommands: (cwd: string) => SlashCommand[];
   /** The team's templates; throws when their file cannot be read. */
   templates: () => Template[];
+  loops: LoopService;
   /** Raw `gh pr view` JSON for a PR url. */
   prDetails: (url: string) => Promise<string>;
   /** Raw GraphQL JSON of a pull request's review threads. */
@@ -132,6 +134,7 @@ export class ControlHub implements HubContext {
     });
     this.sendTo(ws, this.state());
     this.sendTo(ws, this.historyMessage());
+    this.sendTo(ws, this.loopRunsMessage());
   }
 
   /** Returns whether any extension context received it. */
@@ -153,6 +156,12 @@ export class ControlHub implements HubContext {
 
   broadcastState(): void {
     this.send(this.state());
+  }
+
+  /** Tells every client where the loops are; a run at a gate also changes its workspace's status, so the state goes too. */
+  broadcastLoops(): void {
+    this.send(this.loopRunsMessage());
+    this.broadcastState();
   }
 
   /** Sends each following client its workspace's activity again; called when a session's events change. */
@@ -193,6 +202,10 @@ export class ControlHub implements HubContext {
   private activityMessage(id: string): ControlToClient {
     const items = this.options.store.get(id) ? this.options.activity(id) : null;
     return { type: 'activity', id, items: items ?? [], error: items === null ? 'This workspace has no claude session yet.' : null };
+  }
+
+  private loopRunsMessage(): ControlToClient {
+    return { type: 'loopRuns', runs: this.options.loops.runs() };
   }
 
   private historyMessage(): ControlToClient {
@@ -317,6 +330,29 @@ export class ControlHub implements HubContext {
         );
         break;
       }
+      case 'listLoops':
+        this.sendTo(
+          ws,
+          this.listing(
+            () => this.options.loops.list(),
+            [],
+            (loops, error) => ({ type: 'loops', loops, error }),
+          ),
+        );
+        break;
+      case 'startLoop':
+        try {
+          this.options.loops.start(message.id, message.name);
+        } catch (error) {
+          this.sendTo(ws, { type: 'sent', id: message.id, ok: false, message: errorMessage(error) });
+        }
+        break;
+      case 'stopLoop':
+        this.options.loops.stop(message.id);
+        break;
+      case 'resumeLoop':
+        this.options.loops.resume(message.id);
+        break;
       case 'listTemplates':
         this.sendTo(
           ws,

@@ -1,3 +1,4 @@
+import type { Loop, LoopRun } from '../workspaces/loops';
 import type { Template } from '../workspaces/templates';
 import type { ActivityItem } from '../sessions/activity';
 import type { TimelineEvent } from '../sessions/timeline';
@@ -91,6 +92,10 @@ export type ControlToClient =
   | { type: 'commands'; id: string; commands: SlashCommand[]; error: string | null }
   /** The team's templates from `templatesFile`, read-only in the panel. */
   | { type: 'templates'; templates: Template[]; error: string | null }
+  /** Reply to `listLoops`, sent only to the client that asked. */
+  | { type: 'loops'; loops: Loop[]; error: string | null }
+  /** The loops running, by workspace id; sent on connect and whenever one starts, moves on or ends. */
+  | { type: 'loopRuns'; runs: Record<string, LoopRun> }
   /** Recently removed workspaces, newest first; sent on connect and whenever they change. */
   | { type: 'history'; entries: HistoryEntry[] }
   /** Reply to `checkUpdates`. */
@@ -153,11 +158,15 @@ export type ControlToHelper =
       model?: string;
       /** Start its claude with Code Mode on or off; left out, claude's own settings decide. */
       codeMode?: boolean;
+      /** Start its claude with Remote Control on, to carry the conversation on from a phone. */
+      remote?: boolean;
       color?: WorkspaceColor;
       group?: boolean;
       urls?: string[];
       /** Start in a new git worktree of `cwd` on this branch (made if it does not exist), under the repo's `.claude/worktrees/`. */
       worktree?: string;
+      /** A loop to run in it, by name: its first step is the first message, and `prompt` is ignored. */
+      loop?: string;
     }
   /** Archives a workspace; with `closeTabs` its tab group (or window, when it has no group) closes too. */
   | { type: 'remove'; id: string; closeTabs?: boolean }
@@ -185,6 +194,14 @@ export type ControlToHelper =
    */
   | { type: 'switchCodeMode'; id: string; codeMode: boolean }
   | { type: 'listPrompts' }
+  /** The loops in the loops file. */
+  | { type: 'listLoops' }
+  /** Runs a loop in a workspace, from its first step; a failure is answered with `sent`. */
+  | { type: 'startLoop'; id: string; name: string }
+  /** Ends a workspace's run; what claude is doing carries on. */
+  | { type: 'stopLoop'; id: string }
+  /** Carries a paused run on from its next step. */
+  | { type: 'resumeLoop'; id: string }
   /** The slash commands and skills claude offers in the workspace's directory. */
   | { type: 'listCommands'; id: string }
   | { type: 'listTemplates' }

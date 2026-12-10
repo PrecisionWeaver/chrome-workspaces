@@ -240,3 +240,126 @@ describe('HTTP API', () => {
     expect((await call(`/archived/${entries[0].id}/restore`, { method: 'POST' })).status).toBe(404);
   });
 });
+
+describe('HTTP API: loops', () => {
+  const REVIEW = {
+    name: 'Review PR',
+    steps: [
+      { prompt: '/code-review PR-URL', gate: false },
+      { prompt: 'draft the review for PROJ-XXX', gate: false },
+      { prompt: 'post it', gate: true },
+    ],
+  };
+
+  it('lists the loops in the loops file', async () => {
+    h.loopsFile.push(REVIEW);
+    expect(await (await call('/loops')).json()).toEqual({ loops: [REVIEW] });
+  });
+
+  it('creates a workspace that starts on the first step of a loop, filled in from its ticket', async () => {
+    h.loopsFile.push({
+      name: 'Ticket',
+      steps: [
+        { prompt: 'plan PROJ-XXX', gate: false },
+        { prompt: 'build it', gate: true },
+      ],
+    });
+    const res = await call('/workspaces', { method: 'POST', body: { ticket: 'PROJ-9', loop: 'ticket' } });
+    expect(res.status).toBe(201);
+    const { workspace } = (await res.json()) as { workspace: { id: string; prompt: string } };
+    expect(workspace.prompt).toBe('plan PROJ-9');
+    const one = (await (await call(`/workspaces/${workspace.id}`)).json()) as { loop: unknown };
+    expect(one.loop).toMatchObject({ loop: 'Ticket', sent: 1, state: 'running' });
+  });
+
+  it('makes no workspace for a loop that does not exist', async () => {
+    const res = await call('/workspaces', { method: 'POST', body: { ticket: 'PROJ-9', loop: 'Ship' } });
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain('No loop is called');
+    expect(h.store.list()).toEqual([]);
+  });
+
+  it('starts, reports, resumes and stops a loop in an existing workspace', async () => {
+    h.loopsFile.push(REVIEW);
+    const made = h.store.create({ name: 'app#7', pr: 'https://github.com/acme/app/pull/7', cwd: h.defaultCwd });
+    const started = await call(`/workspaces/${made.id}/loop`, { method: 'POST', body: { name: 'Review PR' } });
+    expect(started.status).toBe(201);
+    expect(await started.json()).toMatchObject({
+      loop: { loop: 'Review PR', sent: 0, state: 'ready', steps: [{ prompt: '/code-review https://github.com/acme/app/pull/7' }, {}, {}] },
+    });
+
+    expect((await call(`/workspaces/${made.id}/loop`, { method: 'POST', body: { name: 'Review PR' } })).status).toBe(400);
+    expect((await call(`/workspaces/${made.id}/loop`, { method: 'POST', body: {} })).status).toBe(400);
+    expect((await call('/workspaces/ws-00000000/loop', { method: 'POST', body: { name: 'Review PR' } })).status).toBe(404);
+    // Nothing is paused, so there is nothing to resume.
+    expect((await call(`/workspaces/${made.id}/loop/resume`, { method: 'POST' })).status).toBe(409);
+
+    expect((await call(`/workspaces/${made.id}/loop`, { method: 'DELETE' })).status).toBe(200);
+    expect((await call(`/workspaces/${made.id}/loop`, { method: 'DELETE' })).status).toBe(404);
+    expect(((await (await call(`/workspaces/${made.id}`)).json()) as { loop: unknown }).loop).toBeNull();
+  });
+});
+
+describe('HTTP API: directing a workspace from elsewhere', () => {
+  it('creates a workspace whose claude starts with Remote Control, and refuses a remote that is not a yes or no', async () => {
+    const res = await call('/workspaces', { method: 'POST', body: { name: 'Conductor', remote: true } });
+    expect(res.status).toBe(201);
+    expect(h.store.list()[0]).toMatchObject({ name: 'Conductor', remote: true });
+    expect((await call('/workspaces', { method: 'POST', body: { name: 'x', remote: 'yes' } })).status).toBe(400);
+  });
+
+  it('sends text when asked to submit it, where it otherwise only pastes', async () => {
+    const made = h.store.create({ name: 'a', cwd: h.defaultCwd });
+    const session = h.sessions.create({ id: made.id, command: '/bin/cat', args: [], cwd: h.defaultCwd });
+    let seen = '';
+    session.attach(
+      (data) => (seen += data),
+      () => {},
+    );
+    const pasted = await call(`/workspaces/${made.id}/send`, { method: 'POST', body: { text: 'only pasted' } });
+    expect(await pasted.json()).toEqual({ ok: true, submitted: false });
+    await waitFor(() => seen.includes('only pasted'));
+    expect(seen).not.toContain('\n');
+
+    const sent = await call(`/workspaces/${made.id}/send`, { method: 'POST', body: { text: 'run the tests', submit: true } });
+    expect(await sent.json()).toEqual({ ok: true, submitted: true });
+    // cat echoes the line back once Enter ends it.
+    await waitFor(() => /run the tests[\s\S]*\n[\s\S]*run the tests/.test(seen));
+  });
+
+  it('approves the gate a loop waits at, and says so when there is none', async () => {
+    h.loopsFile.push({ name: 'Gated', steps: [{ prompt: 'post it', gate: true }] });
+    const made = h.store.create({ name: 'a', cwd: h.defaultCwd });
+    expect((await call(`/workspaces/${made.id}/loop/approve`, { method: 'POST' })).status).toBe(409);
+    h.sessions.create({ id: made.id, command: '/bin/cat', args: [], cwd: h.defaultCwd });
+    h.statuses[made.id] = 'idle';
+    h.loops.start(made.id, 'Gated');
+    h.loops.check();
+    await waitFor(() => h.loops.get(made.id)?.state === 'gate');
+    expect((await call(`/workspaces/${made.id}/loop/approve`, { method: 'POST' })).status).toBe(200);
+  });
+});
+
+describe('HTTP API: reading and answering what a terminal asks', () => {
+  it('gives the screen as plain text, and presses only keys it knows by name', async () => {
+    const made = h.store.create({ name: 'a', cwd: h.defaultCwd });
+    expect((await call(`/workspaces/${made.id}/screen`)).status).toBe(409);
+    expect((await call(`/workspaces/${made.id}/keys`, { method: 'POST', body: { keys: ['enter'] } })).status).toBe(409);
+    const session = h.sessions.create({ id: made.id, command: '/bin/cat', args: [], cwd: h.defaultCwd });
+    session.write('proceed?');
+
+    const pressed = await call(`/workspaces/${made.id}/keys`, { method: 'POST', body: { keys: ['y', 'enter'] } });
+    expect(pressed.status).toBe(200);
+    // cat echoes the line back once Enter ends it.
+    await waitFor(() => /proceed\?y[\s\S]*proceed\?y/.test(session.snapshot()));
+    const screen = (await (await call(`/workspaces/${made.id}/screen?lines=5`)).json()) as { text: string };
+    // What was typed, and cat's copy of it under that.
+    expect(screen.text).toBe('proceed?y\nproceed?y');
+
+    for (const keys of [['rm -rf'], [], 'enter', Array(21).fill('enter')])
+      expect((await call(`/workspaces/${made.id}/keys`, { method: 'POST', body: { keys } })).status).toBe(400);
+    expect((await call(`/workspaces/${made.id}/screen?lines=0`)).status).toBe(400);
+    expect((await call('/workspaces/ws-00000000/screen')).status).toBe(404);
+    expect((await call('/workspaces/ws-00000000/keys', { method: 'POST', body: { keys: ['enter'] } })).status).toBe(404);
+  });
+});

@@ -2,7 +2,7 @@
 
 ## Command palette
 
-`⌘K` (or `Ctrl+K`), even from the terminal, opens one box that fuzzy-finds every workspace and review request and runs actions (new workspace, settings, refresh). `nw` finds _New workspace_. While a workspace is in view it also lists every saved prompt from your prompts notes, after the workspaces; picking one pastes it into that workspace's terminal, never submitted, with `PR-URL` and `PROJ-XXX` filled in from the workspace's PR and ticket, so a follow-up you send often (a `**Follow-ups**` section of `yes, continue` and the like) is `⌘K`, a few letters, `Enter`, `Enter`. After the prompts come the slash commands and skills that claude offers in that workspace's directory, the same set its `/` completes: the project's `.claude` and the folders above it, your own in `~/.claude`, and each plugin installed for that directory (a plugin installed for one project, say `ai-tooling`, shows in its worktrees too, and nowhere else; one turned off in `enabledPlugins` does not show), each with its description. Picking one pastes `/name ` to type the arguments after; when its first argument asks for a ticket (`<TICKET>`) or a pull request link (`<PR#|URL>`) and the workspace has one, that is filled in too, so `/ai-tooling:quest` arrives as `/ai-tooling:quest PROJ-123`. A skill marked `user-invocable: false` is left out. They are read again each time the palette opens, so a plugin installed or updated shows on the next open.
+`⌘K` (or `Ctrl+K`), even from the terminal, opens one box that fuzzy-finds every workspace and review request and runs actions (new workspace, settings, refresh). `nw` finds _New workspace_. While a workspace is in view it also lists every saved prompt from your prompts notes, after the workspaces; picking one pastes it into that workspace's terminal, never submitted (a [loop](#loops) is how to have a sequence sent for you), with `PR-URL` and `PROJ-XXX` filled in from the workspace's PR and ticket, so a follow-up you send often (a `**Follow-ups**` section of `yes, continue` and the like) is `⌘K`, a few letters, `Enter`, `Enter`. After the prompts come the slash commands and skills that claude offers in that workspace's directory, the same set its `/` completes: the project's `.claude` and the folders above it, your own in `~/.claude`, and each plugin installed for that directory (a plugin installed for one project, say `ai-tooling`, shows in its worktrees too, and nowhere else; one turned off in `enabledPlugins` does not show), each with its description. Picking one pastes `/name ` to type the arguments after; when its first argument asks for a ticket (`<TICKET>`) or a pull request link (`<PR#|URL>`) and the workspace has one, that is filled in too, so `/ai-tooling:quest` arrives as `/ai-tooling:quest PROJ-123`. A skill marked `user-invocable: false` is left out. They are read again each time the palette opens, so a plugin installed or updated shows on the next open.
 
 ## Focus the panel
 
@@ -23,6 +23,33 @@
 ## First message
 
 **From prompt** (the default; pick from your notes file, or pick none to start without a message; one tab per section until you type a filter, which searches them all; `PR-URL` and `PROJ-XXX` are filled in from the PR), **Blank**, or **From text** (type anything). The message runs once; reopening resumes the conversation.
+
+## Loops
+
+A loop is a list of messages to send one after another, each once Claude has answered the one before. Keep them in `~/.chrome-workspaces/loops.json` (see [`loopsFile`](configuration.md)):
+
+```json
+[
+  {
+    "name": "Review PR",
+    "steps": ["/code-review PR-URL", "draft an approving review", { "prompt": "post it", "gate": true }]
+  }
+]
+```
+
+A step is text, or `{ "prompt": ..., "gate": true }`. A loop that opens on a gate, started with a new workspace, pastes that step once Claude is up, never sends it. `PR-URL` and `PROJ-XXX` are filled in from the workspace's own pull request and ticket when the run starts. A plain step is sent for you. A **gate** is pasted and left: the run stops there, the workspace shows as needing input, and nothing more goes until you press Enter (or change the text first, or send something else). Put a gate before anything you would not want done unread, like posting a review.
+
+Start one from `⌘K` (**Run loop: Review PR**, in the workspace in view), from the New workspace view (**Start with → Loop**, which lists the steps as that workspace will get them), or with `cw loop`. A strip above the terminal shows the steps, which one is in hand, and **Stop**. The next step waits for Claude to be idle for two seconds, so a turn that ends while a background agent is still to report back is not cut short.
+
+Send a message of your own while a loop runs and it **pauses**, since the next step may no longer follow; **Resume** on the strip (or `⌘K`, or `cw loop <workspace> --resume`) carries on from the next step. A permission prompt holds a run as it holds any turn: the step after it goes once you answer and Claude finishes. A step is typed into the terminal like anything else, so if you are part-way through typing a message when one arrives, it lands in your text and is sent with it; the run then pauses, since that message is not the step. Runs are kept across a helper restart and end when their workspace is archived. The file is read each time a loop is listed or started; a loop that cannot be read (no name, no steps, a step that is not text) is left out.
+
+The steps of a loop are the only text the helper ever submits for you besides a workspace's first message, and they come from your loops file alone.
+
+## Conductor
+
+`⌘K` → **Start conductor** (or `cw conductor`) opens a workspace named **Conductor** whose Claude starts with Remote Control on, so you can carry its conversation on from the Claude mobile app or claude.ai/code, where it is listed as "Conductor". Its first message tells it how to direct your other workspaces with the [command line](#command-line): list them, say what each waits on, read what one's terminal asks and press the keys that answer it (`cw screen`, `cw key`), send one a message (`cw send <workspace> --submit`), start a loop in one, and approve the gate a loop waits at (`cw loop <workspace> --approve`), which it is told to do only when you say so; the same goes for a permission prompt, which it relays to you and answers with your choice. Only the conductor needs Remote Control: the other workspaces run as they always have. It needs `cw` on the `PATH` (`npm link`, see [setup](setup.md#scripting-workspaces)).
+
+Remote Control is Claude Code's own feature and needs you signed in to claude.ai; the helper only passes `--remote-control` when it starts the conductor. A workspace the conductor makes with `cw new` starts its Claude when the panel opens it, so Chrome has to be running.
 
 ## Window or group
 

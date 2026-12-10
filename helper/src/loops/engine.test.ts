@@ -1,0 +1,263 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { WorkspaceStatus } from '../../../shared/protocol/workspace';
+import type { ActivityItem, ActivityTurn } from '../../../shared/sessions/activity';
+import type { Loop } from '../../../shared/workspaces/loops';
+import { waitFor } from '../../testing/wait-for';
+import { LoopEngine } from './engine';
+
+const WS = 'ws-0123abcd';
+const PR = 'https://github.com/acme/app/pull/7';
+const REVIEW: Loop = {
+  name: 'Review PR',
+  steps: [
+    { prompt: '/code-review PR-URL', gate: false },
+    { prompt: 'draft the review', gate: false },
+    { prompt: 'post it', gate: true },
+  ],
+};
+const PASTE = (text: string) => `\x1b[200~${text}\x1b[201~`;
+
+interface World {
+  engine: LoopEngine;
+  file: string;
+  /** Everything written to the workspace's terminal. */
+  written: string[];
+  status: WorkspaceStatus;
+  turns: ActivityItem[];
+  workspaces: Set<string>;
+  terminal: boolean;
+  changes: number;
+  clock: number;
+  /** Has claude take a prompt and finish answering it. */
+  answer(prompt: string): void;
+  /** Lets an idle claude count as settled, and the engine act on it. */
+  settle(): void;
+}
+
+const engines: LoopEngine[] = [];
+afterEach(() => {
+  for (const engine of engines.splice(0)) engine.close();
+});
+
+function world(loops: Loop[] = [REVIEW], file = join(mkdtempSync(join(tmpdir(), 'cw-engine-')), 'loop-runs.json')): World {
+  const w: World = {
+    file,
+    written: [],
+    status: 'idle',
+    turns: [],
+    workspaces: new Set([WS]),
+    terminal: true,
+    changes: 0,
+    clock: Date.parse('2026-01-01T00:00:00.000Z'),
+    engine: undefined as unknown as LoopEngine,
+    answer(prompt) {
+      w.clock += 1000;
+      const at = new Date(w.clock).toISOString();
+      const turn: ActivityTurn = { kind: 'turn', id: at, prompt, startedAt: at, endedAt: at, skills: [], agents: [], tools: [], calls: [], active: null };
+      w.turns.push(turn);
+      w.clock += 1000;
+    },
+    settle() {
+      // The first look notes that claude is idle; the second, once the settling time has passed, acts.
+      w.engine.check();
+      w.clock += 10;
+      w.engine.check();
+    },
+  };
+  w.engine = new LoopEngine({
+    file,
+    loops: () => loops,
+    workspace: (id) => (w.workspaces.has(id) ? { pr: PR, ticket: 'PROJ-123' } : undefined),
+    status: () => w.status,
+    activity: () => w.turns,
+    terminal: () => (w.terminal ? { write: (data) => void w.written.push(data), exited: false } : undefined),
+    onChange: () => void w.changes++,
+    settleMs: 5,
+    submitDelayMs: 0,
+    now: () => w.clock,
+  });
+  engines.push(w.engine);
+  return w;
+}
+
+describe('LoopEngine', () => {
+  it('sends each step once the one before it has been answered, and leaves a gate for the person', async () => {
+    const w = world();
+    w.engine.start(WS, 'review pr');
+    expect(w.written).toEqual([]);
+    w.settle();
+    // Pasted, then Enter on its own, since Enter inside a paste is text.
+    await waitFor(() => w.written.length === 2);
+    expect(w.written).toEqual([PASTE(`/code-review ${PR}`), '\r']);
+    expect(w.engine.get(WS)).toMatchObject({ sent: 1, state: 'running' });
+
+    // Idle again before claude has taken the step: the next one waits.
+    w.settle();
+    expect(w.written).toHaveLength(2);
+
+    w.answer(`/code-review ${PR}`);
+    w.settle();
+    await waitFor(() => w.written.length === 4);
+    expect(w.written.slice(2)).toEqual([PASTE('draft the review'), '\r']);
+
+    w.answer('draft the review');
+    w.settle();
+    expect(w.written.slice(4)).toEqual([PASTE('post it')]);
+    expect(w.engine.get(WS)).toMatchObject({ sent: 3, state: 'gate' });
+
+    // Nothing more until the person sends it; then the run is over.
+    w.settle();
+    expect(w.engine.get(WS)).toMatchObject({ state: 'gate' });
+    w.answer('post it');
+    w.settle();
+    expect(w.engine.get(WS)).toBeUndefined();
+    expect(w.written).toHaveLength(5);
+  });
+
+  it('sends nothing while claude works, and waits out the settling time once it stops', () => {
+    const w = world();
+    w.status = 'working';
+    w.engine.start(WS, 'Review PR');
+    w.settle();
+    expect(w.written).toEqual([]);
+    w.status = 'idle';
+    w.engine.check();
+    // Idle for less than the settling time: a subagent's report may be about to start the next turn.
+    w.engine.check();
+    expect(w.written).toEqual([]);
+    w.status = 'working';
+    w.engine.check();
+    w.status = 'idle';
+    w.settle();
+    expect(w.written[0]).toBe(PASTE(`/code-review ${PR}`));
+  });
+
+  it('pauses when the person sends a message of their own, and carries on when resumed', () => {
+    const w = world();
+    w.engine.start(WS, 'Review PR');
+    w.settle();
+    w.answer(`/code-review ${PR}`);
+    w.answer('wait, look at the migration too');
+    w.settle();
+    expect(w.engine.get(WS)).toMatchObject({ sent: 1, state: 'paused' });
+    const before = w.written.length;
+    w.settle();
+    expect(w.written).toHaveLength(before);
+
+    expect(w.engine.resume(WS)).toBe(true);
+    w.settle();
+    expect(w.written[before]).toBe(PASTE('draft the review'));
+    expect(w.engine.resume(WS)).toBe(false);
+  });
+
+  it('starts a new workspace on the first step, with nothing to paste for it', () => {
+    const w = world();
+    const planned = w.engine.prepare('Review PR', { prUrl: PR, ticket: null });
+    expect(planned.prompt).toBe(`/code-review ${PR}`);
+    expect(w.engine.runs()).toEqual({});
+    planned.commit(WS);
+    expect(w.engine.get(WS)).toMatchObject({ sent: 1, state: 'running' });
+    w.settle();
+    expect(w.written).toEqual([]);
+    w.answer(`/code-review ${PR}`);
+    w.settle();
+    expect(w.written[0]).toBe(PASTE('draft the review'));
+  });
+
+  it('keeps a step for a workspace whose terminal is not running until it is', () => {
+    const w = world();
+    w.terminal = false;
+    w.engine.start(WS, 'Review PR');
+    w.settle();
+    expect(w.engine.get(WS)).toMatchObject({ sent: 0, state: 'ready' });
+    w.terminal = true;
+    w.settle();
+    expect(w.written[0]).toBe(PASTE(`/code-review ${PR}`));
+  });
+
+  it('says why a loop cannot start', () => {
+    const w = world();
+    expect(() => w.engine.start(WS, 'Ship')).toThrow('No loop is called "Ship".');
+    expect(() => w.engine.start('ws-ffffffff', 'Review PR')).toThrow('No such workspace.');
+    w.engine.start(WS, 'Review PR');
+    expect(() => w.engine.start(WS, 'Review PR')).toThrow('already running the loop "Review PR"');
+    expect(() => w.engine.prepare('Ship', { prUrl: null, ticket: null })).toThrow('No loop is called "Ship".');
+  });
+
+  it('stops a run, and drops the run of a workspace that was archived', () => {
+    const w = world();
+    w.engine.start(WS, 'Review PR');
+    expect(w.engine.stop(WS)).toBe(true);
+    expect(w.engine.stop(WS)).toBe(false);
+    w.engine.start(WS, 'Review PR');
+    w.workspaces.delete(WS);
+    w.engine.check();
+    expect(w.engine.runs()).toEqual({});
+  });
+
+  it('tells its listener of every change, and keeps runs across a restart', () => {
+    const w = world();
+    w.engine.start(WS, 'Review PR');
+    w.settle();
+    expect(w.changes).toBe(2);
+    expect(JSON.parse(readFileSync(w.file, 'utf8')).runs[WS]).toMatchObject({ loop: 'Review PR', sent: 1 });
+
+    const again = world([REVIEW], w.file);
+    expect(again.engine.get(WS)).toMatchObject({ loop: 'Review PR', sent: 1, state: 'running' });
+  });
+
+  it('starts with no runs when the file holds something else', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'cw-engine-')), 'loop-runs.json');
+    writeFileSync(file, JSON.stringify({ runs: { [WS]: { loop: 'x', steps: [], sent: 0, state: 'ready', sentAt: '' }, other: 3 } }));
+    expect(world([REVIEW], file).engine.runs()).toEqual({});
+    writeFileSync(file, 'not json');
+    expect(world([REVIEW], file).engine.runs()).toEqual({});
+  });
+});
+
+describe('LoopEngine: for a person who is elsewhere', () => {
+  it('presses Enter on the gate a run waits at, and on nothing else', () => {
+    const w = world([{ name: 'Gated', steps: [{ prompt: 'post it', gate: true }] }]);
+    expect(w.engine.approve(WS)).toBe(false);
+    w.engine.start(WS, 'Gated');
+    expect(w.engine.approve(WS)).toBe(false);
+    w.settle();
+    expect(w.engine.approve(WS)).toBe(true);
+    expect(w.written).toEqual([PASTE('post it'), '\r']);
+    w.terminal = false;
+    expect(w.engine.approve(WS)).toBe(false);
+  });
+
+  it('sends text as a message: pasted, then Enter', async () => {
+    const w = world();
+    expect(w.engine.submit(WS, 'run the tests')).toBe(true);
+    await waitFor(() => w.written.length === 2);
+    expect(w.written).toEqual([PASTE('run the tests'), '\r']);
+    w.terminal = false;
+    expect(w.engine.submit(WS, 'again')).toBe(false);
+  });
+});
+
+describe('LoopEngine: a loop that opens on a gate', () => {
+  it('gives a new workspace no first message, and pastes the step once claude is idle', () => {
+    const w = world([
+      {
+        name: 'Gated',
+        steps: [
+          { prompt: 'post it', gate: true },
+          { prompt: 'then tidy up', gate: false },
+        ],
+      },
+    ]);
+    const planned = w.engine.prepare('Gated', { prUrl: null, ticket: null });
+    expect(planned.prompt).toBeNull();
+    planned.commit(WS);
+    expect(w.engine.get(WS)).toMatchObject({ sent: 0, state: 'ready' });
+    w.settle();
+    expect(w.written).toEqual([PASTE('post it')]);
+    expect(w.engine.get(WS)).toMatchObject({ sent: 1, state: 'gate' });
+  });
+});

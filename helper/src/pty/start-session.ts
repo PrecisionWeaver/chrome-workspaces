@@ -15,6 +15,8 @@ export interface StartSessionDeps {
   claudeCommand?: string;
   claudeArgs?: string[];
   hooksFile: string | null;
+  /** The folder holding `cw`, added to each workspace's PATH. */
+  binDir?: string | null;
   /** The zsh startup files for the shell a workspace is left with. */
   zshDir?: string | null;
   store: { get(id: string): Workspace | undefined; clearPrompt(id: string): void };
@@ -63,6 +65,7 @@ export function startSession(id: string, deps: StartSessionDeps): Session | unde
     command: deps.claudeCommand,
     args: deps.claudeArgs,
     hooksFile: deps.hooksFile,
+    binDir: deps.binDir,
     zshDir: deps.zshDir,
   });
   const session = sessions.create(spec);

@@ -13,8 +13,38 @@ describe('parseCommand', () => {
     });
     expect(parseCommand(['new', '--pr', 'https://github.com/acme/app/pull/3'])).toEqual({ command: 'new', body: { pr: 'https://github.com/acme/app/pull/3' } });
     expect(parseCommand(['focus', 'PROJ-1'])).toEqual({ command: 'focus', ref: 'PROJ-1' });
-    expect(parseCommand(['send', 'PROJ-1', 'look', 'at', 'this'])).toEqual({ command: 'send', ref: 'PROJ-1', text: 'look at this' });
+    expect(parseCommand(['send', 'PROJ-1', 'look', 'at', 'this'])).toEqual({ command: 'send', ref: 'PROJ-1', text: 'look at this', submit: false });
+    expect(parseCommand(['send', 'PROJ-1', '--submit', 'run', 'it'])).toEqual({ command: 'send', ref: 'PROJ-1', text: 'run it', submit: true });
+    expect(parseCommand(['send', 'PROJ-1', '--submit'])).toEqual({ error: 'send needs text after the workspace.' });
+    expect(parseCommand(['conductor'])).toEqual({ command: 'conductor' });
     expect(parseCommand(['rm', 'ws-0123abcd'])).toEqual({ command: 'rm', ref: 'ws-0123abcd' });
+  });
+
+  it('reads the loop commands', () => {
+    expect(parseCommand(['loops'])).toEqual({ command: 'loops' });
+    expect(parseCommand(['loop', 'PROJ-1', 'Review', 'PR'])).toEqual({ command: 'loop', ref: 'PROJ-1', action: 'start', name: 'Review PR' });
+    expect(parseCommand(['loop', 'PROJ-1', '--stop'])).toEqual({ command: 'loop', ref: 'PROJ-1', action: 'stop' });
+    expect(parseCommand(['loop', 'PROJ-1', '--resume'])).toEqual({ command: 'loop', ref: 'PROJ-1', action: 'resume' });
+    expect(parseCommand(['loop', 'PROJ-1', '--approve'])).toEqual({ command: 'loop', ref: 'PROJ-1', action: 'approve' });
+    expect(parseCommand(['new', 'PROJ-1', '--loop', 'Review PR'])).toEqual({ command: 'new', body: { name: 'PROJ-1', loop: 'Review PR' } });
+    expect(parseCommand(['loop'])).toEqual({ error: 'loop needs a workspace: its id, name or ticket.' });
+    expect(parseCommand(['loop', 'PROJ-1'])).toEqual({ error: 'loop needs the name of a loop after the workspace, or --stop, --resume or --approve.' });
+    expect(parseCommand(['loop', 'PROJ-1', '--pause'])).toEqual({
+      error: 'loop needs the name of a loop after the workspace, or --stop, --resume or --approve.',
+    });
+  });
+
+  it('reads screen and key', () => {
+    expect(parseCommand(['screen', 'PROJ-1'])).toEqual({ command: 'screen', ref: 'PROJ-1', lines: null });
+    expect(parseCommand(['screen', 'PROJ-1', '--lines', '80'])).toEqual({ command: 'screen', ref: 'PROJ-1', lines: 80 });
+    expect(parseCommand(['screen', 'PROJ-1', '--lines', 'many'])).toEqual({ error: 'screen takes only --lines and a whole number.' });
+    expect(parseCommand(['screen'])).toEqual({ error: 'screen needs a workspace: its id, name or ticket.' });
+    expect(parseCommand(['key', 'PROJ-1', 'down', 'enter'])).toEqual({ command: 'key', ref: 'PROJ-1', keys: ['down', 'enter'] });
+    expect(parseCommand(['key'])).toEqual({ error: 'key needs a workspace: its id, name or ticket.' });
+    expect(parseCommand(['key', 'PROJ-1'])).toMatchObject({
+      error: expect.stringContaining('key needs a key to press. Keys: 1, 2, 3, 4, 5, 6, 7, 8, 9, enter, esc'),
+    });
+    expect(parseCommand(['key', 'PROJ-1', 'rm -rf'])).toMatchObject({ error: expect.stringContaining('Unknown key "rm -rf".') });
   });
 
   it('reads status, wait, archived and restore', () => {

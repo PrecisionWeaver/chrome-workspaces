@@ -1,6 +1,7 @@
 import { MAX_PROMPT_LENGTH, MAX_TAB_URLS, MODEL_PATTERN, type ClientMessage, type ControlToHelper } from '../../../shared/protocol/protocol';
 import { WORKSPACE_COLORS } from '../../../shared/protocol/workspace';
 import { isBranchName } from '../../../shared/workspaces/branch-name';
+import { MAX_LOOP_NAME } from '../../../shared/workspaces/loops';
 import { isPullRequestUrl } from '../git/pr-workspace';
 
 /** Validation of the messages an extension context sends to the helper; anything that fails is dropped. */
@@ -19,6 +20,10 @@ function isWebUrl(value: unknown): value is string {
 
 function isWorkspaceName(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= 80;
+}
+
+function isLoopName(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= MAX_LOOP_NAME;
 }
 
 function isPathList(value: unknown): boolean {
@@ -118,10 +123,12 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         (m.cwd === undefined || (typeof m.cwd === 'string' && m.cwd.length <= 1024)) &&
         (m.model === undefined || (typeof m.model === 'string' && MODEL_PATTERN.test(m.model))) &&
         (m.codeMode === undefined || typeof m.codeMode === 'boolean') &&
+        (m.remote === undefined || typeof m.remote === 'boolean') &&
         (m.color === undefined || (WORKSPACE_COLORS as readonly string[]).includes(m.color as string)) &&
         (m.group === undefined || typeof m.group === 'boolean') &&
         (m.urls === undefined || (Array.isArray(m.urls) && m.urls.length <= MAX_TAB_URLS && m.urls.every(isWebUrl))) &&
-        (m.worktree === undefined || isBranchName(m.worktree))
+        (m.worktree === undefined || isBranchName(m.worktree)) &&
+        (m.loop === undefined || isLoopName(m.loop))
       );
     case 'timeline':
     case 'listSessions':
@@ -171,8 +178,14 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
       return typeof m.id === 'string' && typeof m.branch === 'string' && m.branch.length > 0 && m.branch.length <= 255;
     case 'listCommands':
       return typeof m.id === 'string';
+    case 'startLoop':
+      return typeof m.id === 'string' && isLoopName(m.name);
+    case 'stopLoop':
+    case 'resumeLoop':
+      return typeof m.id === 'string';
     case 'ping':
     case 'listPrompts':
+    case 'listLoops':
     case 'listTemplates':
     case 'listRepos':
     case 'refreshReviews':

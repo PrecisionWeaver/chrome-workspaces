@@ -21,6 +21,8 @@ export interface LaunchOptions {
   args?: string[];
   /** A claude settings file that adds the status hooks, from `writeHooksFile`; null leaves claude without them. */
   hooksFile?: string | null;
+  /** A folder holding `cw`, put last on the PATH so claude can run it in a workspace where it was never linked. */
+  binDir?: string | null;
   /** A folder of zsh startup files (`writeZshStartupFiles`) for the shell left behind, so a claude started in it by hand has the hooks too; null leaves that shell as it is. */
   zshDir?: string | null;
 }
@@ -47,7 +49,7 @@ export function shellSpec(shell: string, cwd: string, id = SHELL_SESSION): Sessi
  */
 export function launchSpec(
   workspace: Workspace,
-  { shell, resumeId, cwd, defaultModel = null, command = 'claude', args: extra = [], hooksFile = null, zshDir = null }: LaunchOptions,
+  { shell, resumeId, cwd, defaultModel = null, command = 'claude', args: extra = [], hooksFile = null, binDir = null, zshDir = null }: LaunchOptions,
 ): SessionSpec {
   const env: Record<string, string> = { CW_WORKSPACE_ID: workspace.id };
   if (workspace.ticket) env.DEVSPACE_TICKET = workspace.ticket;
@@ -71,10 +73,21 @@ export function launchSpec(
     args += ' "$CW_PROMPT"';
     cleanup = 'unset CW_PROMPT; ';
   }
+  // Named after the workspace, which is how it is found in claude.ai/code and the mobile app; through the environment, so the name is never parsed as shell syntax.
+  if (workspace.remote) {
+    env.CW_REMOTE_NAME = workspace.name;
+    args += ' --remote-control "$CW_REMOTE_NAME"';
+  }
   // Through the environment, like the prompt, so the path is never parsed as shell syntax.
   if (hooksFile) {
     env.CW_HOOKS = hooksFile;
     args += ' --settings "$CW_HOOKS"';
+  }
+  // Last, so a `cw` the person linked themselves is the one found; set after the login shell has built its own PATH.
+  let path = '';
+  if (binDir) {
+    env.CW_BIN_DIR = binDir;
+    path = 'export PATH="$PATH:$CW_BIN_DIR"; ';
   }
   // The shell left behind reads our startup files, which run the person's own and then wrap `claude`; their ZDOTDIR is kept for those files to find theirs.
   let left = `exec ${shell} -l -i`;
@@ -87,7 +100,7 @@ export function launchSpec(
   return {
     id: workspace.id,
     command: shell,
-    args: ['-l', '-i', '-c', `${claude}${attach}; ${cleanup}${left}`],
+    args: ['-l', '-i', '-c', `${path}${claude}${attach}; ${cleanup}${left}`],
     cwd: cwd ?? workspace.cwd,
     env,
   };

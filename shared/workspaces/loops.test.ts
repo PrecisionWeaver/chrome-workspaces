@@ -1,0 +1,214 @@
+import { describe, expect, it } from 'vitest';
+import type { ActivityItem, ActivityTurn } from '../sessions/activity';
+import {
+  delivered,
+  describeRun,
+  describeRunWait,
+  findLoop,
+  loopOutline,
+  stepPlaces,
+  isLoopRun,
+  type Loop,
+  type LoopRun,
+  newRun,
+  nextAction,
+  parseLoops,
+  turnPrompts,
+} from './loops';
+
+const REVIEW: Loop = {
+  name: 'Review PR',
+  steps: [
+    { prompt: '/code-review PR-URL', gate: false },
+    { prompt: 'draft the review for PROJ-XXX', gate: false },
+    { prompt: 'post it', gate: true },
+  ],
+};
+const VALUES = { prUrl: 'https://github.com/acme/app/pull/7', ticket: 'PROJ-123' };
+const T0 = '2026-01-01T00:00:00.000Z';
+const T1 = '2026-01-01T00:01:00.000Z';
+
+const turn = (prompt: string, startedAt: string): ActivityTurn => ({
+  kind: 'turn',
+  id: `${prompt}-${startedAt}`,
+  prompt,
+  startedAt,
+  endedAt: startedAt,
+  skills: [],
+  agents: [],
+  tools: [],
+  calls: [],
+  active: null,
+});
+
+describe('parseLoops', () => {
+  it('reads steps written as text or as an object, and marks only an explicit gate', () => {
+    expect(parseLoops([{ name: ' Review PR ', steps: ['/code-review PR-URL', { prompt: ' draft it ' }, { prompt: 'post it', gate: true }] }])).toEqual([
+      {
+        name: 'Review PR',
+        steps: [
+          { prompt: '/code-review PR-URL', gate: false },
+          { prompt: 'draft it', gate: false },
+          { prompt: 'post it', gate: true },
+        ],
+      },
+    ]);
+  });
+
+  it('leaves out a loop with no name, no steps, a step it cannot read, or a name already taken', () => {
+    const loops = parseLoops([
+      { name: '', steps: ['a'] },
+      { name: 'No steps', steps: [] },
+      { name: 'Bad step', steps: ['a', { prompt: 7 }] },
+      { name: 'Blank step', steps: ['a', '  '] },
+      { name: 'Long step', steps: ['x'.repeat(8001)] },
+      { name: 'Kept', steps: ['a'] },
+      { name: 'kept', steps: ['b'] },
+      'nope',
+    ]);
+    expect(loops.map((loop) => loop.name)).toEqual(['Kept']);
+    expect(parseLoops({ name: 'Not a list', steps: ['a'] })).toEqual([]);
+  });
+
+  it('finds a loop by name whatever its case', () => {
+    expect(findLoop([REVIEW], ' review pr ')).toBe(REVIEW);
+    expect(findLoop([REVIEW], 'Ship')).toBeUndefined();
+  });
+});
+
+describe('newRun', () => {
+  it('copies the steps with the pull request and ticket filled in', () => {
+    expect(newRun(REVIEW, VALUES, T0, false)).toEqual({
+      loop: 'Review PR',
+      steps: [
+        { prompt: '/code-review https://github.com/acme/app/pull/7', gate: false },
+        { prompt: 'draft the review for PROJ-123', gate: false },
+        { prompt: 'post it', gate: true },
+      ],
+      sent: 0,
+      state: 'ready',
+      sentAt: T0,
+    });
+  });
+
+  it('counts the first step as sent when it is the first message of a new workspace', () => {
+    expect(newRun(REVIEW, VALUES, T0, true)).toMatchObject({ sent: 1, state: 'running' });
+  });
+});
+
+describe('turnPrompts', () => {
+  it('keeps the turns started since, and leaves out the ones claude started itself', () => {
+    const items: ActivityItem[] = [
+      turn('before', '2025-12-31T23:59:00.000Z'),
+      turn('/code-review', T0),
+      turn('Subagent reported back', T1),
+      turn('System message', T1),
+      { kind: 'compaction', at: T1, trigger: 'auto' },
+      turn('', T1),
+    ];
+    expect(turnPrompts(items, T0)).toEqual(['/code-review', '']);
+  });
+});
+
+describe('nextAction', () => {
+  const run = (over: Partial<LoopRun>): LoopRun => ({ ...newRun(REVIEW, VALUES, T0, false), ...over });
+
+  it('does nothing while claude works, whatever the run is waiting for', () => {
+    for (const state of ['ready', 'running', 'gate', 'paused'] as const) expect(nextAction(run({ state, sent: 1 }), false, ['x'])).toBe('none');
+  });
+
+  it('sends the next step of a run that is ready, and ends one with none left', () => {
+    expect(nextAction(run({ state: 'ready' }), true, [])).toBe('deliver');
+    expect(nextAction(run({ state: 'ready', sent: 3 }), true, [])).toBe('finish');
+  });
+
+  it('waits for the turn of the step just sent to have started', () => {
+    expect(nextAction(run({ state: 'running', sent: 1 }), true, [])).toBe('none');
+  });
+
+  it('moves on once the turn of its own step has ended, repeated or not', () => {
+    const own = '/code-review https://github.com/acme/app/pull/7';
+    expect(nextAction(run({ state: 'running', sent: 1 }), true, [own])).toBe('deliver');
+    expect(nextAction(run({ state: 'running', sent: 1 }), true, [own, own])).toBe('deliver');
+    expect(nextAction(run({ state: 'running', sent: 1 }), true, [''])).toBe('deliver');
+  });
+
+  it('pauses when a message that is not the step was sent', () => {
+    const own = '/code-review https://github.com/acme/app/pull/7';
+    expect(nextAction(run({ state: 'running', sent: 1 }), true, [own, 'no, request changes'])).toBe('pause');
+    expect(nextAction(run({ state: 'running', sent: 1 }), true, ['something else'])).toBe('pause');
+  });
+
+  it('stays at a gate until the person sends something, and takes what they send as the step', () => {
+    expect(nextAction(run({ state: 'gate', sent: 2 }), true, [])).toBe('none');
+    expect(nextAction(run({ state: 'gate', sent: 2 }), true, ['draft it, but kindly'])).toBe('deliver');
+    expect(nextAction(run({ state: 'gate', sent: 3 }), true, ['post it'])).toBe('finish');
+    expect(nextAction(run({ state: 'gate', sent: 2 }), true, ['post it', 'and another thing'])).toBe('pause');
+  });
+
+  it('never moves a paused run', () => {
+    expect(nextAction(run({ state: 'paused', sent: 1 }), true, ['x'])).toBe('none');
+  });
+});
+
+describe('delivered', () => {
+  it('counts the step, and waits at a gate for one that is a gate', () => {
+    const first = delivered(newRun(REVIEW, VALUES, T0, false), T1);
+    expect(first).toMatchObject({ sent: 1, state: 'running', sentAt: T1 });
+    expect(delivered({ ...first, sent: 2 }, T1)).toMatchObject({ sent: 3, state: 'gate' });
+  });
+});
+
+describe('describeRunWait', () => {
+  it('says what a gate or a paused run waits for, and nothing for a run that waits on claude', () => {
+    const base = newRun(REVIEW, VALUES, T0, false);
+    expect(describeRunWait({ ...base, sent: 3, state: 'gate' })).toBe(
+      'Loop "Review PR" is at a gate, step 3 of 3: press Enter in the terminal to send "post it".',
+    );
+    expect(describeRunWait({ ...base, sent: 1, state: 'paused' })).toContain('paused after step 1 of 3');
+    expect(describeRunWait({ ...base, sent: 1, state: 'running' })).toBeNull();
+  });
+});
+
+describe('isLoopRun', () => {
+  it('accepts a run and rejects anything a file could hold in its place', () => {
+    const run = newRun(REVIEW, VALUES, T0, true);
+    expect(isLoopRun(run)).toBe(true);
+    for (const bad of [
+      null,
+      {},
+      { ...run, sent: 9 },
+      { ...run, state: 'done' },
+      { ...run, steps: [] },
+      { ...run, steps: [{ prompt: 'a' }] },
+      { ...run, sentAt: 3 },
+    ])
+      expect(isLoopRun(bad)).toBe(false);
+  });
+});
+
+describe('describing a loop and a run', () => {
+  it('outlines a loop by its steps and gates', () => {
+    expect(loopOutline(REVIEW)).toBe('3 steps, gate at 3');
+    expect(loopOutline({ steps: [{ prompt: 'a', gate: false }] })).toBe('1 step, no gate');
+    expect(
+      loopOutline({
+        steps: [
+          { prompt: 'a', gate: true },
+          { prompt: 'b', gate: true },
+        ],
+      }),
+    ).toBe('2 steps, gates at 1 and 2');
+  });
+
+  it('says where a run is, and places each step', () => {
+    const base = newRun(REVIEW, VALUES, T0, false);
+    expect(describeRun(base)).toBe('Step 1 of 3 goes when Claude is idle');
+    expect(stepPlaces(base)).toEqual(['pending', 'pending', 'pending']);
+    expect(describeRun({ ...base, sent: 2, state: 'running' })).toBe('Step 2 of 3 is with Claude');
+    expect(stepPlaces({ ...base, sent: 2, state: 'running' })).toEqual(['done', 'current', 'pending']);
+    expect(describeRun({ ...base, sent: 3, state: 'gate' })).toBe('Step 3 of 3 is yours to send: press Enter');
+    expect(describeRun({ ...base, sent: 1, state: 'paused' })).toBe('Paused after step 1 of 3: you sent a message of your own');
+    expect(stepPlaces({ ...base, sent: 1, state: 'paused' })).toEqual(['done', 'pending', 'pending']);
+  });
+});

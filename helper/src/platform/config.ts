@@ -43,6 +43,8 @@ export interface HelperConfig {
   promptsFiles: string[];
   /** A JSON list of templates shared with the team, offered read-only beside the saved ones. */
   templatesFile: string | null;
+  /** A JSON list of loops: sequences of messages a workspace's claude is sent one after another. */
+  loopsFile: string;
   /** Arguments every workspace's claude starts with, e.g. `--permission-mode acceptEdits`; each a plain word. */
   claudeArgs: string[];
   /** Config entries that were ignored, and why, so Settings and the log can say so. */
@@ -50,6 +52,7 @@ export interface HelperConfig {
 }
 
 export const DEFAULT_PROMPTS_FILE = '~/.chrome-workspaces/prompts.md';
+export const DEFAULT_LOOPS_FILE = '~/.chrome-workspaces/loops.json';
 
 const KNOWN_KEYS = new Set([
   'extensionId',
@@ -65,6 +68,7 @@ const KNOWN_KEYS = new Set([
   'claudeCommand',
   'promptsFiles',
   'templatesFile',
+  'loopsFile',
   'claudeArgs',
 ]);
 // Repo names reach a `gh` command line, so only plain `owner/name` is accepted.
@@ -152,6 +156,7 @@ export function parseConfig(text: string, file: string): HelperConfig {
     claudeCommand: claudeCommand && COMMAND_NAME.test(claudeCommand) ? claudeCommand : 'claude',
     promptsFiles: (stringList('promptsFiles') ?? []).map(expandHome),
     templatesFile: templatesFile ? expandHome(templatesFile) : null,
+    loopsFile: expandHome(string('loopsFile') ?? DEFAULT_LOOPS_FILE),
     claudeArgs: (stringList('claudeArgs', (arg) => CLAUDE_ARG.test(arg)) ?? []).map(expandHome),
     problems,
   };

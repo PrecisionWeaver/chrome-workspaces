@@ -28,6 +28,9 @@ import { GH_BRANCH_PR, GH_PR_CREATE, GH_PR_DETAILS, GH_PR_THREADS, PR_THREADS_QU
 import { readAllPrompts } from './store/prompts';
 import { readSlashCommands } from './claude/slash-commands';
 import { readTemplatesFile } from './store/templates-file';
+import { readLoopsFile } from './store/loops-file';
+import { LoopEngine } from './loops/engine';
+import { describeRunWait } from '../../shared/workspaces/loops';
 import { createGitService } from './git/git';
 import { createGh, newPullRequestUrl } from './git/gh';
 import { codeModeDefault } from './claude/code-mode-default';
@@ -84,9 +87,35 @@ const auth = { token: loadOrCreateToken(DATA_DIR), allowedOrigins: [`chrome-exte
 
 const readSessions = (): Map<string, WorkspaceSession> => readSessionStatus(SESSIONS_DIR, new Map(store.list().map((ws) => [ws.id, ws.cwd])));
 let sessionState: Map<string, WorkspaceSession> = readSessions();
-const statuses = (): Record<string, WorkspaceStatus> => Object.fromEntries(store.list().map((ws) => [ws.id, sessionState.get(ws.id)?.status ?? null]));
+const loops = new LoopEngine({
+  file: join(DATA_DIR, 'loop-runs.json'),
+  loops: () => readLoopsFile(config.loopsFile),
+  workspace: (id) => store.get(id),
+  status: (id) => sessionState.get(id)?.status ?? null,
+  activity: (id) => {
+    const session = sessionState.get(id);
+    return session ? readActivity(activityFile(SESSIONS_DIR, session.claudeSessionId)) : null;
+  },
+  terminal: (id) => sessions.get(id),
+  onChange: () => control.broadcastLoops(),
+  log: console.log,
+});
+/** What an idle workspace's loop waits on the person for: a gate to send, or a paused run to resume. */
+const loopWait = (id: string): WaitingOn | null => {
+  const run = sessionState.get(id)?.status === 'idle' ? loops.get(id) : undefined;
+  const message = run ? describeRunWait(run) : null;
+  return run && message ? { type: run.state === 'gate' ? 'loop_gate' : 'loop_paused', message } : null;
+};
+// A loop waiting on the person reads as waiting on them everywhere a status does: the list, the badge, notifications, `wait`.
+const statuses = (): Record<string, WorkspaceStatus> =>
+  Object.fromEntries(store.list().map((ws) => [ws.id, loopWait(ws.id) ? 'needs_input' : (sessionState.get(ws.id)?.status ?? null)]));
 const waiting = (): Record<string, WaitingOn> =>
-  Object.fromEntries(store.list().flatMap((ws) => (sessionState.get(ws.id)?.waiting ? [[ws.id, sessionState.get(ws.id)!.waiting!]] : [])));
+  Object.fromEntries(
+    store.list().flatMap((ws) => {
+      const on = sessionState.get(ws.id)?.waiting ?? loopWait(ws.id);
+      return on ? [[ws.id, on]] : [];
+    }),
+  );
 
 const REVIEW_POLL_MS = 5 * 60_000;
 const gh = createGh(shell);
@@ -180,6 +209,7 @@ const control = new ControlHub({
   waiting,
   reviews,
   prompts,
+  loops,
   slashCommands: (cwd) => readSlashCommands(cwd, join(homedir(), '.claude')),
   templates,
   prDetails,
@@ -216,6 +246,10 @@ const control = new ControlHub({
   },
 });
 reviews.onChange(() => control.broadcastState());
+// An archived workspace takes its run with it.
+store.onChange(() => loops.check());
+// Runs kept from before a restart are looked at once everything they read is in place.
+loops.check();
 reviews.start(REVIEW_POLL_MS);
 const stopWatching = watchSessionStatus(SESSIONS_DIR, () => {
   const previous = sessionState;
@@ -223,6 +257,8 @@ const stopWatching = watchSessionStatus(SESSIONS_DIR, () => {
   // Every tool call touches the folder, but `state` only carries each status and what it waits on.
   if (!sameStatuses(previous, sessionState)) control.broadcastState();
   control.pushActivity();
+  // A turn ending is what moves a loop on.
+  loops.check();
   for (const [id, { browserAt }] of sessionState) {
     if (browserAt !== null && browserAt !== previous.get(id)?.browserAt) control.send({ type: 'browser', id, at: browserAt });
   }
@@ -249,6 +285,7 @@ const server = await startServer({
     reviews,
     repoDirs: config.repoDirs,
     git,
+    loops,
   }),
   onUnknownSession: (id) =>
     startSession(id, {
@@ -259,6 +296,7 @@ const server = await startServer({
       claudeCommand: config.claudeCommand,
       claudeArgs: config.claudeArgs,
       hooksFile,
+      binDir: resolve(import.meta.dirname, '..', '..', 'bin', 'shims'),
       zshDir,
       store,
       sessions,
@@ -277,6 +315,7 @@ function shutdown(signal: NodeJS.Signals): void {
   const running = sessions.list().filter((session) => !session.exited).length;
   console.log(`stopping on ${signal}, ending ${running} terminal${running === 1 ? '' : 's'}`);
   stopWatching();
+  loops.close();
   reviews.stop();
   try {
     sessions.saveAll();

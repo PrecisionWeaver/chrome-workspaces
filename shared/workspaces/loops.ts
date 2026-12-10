@@ -1,0 +1,171 @@
+// Used by the extension bundle — keep this free of Node imports.
+import { MAX_PROMPT_LENGTH } from '../protocol/protocol';
+import { type ActivityItem, SYSTEM_PROMPT_LABELS } from '../sessions/activity';
+import { oneLine } from '../sessions/timeline';
+import { fillPrompt, type PromptValues } from './prompts';
+
+/** One message of a loop. A gate is pasted and left for the person to send; any other step is sent for them. */
+export interface LoopStep {
+  prompt: string;
+  gate: boolean;
+}
+
+/** A named sequence of messages, each sent to a workspace's claude once the one before it has been answered. */
+export interface Loop {
+  name: string;
+  steps: LoopStep[];
+}
+
+export const MAX_LOOPS = 30;
+export const MAX_LOOP_STEPS = 20;
+export const MAX_LOOP_NAME = 60;
+
+function parseStep(raw: unknown): LoopStep | null {
+  // A step with nothing to decide can be written as its text alone.
+  const prompt = typeof raw === 'string' ? raw : typeof raw === 'object' && raw !== null ? (raw as { prompt?: unknown }).prompt : undefined;
+  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > MAX_PROMPT_LENGTH) return null;
+  return { prompt: prompt.trim(), gate: typeof raw === 'object' && raw !== null && (raw as { gate?: unknown }).gate === true };
+}
+
+/**
+ * The loops in a loops file, keeping only well-formed entries, since the file is written by hand. A loop with a step
+ * that cannot be read is left out whole: running the rest of it would send messages their author meant to follow another.
+ */
+export function parseLoops(stored: unknown): Loop[] {
+  if (!Array.isArray(stored)) return [];
+  const result: Loop[] = [];
+  for (const raw of stored) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const { name, steps } = raw as { name?: unknown; steps?: unknown };
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_LOOP_NAME) continue;
+    if (!Array.isArray(steps) || steps.length === 0 || steps.length > MAX_LOOP_STEPS) continue;
+    const parsed = steps.map(parseStep);
+    if (parsed.some((step) => step === null)) continue;
+    if (result.some((loop) => loop.name.toLowerCase() === name.trim().toLowerCase())) continue;
+    result.push({ name: name.trim(), steps: parsed as LoopStep[] });
+  }
+  return result.slice(0, MAX_LOOPS);
+}
+
+/** The loop a person named, case ignored. */
+export const findLoop = (loops: readonly Loop[], name: string): Loop | undefined => loops.find((loop) => loop.name.toLowerCase() === name.trim().toLowerCase());
+
+/**
+ * Where a run is:
+ * - `ready`: the next step goes to the terminal as soon as claude is idle;
+ * - `running`: the last step was sent, and claude has yet to finish answering it;
+ * - `gate`: the last step was pasted, and waits for the person to send it;
+ * - `paused`: the person sent a message of their own, so nothing more is sent until they resume.
+ */
+export type LoopRunState = 'ready' | 'running' | 'gate' | 'paused';
+
+/** One loop running in one workspace. The steps are a copy taken at the start, placeholders filled, so an edit to the file does not change a run under way. */
+export interface LoopRun {
+  loop: string;
+  steps: LoopStep[];
+  /** How many steps have been handed to the terminal, sent or pasted. */
+  sent: number;
+  state: LoopRunState;
+  /** When the last step was handed over (ISO 8601); turns started since are the step's own, or the person's. */
+  sentAt: string;
+}
+
+/** A run of `loop`. With `firstSent`, its first step is already on its way, as the first message of a new workspace. */
+export function newRun(loop: Loop, values: PromptValues, now: string, firstSent: boolean): LoopRun {
+  return {
+    loop: loop.name,
+    steps: loop.steps.map((step) => ({ prompt: fillPrompt(step.prompt, values), gate: step.gate })),
+    sent: firstSent ? 1 : 0,
+    state: firstSent ? 'running' : 'ready',
+    sentAt: now,
+  };
+}
+
+/** A persisted run, checked before it is trusted to put text in a terminal. */
+export function isLoopRun(value: unknown): value is LoopRun {
+  if (typeof value !== 'object' || value === null) return false;
+  const run = value as Record<string, unknown>;
+  return (
+    typeof run.loop === 'string' &&
+    typeof run.sentAt === 'string' &&
+    Array.isArray(run.steps) &&
+    run.steps.length > 0 &&
+    run.steps.length <= MAX_LOOP_STEPS &&
+    run.steps.every((step) => parseStep(step) !== null && typeof (step as LoopStep).gate === 'boolean') &&
+    Number.isInteger(run.sent) &&
+    (run.sent as number) >= 0 &&
+    (run.sent as number) <= run.steps.length &&
+    ['ready', 'running', 'gate', 'paused'].includes(run.state as string)
+  );
+}
+
+/**
+ * The prompts of the turns started since `since`, oldest first, leaving out claude's own plumbing (a subagent
+ * reporting back). A turn whose start was not read has an empty prompt.
+ */
+export function turnPrompts(items: readonly ActivityItem[], since: string): string[] {
+  return items.flatMap((item) => (item.kind === 'turn' && item.startedAt >= since && !SYSTEM_PROMPT_LABELS.has(item.prompt) ? [item.prompt] : []));
+}
+
+export type LoopAction = 'none' | 'deliver' | 'pause' | 'finish';
+
+/**
+ * What a run does next, given whether claude is idle and the prompts of the turns started since its last step
+ * (`turnPrompts`). Nothing happens while claude works. A step's turn must have started before the next one goes,
+ * so being idle just after a step was handed over, before claude has taken it, does not send the next. A prompt
+ * that is not the step's own is the person taking over, which pauses the run; at a gate the first prompt is theirs
+ * by design, edited or not, and stands for the step.
+ */
+export function nextAction(run: LoopRun, idle: boolean, prompts: readonly string[]): LoopAction {
+  if (!idle || run.state === 'paused') return 'none';
+  const more = run.sent < run.steps.length;
+  if (run.state === 'ready') return more ? 'deliver' : 'finish';
+  if (prompts.length === 0) return 'none';
+  const own = run.state === 'gate' ? prompts[0] : oneLine(run.steps[run.sent - 1].prompt);
+  // An unread prompt cannot be told apart, and is taken to be the step's.
+  if (prompts.some((prompt) => prompt !== '' && own !== '' && prompt !== own)) return 'pause';
+  return more ? 'deliver' : 'finish';
+}
+
+/** The run once its next step has been handed to the terminal. */
+export function delivered(run: LoopRun, now: string): LoopRun {
+  return { ...run, sent: run.sent + 1, state: run.steps[run.sent].gate ? 'gate' : 'running', sentAt: now };
+}
+
+/** What a run that waits on the person is waiting for, in a sentence; null for one that is not waiting on them. */
+export function describeRunWait(run: LoopRun): string | null {
+  const place = `step ${run.sent} of ${run.steps.length}`;
+  if (run.state === 'gate')
+    return `Loop "${run.loop}" is at a gate, ${place}: press Enter in the terminal to send "${oneLine(run.steps[run.sent - 1].prompt)}".`;
+  if (run.state === 'paused') return `Loop "${run.loop}" paused after ${place}, because you sent a message of your own. Resume or stop it.`;
+  return null;
+}
+
+/** A loop in a few words: how many steps, and where it stops for the person. */
+export function loopOutline(loop: Pick<Loop, 'steps'>): string {
+  const count = `${loop.steps.length} step${loop.steps.length === 1 ? '' : 's'}`;
+  const gates = loop.steps.flatMap((step, index) => (step.gate ? [index + 1] : []));
+  if (gates.length === 0) return `${count}, no gate`;
+  return `${count}, ${gates.length === 1 ? 'gate' : 'gates'} at ${gates.join(' and ')}`;
+}
+
+/** Where a run is, in a line, for the strip above the terminal. */
+export function describeRun(run: LoopRun): string {
+  const total = run.steps.length;
+  switch (run.state) {
+    case 'ready':
+      return `Step ${run.sent + 1} of ${total} goes when Claude is idle`;
+    case 'running':
+      return `Step ${run.sent} of ${total} is with Claude`;
+    case 'gate':
+      return `Step ${run.sent} of ${total} is yours to send: press Enter`;
+    case 'paused':
+      return `Paused after step ${run.sent} of ${total}: you sent a message of your own`;
+  }
+}
+
+/** Each step's place in a run: behind it, the one in hand, or still to come. */
+export function stepPlaces(run: LoopRun): ('done' | 'current' | 'pending')[] {
+  const inHand = run.state === 'running' || run.state === 'gate' ? run.sent - 1 : -1;
+  return run.steps.map((_, index) => (index === inHand ? 'current' : index < run.sent ? 'done' : 'pending'));
+}

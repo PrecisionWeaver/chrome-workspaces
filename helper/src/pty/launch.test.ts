@@ -16,6 +16,7 @@ const workspace: Workspace = {
   color: null,
   model: null,
   codeMode: null,
+  remote: false,
   lastTabUrls: [],
   pr: null,
   prompt: null,
@@ -146,6 +147,21 @@ describe('shellSpec', () => {
     expect(spec).toEqual({ id: 'shell', command: '/bin/zsh', args: ['-l', '-i'], cwd: '/Users/me/code' });
     expect(shellSpec('/bin/zsh', '/Users/me/code/app', 'shell-ws-0123abcd')).toMatchObject({ id: 'shell-ws-0123abcd', cwd: '/Users/me/code/app' });
     expect(spec).not.toHaveProperty('env');
+  });
+
+  it('turns Remote Control on, named after the workspace through the environment, for a workspace that asks for it', () => {
+    expect(launchSpec(workspace, { shell: '/bin/zsh', resumeId: null }).args[3]).not.toContain('--remote-control');
+    const spec = launchSpec({ ...workspace, name: "Conductor's $(desk)", remote: true }, { shell: '/bin/zsh', resumeId: RESUME });
+    expect(spec.args[3]).toContain(' --remote-control "$CW_REMOTE_NAME"');
+    expect(spec.args[3]).not.toContain('desk');
+    expect(spec.env).toMatchObject({ CW_REMOTE_NAME: "Conductor's $(desk)" });
+  });
+
+  it('puts the folder holding cw last on the PATH, through the environment', () => {
+    expect(launchSpec(workspace, { shell: '/bin/zsh', resumeId: null }).args[3]).not.toContain('PATH');
+    const spec = launchSpec(workspace, { shell: '/bin/zsh', resumeId: null, binDir: '/Users/me/chrome-workspaces/bin/shims' });
+    expect(spec.args[3].startsWith('export PATH="$PATH:$CW_BIN_DIR"; claude')).toBe(true);
+    expect(spec.env).toMatchObject({ CW_BIN_DIR: '/Users/me/chrome-workspaces/bin/shims' });
   });
 
   it('sets Code Mode on or off for a workspace that picks one, and leaves it to claude otherwise', () => {

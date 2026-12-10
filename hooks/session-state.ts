@@ -82,6 +82,10 @@ function activityLine(input: HookInput, now: string): ActivityEvent {
   if (str(input.tool_use_id)) line.toolUseId = input.tool_use_id;
   if (input.hook_event_name === 'UserPromptSubmit' && str(input.prompt)) line.summary = oneLine(input.prompt as string);
   if (input.hook_event_name === 'PreCompact' && str(input.trigger)) line.summary = input.trigger;
+  if (input.hook_event_name === 'Notification') {
+    if (str(input.message)) line.summary = oneLine(input.message as string);
+    if (str(input.notification_type)) line.waitType = input.notification_type;
+  }
   return line;
 }
 
@@ -144,7 +148,8 @@ try {
     }
 
     // Appends are atomic for a line this size, so concurrent events (a subagent's and claude's own) do not interleave.
-    if (ACTIVITY_EVENTS.has(event))
+    // Of the notifications, only one that leaves claude waiting is kept: what it waited on, and when.
+    if (ACTIVITY_EVENTS.has(event) && (event !== 'Notification' || notificationWaits(input.notification_type)))
       appendFileSync(join(dir, `${input.session_id}.events.jsonl`), `${JSON.stringify(activityLine(input, now))}\n`, { mode: 0o600 });
   }
 } catch {

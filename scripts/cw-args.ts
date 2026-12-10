@@ -1,5 +1,7 @@
 /** The command line of scripts/cw.ts, kept apart from the requests so it can be tested. */
 
+import { KEYS } from '../shared/sessions/screen';
+
 export interface CreateBody {
   name?: string;
   cwd?: string;
@@ -7,14 +9,19 @@ export interface CreateBody {
   prompt?: string;
   pr?: string;
   worktree?: string;
+  loop?: string;
 }
 
 export type Command =
-  | { command: 'list' | 'archived' }
+  | { command: 'list' | 'archived' | 'loops' | 'conductor' }
+  | { command: 'loop'; ref: string; action: 'start'; name: string }
+  | { command: 'loop'; ref: string; action: 'stop' | 'resume' | 'approve' }
   | { command: 'new'; body: CreateBody }
   | { command: 'focus' | 'rm' | 'status' | 'restore'; ref: string }
   | { command: 'wait'; ref: string; timeoutSeconds: number }
-  | { command: 'send'; ref: string; text: string }
+  | { command: 'send'; ref: string; text: string; submit: boolean }
+  | { command: 'screen'; ref: string; lines: number | null }
+  | { command: 'key'; ref: string; keys: string[] }
   | { error: string };
 
 export const DEFAULT_WAIT_SECONDS = 600;
@@ -24,17 +31,30 @@ export const usage = [
   '  list                                   every workspace and its status',
   '  status <workspace>                     its status, and what it is waiting on',
   '  wait <workspace> [--timeout SECONDS]   block until claude waits on you or finishes its turn (default 600)',
-  '  new <name> [--cwd DIR] [--url URL] [--prompt TEXT] [--worktree BRANCH]',
-  '  new --pr URL [--prompt TEXT]           a workspace for a pull request',
+  '  new <name> [--cwd DIR] [--url URL] [--prompt TEXT] [--worktree BRANCH] [--loop NAME]',
+  '  new --pr URL [--prompt TEXT] [--loop NAME]  a workspace for a pull request',
   '  focus <workspace>                      switch Chrome to it',
-  '  send <workspace> <text...>             paste text into its terminal (not submitted)',
+  '  send <workspace> [--submit] <text...>  paste text into its terminal; --submit sends it too',
+  '  screen <workspace> [--lines N]         the last lines its terminal shows, as plain text',
+  `  key <workspace> <key...>               press keys in its terminal: ${Object.keys(KEYS).join(', ')}`,
+  '  loops                                  every loop in the loops file',
+  '  loop <workspace> <name...>             run a loop in it, from its first step',
+  '  loop <workspace> --stop | --resume | --approve   end its run, carry a paused one on, or send the gate step it waits at',
+  '  conductor                              open the workspace that directs the others, reachable from your phone',
   '  rm <workspace>                         end its session and archive it',
   '  archived                               every archived workspace',
   '  restore <archived workspace>           bring one back, resuming its conversation',
   'A workspace is its id, ticket or name.',
 ].join('\n');
 
-const OPTIONS: Record<string, keyof CreateBody> = { '--cwd': 'cwd', '--url': 'url', '--prompt': 'prompt', '--pr': 'pr', '--worktree': 'worktree' };
+const OPTIONS: Record<string, keyof CreateBody> = {
+  '--cwd': 'cwd',
+  '--url': 'url',
+  '--prompt': 'prompt',
+  '--pr': 'pr',
+  '--worktree': 'worktree',
+  '--loop': 'loop',
+};
 
 export function parseCommand(argv: readonly string[]): Command {
   const [command, ...rest] = argv;
@@ -43,7 +63,18 @@ export function parseCommand(argv: readonly string[]): Command {
       return { error: usage };
     case 'list':
     case 'archived':
+    case 'loops':
+    case 'conductor':
       return { command };
+    case 'loop': {
+      const [ref, ...words] = rest;
+      if (!ref || ref.startsWith('--')) return { error: 'loop needs a workspace: its id, name or ticket.' };
+      const action = words.length === 1 ? ({ '--stop': 'stop', '--resume': 'resume', '--approve': 'approve' } as const)[words[0]] : undefined;
+      if (action) return { command, ref, action };
+      const name = words.join(' ');
+      if (!name || name.startsWith('--')) return { error: 'loop needs the name of a loop after the workspace, or --stop, --resume or --approve.' };
+      return { command, ref, action: 'start', name };
+    }
     case 'new': {
       const body: CreateBody = {};
       for (let i = 0; i < rest.length; i++) {
@@ -76,11 +107,28 @@ export function parseCommand(argv: readonly string[]): Command {
       if (extra !== undefined) return { error: `Unexpected argument "${extra}".` };
       return { command, ref, timeoutSeconds };
     }
+    case 'screen': {
+      const [ref, flag, value, extra] = rest;
+      if (!ref || ref.startsWith('--')) return { error: 'screen needs a workspace: its id, name or ticket.' };
+      if (flag === undefined) return { command, ref, lines: null };
+      const lines = Number(value);
+      if (flag !== '--lines' || extra !== undefined || !Number.isInteger(lines) || lines < 1) return { error: 'screen takes only --lines and a whole number.' };
+      return { command, ref, lines };
+    }
+    case 'key': {
+      const [ref, ...keys] = rest;
+      if (!ref) return { error: 'key needs a workspace: its id, name or ticket.' };
+      const unknown = keys.find((key) => !Object.hasOwn(KEYS, key));
+      if (keys.length === 0 || unknown !== undefined)
+        return { error: `${unknown === undefined ? 'key needs a key to press' : `Unknown key "${unknown}"`}. Keys: ${Object.keys(KEYS).join(', ')}.` };
+      return { command, ref, keys };
+    }
     case 'send': {
       if (!rest[0]) return { error: 'send needs a workspace: its id, name or ticket.' };
-      const text = rest.slice(1).join(' ');
+      const submit = rest[1] === '--submit';
+      const text = rest.slice(submit ? 2 : 1).join(' ');
       if (!text) return { error: 'send needs text after the workspace.' };
-      return { command: 'send', ref: rest[0], text };
+      return { command: 'send', ref: rest[0], text, submit };
     }
     default:
       return { error: `Unknown command "${command}".\n${usage}` };

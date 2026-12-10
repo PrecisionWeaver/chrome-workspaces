@@ -1,0 +1,268 @@
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { errorMessage } from '../../../shared/protocol/errors';
+import type { Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
+import type { ActivityItem } from '../../../shared/sessions/activity';
+import { delivered, findLoop, isLoopRun, type Loop, type LoopRun, newRun, nextAction, turnPrompts } from '../../../shared/workspaces/loops';
+import type { PromptValues } from '../../../shared/workspaces/prompts';
+import { asPaste } from '../pty/paste';
+
+/** What the control hub and the HTTP API ask of the loops. */
+export interface LoopService {
+  /** The loops in the loops file; throws when it cannot be read. */
+  list(): Loop[];
+  /** Every run, by workspace id. */
+  runs(): Record<string, LoopRun>;
+  get(id: string): LoopRun | undefined;
+  /** Starts a loop in an existing workspace, from its first step; throws with the reason when it cannot. */
+  start(id: string, name: string): LoopRun;
+  /**
+   * A loop for a workspace about to be made: its first step, to be the workspace's first message, and `commit`
+   * to call with the new workspace's id. The prompt is null when the first step is a gate, which is pasted once
+   * claude is up like any other gate, never sent. Throws when no loop has that name.
+   */
+  prepare(name: string, values: PromptValues): { prompt: string | null; commit(id: string): void };
+  /** Ends a run; false when the workspace has none. */
+  stop(id: string): boolean;
+  /** Carries a paused run on; false when the workspace has no paused run. */
+  resume(id: string): boolean;
+  /** Presses Enter on the gate step a run has pasted, for a person who approves it from elsewhere; false when no run waits at a gate there. */
+  approve(id: string): boolean;
+  /** Sends text to a workspace's claude as a message: pasted, then Enter. False when it has no running terminal. */
+  submit(id: string, text: string): boolean;
+}
+
+export interface LoopEngineOptions {
+  /** Where runs are kept, so a helper restart does not lose them. */
+  file: string;
+  loops: () => Loop[];
+  workspace: (id: string) => Pick<Workspace, 'pr' | 'ticket'> | undefined;
+  /** The status claude's hooks report, not the one shown, which a waiting run changes. */
+  status: (id: string) => WorkspaceStatus;
+  /** The recent turns of the workspace's claude; null when it has no session. */
+  activity: (id: string) => ActivityItem[] | null;
+  terminal: (id: string) => { write(data: string): void; readonly exited: boolean } | undefined;
+  /** Called after a run starts, moves on or ends. */
+  onChange: () => void;
+  /** How long claude must stay idle before the next step goes. */
+  settleMs?: number;
+  /** How long after pasting a step Enter is pressed. */
+  submitDelayMs?: number;
+  now?: () => number;
+  log?: (line: string) => void;
+}
+
+// claude can go idle for a moment between a background subagent finishing and its report starting the next turn.
+const SETTLE_MS = 2000;
+// Enter in the same write as a paste is read as part of the pasted text.
+const SUBMIT_DELAY_MS = 300;
+
+/**
+ * Runs loops: when a workspace's claude finishes a turn, hands the next step of its run to the terminal. A step is
+ * sent for the person, and comes from their loops file alone; a gate is pasted and left for them. The engine is also
+ * where text a holder of the API token asks to send is typed (`submit`), so pasting then pressing Enter lives in one place.
+ */
+export class LoopEngine implements LoopService {
+  private readonly active = new Map<string, LoopRun>();
+  private readonly idleSince = new Map<string, number>();
+  private readonly timers = new Map<string, NodeJS.Timeout>();
+  private readonly settleMs: number;
+  private readonly submitDelayMs: number;
+  private readonly now: () => number;
+
+  constructor(private readonly options: LoopEngineOptions) {
+    this.settleMs = options.settleMs ?? SETTLE_MS;
+    this.submitDelayMs = options.submitDelayMs ?? SUBMIT_DELAY_MS;
+    this.now = options.now ?? Date.now;
+    for (const [id, run] of Object.entries(this.load())) this.active.set(id, run);
+  }
+
+  list(): Loop[] {
+    return this.options.loops();
+  }
+
+  runs(): Record<string, LoopRun> {
+    return Object.fromEntries(this.active);
+  }
+
+  get(id: string): LoopRun | undefined {
+    return this.active.get(id);
+  }
+
+  start(id: string, name: string): LoopRun {
+    const workspace = this.options.workspace(id);
+    if (!workspace) throw new Error('No such workspace.');
+    const running = this.active.get(id);
+    if (running) throw new Error(`This workspace is already running the loop "${running.loop}". Stop it first.`);
+    const run = newRun(this.find(name), { prUrl: workspace.pr, ticket: workspace.ticket }, this.stamp(), false);
+    this.set(id, run);
+    this.look(id);
+    return run;
+  }
+
+  prepare(name: string, values: PromptValues): { prompt: string | null; commit(id: string): void } {
+    const loop = this.find(name);
+    // A first message is sent, so a gate cannot be one.
+    const first = !loop.steps[0].gate;
+    const run = newRun(loop, values, this.stamp(), first);
+    return {
+      prompt: first ? run.steps[0].prompt : null,
+      // Stamped again, since making the workspace (a worktree, say) can take a while.
+      commit: (id) => this.set(id, { ...run, sentAt: this.stamp() }),
+    };
+  }
+
+  stop(id: string): boolean {
+    if (!this.active.has(id)) return false;
+    this.drop(id);
+    return true;
+  }
+
+  resume(id: string): boolean {
+    const run = this.active.get(id);
+    if (run?.state !== 'paused') return false;
+    this.set(id, { ...run, state: 'ready', sentAt: this.stamp() });
+    this.look(id);
+    return true;
+  }
+
+  approve(id: string): boolean {
+    const terminal = this.options.terminal(id);
+    if (this.active.get(id)?.state !== 'gate' || !terminal || terminal.exited) return false;
+    terminal.write('\r');
+    return true;
+  }
+
+  submit(id: string, text: string): boolean {
+    const terminal = this.options.terminal(id);
+    if (!terminal || terminal.exited) return false;
+    this.type(terminal, text, true);
+    return true;
+  }
+
+  /** Looks at every run again; called whenever a session's status may have changed, or a workspace has gone. */
+  check(): void {
+    for (const id of [...this.active.keys()]) this.look(id);
+  }
+
+  /** Stops the timers, for a helper that is shutting down; the runs stay on disk. */
+  close(): void {
+    for (const timer of this.timers.values()) clearTimeout(timer);
+    this.timers.clear();
+  }
+
+  private find(name: string): Loop {
+    const loop = findLoop(this.options.loops(), name);
+    if (!loop) throw new Error(`No loop is called "${name.trim()}".`);
+    return loop;
+  }
+
+  private stamp(): string {
+    return new Date(this.now()).toISOString();
+  }
+
+  private look(id: string): void {
+    const run = this.active.get(id);
+    if (!run) return;
+    // An archived workspace takes its run with it.
+    if (!this.options.workspace(id)) {
+      this.drop(id);
+      return;
+    }
+    if (this.options.status(id) !== 'idle') {
+      this.unsettle(id);
+      return;
+    }
+    const now = this.now();
+    const since = this.idleSince.get(id);
+    if (since === undefined) {
+      this.idleSince.set(id, now);
+      const timer = setTimeout(() => this.look(id), this.settleMs);
+      timer.unref();
+      this.timers.set(id, timer);
+      return;
+    }
+    if (now - since < this.settleMs) return;
+    switch (nextAction(run, true, turnPrompts(this.options.activity(id) ?? [], run.sentAt))) {
+      case 'deliver':
+        this.deliver(id, run);
+        break;
+      case 'pause':
+        this.log(`${run.loop} paused in ${id}: a message that is not the loop's was sent`);
+        this.set(id, { ...run, state: 'paused' });
+        break;
+      case 'finish':
+        this.log(`${run.loop} finished in ${id}`);
+        this.drop(id);
+        break;
+    }
+  }
+
+  private deliver(id: string, run: LoopRun): void {
+    const terminal = this.options.terminal(id);
+    // Nothing to type into until the workspace is opened; its claude starting is a status change, which looks again.
+    if (!terminal || terminal.exited) return;
+    const step = run.steps[run.sent];
+    // Stamped before the write, so the turn the step starts is not taken for an earlier one.
+    const at = this.stamp();
+    this.type(terminal, step.prompt, !step.gate);
+    this.log(`${run.loop} step ${run.sent + 1} of ${run.steps.length} ${step.gate ? 'pasted into' : 'sent to'} ${id}`);
+    // The next step waits for claude to be idle afresh.
+    this.unsettle(id);
+    this.set(id, delivered(run, at));
+  }
+
+  /** Pastes text, and presses Enter after it when it is to be sent. */
+  private type(terminal: { write(data: string): void }, text: string, enter: boolean): void {
+    terminal.write(asPaste(text));
+    if (enter) setTimeout(() => terminal.write('\r'), this.submitDelayMs).unref();
+  }
+
+  private unsettle(id: string): void {
+    clearTimeout(this.timers.get(id));
+    this.timers.delete(id);
+    this.idleSince.delete(id);
+  }
+
+  private set(id: string, run: LoopRun): void {
+    this.active.set(id, run);
+    this.changed();
+  }
+
+  private drop(id: string): void {
+    this.unsettle(id);
+    this.active.delete(id);
+    this.changed();
+  }
+
+  private changed(): void {
+    this.save();
+    this.options.onChange();
+  }
+
+  private log(line: string): void {
+    this.options.log?.(`loop: ${line}`);
+  }
+
+  private load(): Record<string, LoopRun> {
+    if (!existsSync(this.options.file)) return {};
+    try {
+      const { runs } = JSON.parse(readFileSync(this.options.file, 'utf8')) as { runs?: unknown };
+      if (typeof runs !== 'object' || runs === null) return {};
+      return Object.fromEntries(Object.entries(runs).filter((entry): entry is [string, LoopRun] => isLoopRun(entry[1])));
+    } catch (error) {
+      this.log(`could not read ${this.options.file}: ${errorMessage(error)}`);
+      return {};
+    }
+  }
+
+  private save(): void {
+    try {
+      const tmp = `${this.options.file}.tmp`;
+      writeFileSync(tmp, JSON.stringify({ runs: this.runs() }, null, 2), { mode: 0o600 });
+      renameSync(tmp, this.options.file);
+    } catch (error) {
+      // A run that cannot be saved still runs; it is only a restart that would lose it.
+      this.log(`could not save ${this.options.file}: ${errorMessage(error)}`);
+    }
+  }
+}
