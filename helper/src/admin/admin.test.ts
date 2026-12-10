@@ -62,6 +62,7 @@ describe('system snapshot', () => {
       promptsFiles: ['/team/prompts.md'],
       templatesFile: '/team/templates.json',
       loopsFile: '/team/loops.json',
+      maxLoopRuns: 3,
       claudeArgs: ['--permission-mode', 'acceptEdits'],
     });
     expect(snapshot.storage.uploadsBytes).toBe(5);

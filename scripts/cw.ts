@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { DATA_DIR, HOST, PORT } from '../helper/src/platform/config';
 import { CONDUCTOR_BRIEF, CONDUCTOR_NAME } from '../shared/workspaces/conductor';
 import { findWorkspace, parseCommand } from './cw-args';
+import type { Loop } from '../shared/workspaces/loops';
+import { describeSchedule } from '../shared/workspaces/schedule';
 
 // A command line for the helper's HTTP API: `cw new PROJ-123` once `npm link` has put bin/cw.mjs on the PATH, or `npm run cw -- new PROJ-123`.
 
@@ -144,11 +146,14 @@ async function main(argv: string[]): Promise<void> {
       break;
     }
     case 'loops': {
-      const { loops } = (await request('GET', '/loops')) as { loops: { name: string; steps: { prompt: string; gate: boolean }[] }[] };
+      const { loops, next, queued } = (await request('GET', '/loops')) as { loops: Loop[]; next: Record<string, string>; queued: string[] };
       for (const loop of loops) {
-        console.log(loop.name);
+        const at = next[loop.name] ? new Date(next[loop.name]).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+        const where = loop.workspace ? `in ${loop.workspace}` : 'in a new workspace';
+        console.log(loop.schedule ? `${loop.name}  (${describeSchedule(loop.schedule)}, ${where}; next ${at})` : loop.name);
         for (const [index, step] of loop.steps.entries()) console.log(`  ${index + 1}. ${step.gate ? '[gate] ' : ''}${step.prompt.replace(/\s+/g, ' ')}`);
       }
+      if (queued.length) console.log(`Waiting for a run to finish: ${queued.join(', ')}`);
       break;
     }
     case 'loop': {
@@ -168,6 +173,16 @@ async function main(argv: string[]): Promise<void> {
         await request('POST', `/workspaces/${found.id}/loop/resume`);
         console.log(`Resumed the loop in ${found.name}`);
       }
+      break;
+    }
+    case 'trigger': {
+      const result = (await request('POST', '/loops/trigger', { name: parsed.name })) as
+        | { outcome: 'started'; workspace: { name: string }; created: boolean }
+        | { outcome: 'queued'; position: number }
+        | { outcome: 'skipped'; reason: string };
+      if (result.outcome === 'started') console.log(`Started ${parsed.name} in ${result.created ? 'a new workspace, ' : ''}${result.workspace.name}.`);
+      else if (result.outcome === 'queued') console.log(`${parsed.name} waits for a run to finish (number ${result.position} in line).`);
+      else console.log(`Not started: ${result.reason}`);
       break;
     }
     case 'rm': {

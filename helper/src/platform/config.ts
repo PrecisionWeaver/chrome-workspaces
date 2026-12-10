@@ -45,6 +45,8 @@ export interface HelperConfig {
   templatesFile: string | null;
   /** A JSON list of loops: sequences of messages a workspace's claude is sent one after another. */
   loopsFile: string;
+  /** How many loop runs may have claude working at once; a scheduled or triggered run past it waits for one to finish. */
+  maxLoopRuns: number;
   /** Arguments every workspace's claude starts with, e.g. `--permission-mode acceptEdits`; each a plain word. */
   claudeArgs: string[];
   /** Config entries that were ignored, and why, so Settings and the log can say so. */
@@ -53,6 +55,8 @@ export interface HelperConfig {
 
 export const DEFAULT_PROMPTS_FILE = '~/.chrome-workspaces/prompts.md';
 export const DEFAULT_LOOPS_FILE = '~/.chrome-workspaces/loops.json';
+export const DEFAULT_MAX_LOOP_RUNS = 3;
+const MAX_LOOP_RUNS = 20;
 
 const KNOWN_KEYS = new Set([
   'extensionId',
@@ -69,6 +73,7 @@ const KNOWN_KEYS = new Set([
   'promptsFiles',
   'templatesFile',
   'loopsFile',
+  'maxLoopRuns',
   'claudeArgs',
 ]);
 // Repo names reach a `gh` command line, so only plain `owner/name` is accepted.
@@ -137,6 +142,12 @@ export function parseConfig(text: string, file: string): HelperConfig {
         else problems.push(`repoDirs entry "${repo}" is ignored: it needs an owner/name key and a folder.`);
       }
   }
+  let maxLoopRuns = DEFAULT_MAX_LOOP_RUNS;
+  if (raw.maxLoopRuns !== undefined) {
+    if (Number.isInteger(raw.maxLoopRuns) && (raw.maxLoopRuns as number) >= 1 && (raw.maxLoopRuns as number) <= MAX_LOOP_RUNS)
+      maxLoopRuns = raw.maxLoopRuns as number;
+    else problems.push(`maxLoopRuns must be a whole number from 1 to ${MAX_LOOP_RUNS}, so ${DEFAULT_MAX_LOOP_RUNS} is used.`);
+  }
   const limits = (typeof raw.limits === 'object' && raw.limits !== null ? raw.limits : {}) as Partial<Limits>;
 
   return {
@@ -157,6 +168,7 @@ export function parseConfig(text: string, file: string): HelperConfig {
     promptsFiles: (stringList('promptsFiles') ?? []).map(expandHome),
     templatesFile: templatesFile ? expandHome(templatesFile) : null,
     loopsFile: expandHome(string('loopsFile') ?? DEFAULT_LOOPS_FILE),
+    maxLoopRuns,
     claudeArgs: (stringList('claudeArgs', (arg) => CLAUDE_ARG.test(arg)) ?? []).map(expandHome),
     problems,
   };

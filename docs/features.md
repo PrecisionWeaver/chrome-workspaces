@@ -45,6 +45,33 @@ Send a message of your own while a loop runs and it **pauses**, since the next s
 
 The steps of a loop are the only text the helper ever submits for you besides a workspace's first message, and they come from your loops file alone.
 
+### Scheduled and triggered loops
+
+A loop can also start on its own. Give it a `schedule`, and say where its runs go:
+
+```json
+[
+  {
+    "name": "Morning triage",
+    "steps": ["/triage new issues", { "prompt": "file the ones worth doing", "gate": true }],
+    "schedule": { "at": "09:00", "days": "weekdays" },
+    "workspace": "Triage",
+    "cwd": "~/code/app"
+  },
+  { "name": "Sweep", "steps": ["check the deploy log for errors"], "schedule": { "every": "2h" } }
+]
+```
+
+- `schedule` is `{ "every": "30m" }` (`m`, `h` or `d`, at least 5 minutes), or `{ "at": "09:00" }` or `{ "at": ["09:00", "14:30"] }`, in your local time, with an optional `"days"`: `"weekdays"`, `"daily"` (the default), or a list like `["mon", "thu"]`.
+- `workspace` names the workspace a run goes to; the first run makes it if no workspace has that name, and later runs reuse it. Without it, each run gets a new workspace named after the loop and the time.
+- `cwd` is where a workspace made for a run starts; the default directory if left out.
+
+`cw trigger <loop>` (or `POST /loops/trigger`) starts a loop the same way, by hand or from anything that can run a command or call the API.
+
+A started run goes as any run does: its steps are sent, and it stops at its first gate for you. The helper starts the workspace's Claude itself, so a run goes ahead with Chrome closed; the workspace appears in the list, and opening it shows what happened. No window is opened for you.
+
+At most [`maxLoopRuns`](configuration.md) runs (3 unless set) have Claude working at once. A run waiting at a gate or paused does not count. A trigger past the cap waits for one to finish, and `cw loops` lists what is waiting along with when each scheduled loop starts next. A loop whose workspace is still on its last run is skipped, not queued. An interval counts from the last start, and its first start is one interval after the schedule is added. A time of day that passes while the helper is not running (the Mac asleep or off) still runs on waking if it is under an hour late; later than that, it waits for the next time. Waiting triggers are not kept across a helper restart.
+
 ## Conductor
 
 `⌘K` → **Start conductor** (or `cw conductor`) opens a workspace named **Conductor** whose Claude starts with Remote Control on, so you can carry its conversation on from the Claude mobile app or claude.ai/code, where it is listed as "Conductor". Its first message tells it how to direct your other workspaces with the [command line](#command-line): list them, say what each waits on, read what one's terminal asks and press the keys that answer it (`cw screen`, `cw key`), send one a message (`cw send <workspace> --submit`), start a loop in one, and approve the gate a loop waits at (`cw loop <workspace> --approve`), which it is told to do only when you say so; the same goes for a permission prompt, which it relays to you and answers with your choice. Only the conductor needs Remote Control: the other workspaces run as they always have. It needs `cw` on the `PATH` (`npm link`, see [setup](setup.md#scripting-workspaces)).

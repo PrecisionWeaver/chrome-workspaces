@@ -130,6 +130,8 @@ export interface SystemSnapshot {
     promptsFiles: string[];
     templatesFile: string | null;
     loopsFile: string;
+    /** How many loop runs may have claude working at once. */
+    maxLoopRuns: number;
     defaultModel: string | null;
     claudeCommand: string;
     claudeArgs: string[];

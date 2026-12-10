@@ -10,7 +10,7 @@ import { createAdmin } from './admin/admin';
 import { defaultIsManaged, defaultRunShell, defaultSpawnDetached } from './admin/shell';
 import { createApi } from './transport/api';
 import { readConfigEdit, saveConfigEdit } from './platform/config-edit';
-import { DATA_DIR, HOST, loadConfig, SESSIONS_DIR, PORT, SCROLLBACK_LIMIT } from './platform/config';
+import { DATA_DIR, expandHome, HOST, isDirectory, loadConfig, SESSIONS_DIR, PORT, SCROLLBACK_LIMIT } from './platform/config';
 import { ControlHub } from './control/hub';
 import {
   listWorkspaceSessions,
@@ -34,7 +34,8 @@ import { describeRunWait } from '../../shared/workspaces/loops';
 import { createGitService } from './git/git';
 import { createGh, newPullRequestUrl } from './git/gh';
 import { codeModeDefault } from './claude/code-mode-default';
-import { startSession } from './pty/start-session';
+import { startSession, type StartSessionDeps } from './pty/start-session';
+import { LoopScheduler } from './loops/scheduler';
 import { HistoryStore } from './store/history';
 import { listRepos } from './git/repos';
 import { GH_REVIEW_REQUESTS, ghOwnPrs, ghReviewedPrs, ghWatchedPrs } from './git/review-queries';
@@ -87,6 +88,8 @@ const auth = { token: loadOrCreateToken(DATA_DIR), allowedOrigins: [`chrome-exte
 
 const readSessions = (): Map<string, WorkspaceSession> => readSessionStatus(SESSIONS_DIR, new Map(store.list().map((ws) => [ws.id, ws.cwd])));
 let sessionState: Map<string, WorkspaceSession> = readSessions();
+// Set once the scheduler exists; the engine reports changes to it from then on.
+let scheduleRuns: LoopScheduler | undefined;
 const loops = new LoopEngine({
   file: join(DATA_DIR, 'loop-runs.json'),
   loops: () => readLoopsFile(config.loopsFile),
@@ -97,7 +100,11 @@ const loops = new LoopEngine({
     return session ? readActivity(activityFile(SESSIONS_DIR, session.claudeSessionId)) : null;
   },
   terminal: (id) => sessions.get(id),
-  onChange: () => control.broadcastLoops(),
+  onChange: () => {
+    control.broadcastLoops();
+    // A run ending makes room for one a trigger queued.
+    scheduleRuns?.check();
+  },
   log: console.log,
 });
 /** What an idle workspace's loop waits on the person for: a gate to send, or a paused run to resume. */
@@ -264,6 +271,49 @@ const stopWatching = watchSessionStatus(SESSIONS_DIR, () => {
   }
 });
 
+// Built for each start, so settings saved since (the default model, say) apply to it.
+const sessionDeps = (): StartSessionDeps => ({
+  shell,
+  defaultCwd: config.defaultCwd,
+  home: homedir(),
+  defaultModel: config.defaultModel,
+  claudeCommand: config.claudeCommand,
+  claudeArgs: config.claudeArgs,
+  hooksFile,
+  binDir: resolve(import.meta.dirname, '..', '..', 'bin', 'shims'),
+  zshDir,
+  store,
+  sessions,
+  resumeOverride,
+  freshStart,
+  claudeSessionId: (workspaceId) => sessionState.get(workspaceId)?.claudeSessionId ?? null,
+  workingDir,
+  log: console.log,
+});
+/** Starts a workspace's claude when nothing is running it, for a loop run that a trigger started with no panel open. */
+function launch(id: string): void {
+  const running = sessions.get(id);
+  if (running && !running.exited) return;
+  if (running) sessions.remove(id);
+  startSession(id, sessionDeps());
+}
+const scheduler = new LoopScheduler({
+  file: join(DATA_DIR, 'loop-schedule.json'),
+  loops: () => readLoopsFile(config.loopsFile),
+  engine: loops,
+  maxRuns: () => config.maxLoopRuns,
+  workspaces: store,
+  // A getter on the config, so a save from Settings reaches the next run.
+  defaultCwd: () => config.defaultCwd,
+  folder: (path) => {
+    const dir = expandHome(path);
+    return isDirectory(dir) ? dir : null;
+  },
+  launch,
+  log: console.log,
+});
+scheduleRuns = scheduler;
+
 const server = await startServer({
   host: HOST,
   port: PORT,
@@ -286,35 +336,21 @@ const server = await startServer({
     repoDirs: config.repoDirs,
     git,
     loops,
+    scheduler,
   }),
-  onUnknownSession: (id) =>
-    startSession(id, {
-      shell,
-      defaultCwd: config.defaultCwd,
-      home: homedir(),
-      defaultModel: config.defaultModel,
-      claudeCommand: config.claudeCommand,
-      claudeArgs: config.claudeArgs,
-      hooksFile,
-      binDir: resolve(import.meta.dirname, '..', '..', 'bin', 'shims'),
-      zshDir,
-      store,
-      sessions,
-      resumeOverride,
-      freshStart,
-      claudeSessionId: (workspaceId) => sessionState.get(workspaceId)?.claudeSessionId ?? null,
-      workingDir,
-      log: console.log,
-    }),
+  onUnknownSession: (id) => startSession(id, sessionDeps()),
 });
 
 console.log(`chrome-workspaces helper on ${HOST}:${server.port} for extension ${config.extensionId}`);
+// Once the server is up, since a run it starts may be attached to at once.
+scheduler.start();
 for (const problem of config.problems) console.warn(`config: ${problem}`);
 
 function shutdown(signal: NodeJS.Signals): void {
   const running = sessions.list().filter((session) => !session.exited).length;
   console.log(`stopping on ${signal}, ending ${running} terminal${running === 1 ? '' : 's'}`);
   stopWatching();
+  scheduler.stop();
   loops.close();
   reviews.stop();
   try {

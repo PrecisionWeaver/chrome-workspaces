@@ -70,6 +70,20 @@ describe('parseLoops', () => {
     expect(parseLoops({ name: 'Not a list', steps: ['a'] })).toEqual([]);
   });
 
+  it('reads when a loop starts on its own and where its run goes, and leaves out one where either cannot be read', () => {
+    const loops = parseLoops([
+      { name: 'Triage', steps: ['a'], schedule: { at: '09:00', days: 'weekdays' }, workspace: ' Triage ', cwd: '~/code/app' },
+      { name: 'Plain', steps: ['a'] },
+      { name: 'Bad schedule', steps: ['a'], schedule: { every: '1m' } },
+      { name: 'Bad workspace', steps: ['a'], workspace: '' },
+      { name: 'Bad folder', steps: ['a'], cwd: 7 },
+    ]);
+    expect(loops).toEqual([
+      { name: 'Triage', steps: [{ prompt: 'a', gate: false }], schedule: { at: ['09:00'], days: [1, 2, 3, 4, 5] }, workspace: 'Triage', cwd: '~/code/app' },
+      { name: 'Plain', steps: [{ prompt: 'a', gate: false }] },
+    ]);
+  });
+
   it('finds a loop by name whatever its case', () => {
     expect(findLoop([REVIEW], ' review pr ')).toBe(REVIEW);
     expect(findLoop([REVIEW], 'Ship')).toBeUndefined();
@@ -199,6 +213,7 @@ describe('describing a loop and a run', () => {
         ],
       }),
     ).toBe('2 steps, gates at 1 and 2');
+    expect(loopOutline({ ...REVIEW, schedule: { every: 120 } })).toBe('3 steps, gate at 3, every 2 hours');
   });
 
   it('says where a run is, and places each step', () => {

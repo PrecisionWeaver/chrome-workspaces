@@ -17,6 +17,7 @@ export const CONDUCTOR_BRIEF = [
   '  cw send <workspace> --submit <text>   send it a message',
   '  cw loops                           the loops I have written, with their steps',
   '  cw loop <workspace> <name>         run a loop in it; add --stop, --resume or --approve to steer one',
+  '  cw trigger <loop>                  start a loop where the loops file says, as its schedule would',
   '  cw new <name> [--cwd DIR] [--loop NAME] [--prompt TEXT]   start a workspace; --pr URL for a pull request',
   'A workspace is its id, ticket or name.',
   '',
