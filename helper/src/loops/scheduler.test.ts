@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
 import { LoopScheduler } from './scheduler';
 
@@ -16,6 +17,8 @@ interface World {
   runs: Record<string, LoopRun>;
   workspaces: { id: string; name: string; cwd: string; prompt: string | null }[];
   launched: string[];
+  restarted: [string, string | null][];
+  statuses: Record<string, WorkspaceStatus>;
   logs: string[];
   clock: number;
   max: number;
@@ -30,6 +33,8 @@ function world(loops: Loop[], file = join(mkdtempSync(join(tmpdir(), 'cw-schedul
     runs: {},
     workspaces: [],
     launched: [],
+    restarted: [],
+    statuses: {},
     logs: [],
     clock: START,
     max: 3,
@@ -49,7 +54,7 @@ function world(loops: Loop[], file = join(mkdtempSync(join(tmpdir(), 'cw-schedul
       },
       maxRuns: () => w.max,
       workspaces: {
-        list: () => w.workspaces,
+        list: () => w.workspaces.map((ws) => ({ ...ws, pr: null, ticket: null })),
         create: (input) => {
           const made = { id: `ws-${String(w.workspaces.length).padStart(8, '0')}`, ...input };
           w.workspaces.push(made);
@@ -59,6 +64,8 @@ function world(loops: Loop[], file = join(mkdtempSync(join(tmpdir(), 'cw-schedul
       defaultCwd: () => '/home',
       folder: (path) => (path === '/gone' ? null : path),
       launch: (id) => void w.launched.push(id),
+      restart: (id, prompt) => void w.restarted.push([id, prompt]),
+      status: (id) => w.statuses[id] ?? null,
       now: () => w.clock,
       log: (line) => void w.logs.push(line),
     });
@@ -181,6 +188,52 @@ describe('LoopScheduler: where a run goes', () => {
     const w = world([{ name: 'Careful', steps: [step('post it', true)] }]);
     w.scheduler.trigger('Careful', 'test');
     expect(w.workspaces[0].prompt).toBeNull();
+  });
+});
+
+describe('LoopScheduler: a loop that starts a new conversation each run', () => {
+  const WATCH: Loop = { name: 'Watch', steps: [step('look at what is new since LAST-RUN')], workspace: 'Watcher', fresh: true };
+
+  it('starts the workspace again in a new conversation, on the first step, instead of adding to the one it is on', () => {
+    const w = world([WATCH]);
+    w.workspaces.push({ id: 'ws-0000watc', name: 'Watcher', cwd: '/w', prompt: null });
+    expect(w.scheduler.trigger('Watch', 'test')).toMatchObject({ outcome: 'started', created: false });
+    expect(w.restarted).toEqual([['ws-0000watc', 'look at what is new since LAST-RUN']]);
+    expect(w.launched).toEqual([]);
+    expect(w.runs['ws-0000watc']).toMatchObject({ loop: 'Watch', state: 'running' });
+  });
+
+  it('leaves a workspace whose claude is working or waiting on the person alone', () => {
+    const w = world([WATCH]);
+    w.workspaces.push({ id: 'ws-0000watc', name: 'Watcher', cwd: '/w', prompt: null });
+    w.statuses['ws-0000watc'] = 'working';
+    expect(w.scheduler.trigger('Watch', 'test')).toEqual({ outcome: 'skipped', reason: 'Watcher is working, so it is not started again.' });
+    w.statuses['ws-0000watc'] = 'needs_input';
+    expect(w.scheduler.trigger('Watch', 'test')).toEqual({ outcome: 'skipped', reason: 'Watcher is waiting on you, so it is not started again.' });
+    expect(w.restarted).toEqual([]);
+  });
+
+  it('makes the workspace the first time, as any loop that names one does', () => {
+    const w = world([WATCH]);
+    w.scheduler.trigger('Watch', 'test');
+    expect(w.workspaces.map((ws) => ws.name)).toEqual(['Watcher']);
+    expect(w.launched).toHaveLength(1);
+    expect(w.restarted).toEqual([]);
+  });
+});
+
+describe('LoopScheduler: when a loop last ran', () => {
+  it('is its last start, kept across a restart; before that, when its schedule was added, else a day ago', () => {
+    const w = world([
+      { name: 'Sweep', steps: [step('a')], schedule: { every: 30 } },
+      { name: 'Manual', steps: [step('a')] },
+    ]);
+    expect(w.scheduler.lastRun('Manual')).toBe(new Date(START - 24 * HOUR).toISOString());
+    w.scheduler.tick();
+    expect(w.scheduler.lastRun('sweep')).toBe(new Date(START).toISOString());
+    w.scheduler.recordStart('Manual', '2026-12-10T12:00:00.000Z');
+    w.restart();
+    expect(w.scheduler.lastRun('manual')).toBe('2026-12-10T12:00:00.000Z');
   });
 });
 

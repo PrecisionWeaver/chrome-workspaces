@@ -30,6 +30,8 @@ describe('parseCommand', () => {
     expect(parseCommand(['loop'])).toEqual({ error: 'loop needs a workspace: its id, name or ticket.' });
     expect(parseCommand(['trigger', 'Morning', 'triage'])).toEqual({ command: 'trigger', name: 'Morning triage' });
     expect(parseCommand(['trigger'])).toEqual({ error: 'trigger needs the name of a loop.' });
+    expect(parseCommand(['seen', 'teams', 'a', 'b'])).toEqual({ command: 'seen', key: 'teams', ids: ['a', 'b'] });
+    expect(parseCommand(['seen', 'teams'])).toEqual({ error: 'seen needs a key and at least one id.' });
     expect(parseCommand(['loop', 'PROJ-1'])).toEqual({ error: 'loop needs the name of a loop after the workspace, or --stop, --resume or --approve.' });
     expect(parseCommand(['loop', 'PROJ-1', '--pause'])).toEqual({
       error: 'loop needs the name of a loop after the workspace, or --stop, --resume or --approve.',

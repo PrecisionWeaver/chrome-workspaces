@@ -21,6 +21,8 @@ export interface Loop {
   workspace?: string;
   /** Where a workspace made for a triggered run starts; absent for the default directory. */
   cwd?: string;
+  /** Each triggered run in `workspace` starts a new conversation there, so a loop that runs often does not build one long one. */
+  fresh?: true;
 }
 
 export const MAX_LOOPS = 30;
@@ -45,7 +47,14 @@ export function parseLoops(stored: unknown): Loop[] {
   const result: Loop[] = [];
   for (const raw of stored) {
     if (typeof raw !== 'object' || raw === null) continue;
-    const { name, steps, schedule, workspace, cwd } = raw as { name?: unknown; steps?: unknown; schedule?: unknown; workspace?: unknown; cwd?: unknown };
+    const { name, steps, schedule, workspace, cwd, fresh } = raw as {
+      name?: unknown;
+      steps?: unknown;
+      schedule?: unknown;
+      workspace?: unknown;
+      cwd?: unknown;
+      fresh?: unknown;
+    };
     if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_LOOP_NAME) continue;
     if (!Array.isArray(steps) || steps.length === 0 || steps.length > MAX_LOOP_STEPS) continue;
     const parsed = steps.map(parseStep);
@@ -56,13 +65,14 @@ export function parseLoops(stored: unknown): Loop[] {
     if (when === null) continue;
     const where = optionalText(workspace, MAX_WORKSPACE_NAME);
     const dir = optionalText(cwd, MAX_CWD);
-    if (where === null || dir === null) continue;
+    if (where === null || dir === null || (fresh !== undefined && typeof fresh !== 'boolean')) continue;
     result.push({
       name: name.trim(),
       steps: parsed as LoopStep[],
       ...(when ? { schedule: when } : {}),
       ...(where ? { workspace: where } : {}),
       ...(dir ? { cwd: dir } : {}),
+      ...(fresh === true ? { fresh: true as const } : {}),
     });
   }
   return result.slice(0, MAX_LOOPS);
@@ -97,11 +107,19 @@ export interface LoopRun {
   sentAt: string;
 }
 
-/** A run of `loop`. With `firstSent`, its first step is already on its way, as the first message of a new workspace. */
-export function newRun(loop: Loop, values: PromptValues, now: string, firstSent: boolean): LoopRun {
+/** Fills a standalone `LAST-RUN` with when the loop last started (ISO 8601), so a step can ask only about what is new since. */
+export function fillLastRun(text: string, lastRun: string | null): string {
+  return lastRun ? text.replace(/LAST-RUN(?![\w-])/g, () => lastRun) : text;
+}
+
+/**
+ * A run of `loop`. With `firstSent`, its first step is already on its way, as the first message of a new workspace.
+ * `lastRun` fills `LAST-RUN` in its steps.
+ */
+export function newRun(loop: Loop, values: PromptValues, now: string, firstSent: boolean, lastRun: string | null = null): LoopRun {
   return {
     loop: loop.name,
-    steps: loop.steps.map((step) => ({ prompt: fillPrompt(step.prompt, values), gate: step.gate })),
+    steps: loop.steps.map((step) => ({ prompt: fillLastRun(fillPrompt(step.prompt, values), lastRun), gate: step.gate })),
     sent: firstSent ? 1 : 0,
     state: firstSent ? 'running' : 'ready',
     sentAt: now,

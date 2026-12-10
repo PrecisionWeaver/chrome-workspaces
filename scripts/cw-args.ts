@@ -17,6 +17,7 @@ export type Command =
   | { command: 'loop'; ref: string; action: 'start'; name: string }
   | { command: 'loop'; ref: string; action: 'stop' | 'resume' | 'approve' }
   | { command: 'trigger'; name: string }
+  | { command: 'seen'; key: string; ids: string[] }
   | { command: 'new'; body: CreateBody }
   | { command: 'focus' | 'rm' | 'status' | 'restore'; ref: string }
   | { command: 'wait'; ref: string; timeoutSeconds: number }
@@ -42,6 +43,7 @@ export const usage = [
   '  loop <workspace> <name...>             run a loop in it, from its first step',
   '  loop <workspace> --stop | --resume | --approve   end its run, carry a paused one on, or send the gate step it waits at',
   '  trigger <loop...>                      start a loop where its loops-file entry says, as its schedule would',
+  '  seen <key> <id...>                     print the ids not seen before under key, and remember them',
   '  conductor                              open the workspace that directs the others, reachable from your phone',
   '  rm <workspace>                         end its session and archive it',
   '  archived                               every archived workspace',
@@ -81,6 +83,11 @@ export function parseCommand(argv: readonly string[]): Command {
       const name = rest.join(' ');
       if (!name || name.startsWith('--')) return { error: 'trigger needs the name of a loop.' };
       return { command, name };
+    }
+    case 'seen': {
+      const [key, ...ids] = rest;
+      if (!key || ids.length === 0) return { error: 'seen needs a key and at least one id.' };
+      return { command, key, ids };
     }
     case 'new': {
       const body: CreateBody = {};

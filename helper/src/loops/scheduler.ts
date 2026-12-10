@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { errorMessage } from '../../../shared/protocol/errors';
-import type { Workspace } from '../../../shared/protocol/workspace';
+import type { Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import { findLoop, type Loop, type LoopRun } from '../../../shared/workspaces/loops';
 import { nextAfter } from '../../../shared/workspaces/schedule';
 import type { LoopService } from './engine';
@@ -12,14 +12,14 @@ export type TriggerOutcome =
   | { outcome: 'skipped'; reason: string };
 
 export interface LoopSchedulerOptions {
-  /** Where each scheduled loop's last start is kept, so a helper restart neither repeats one nor forgets it. */
+  /** Where each scheduled loop's last start is kept, and each loop's last run, so a helper restart neither repeats one nor forgets it. */
   file: string;
   loops: () => Loop[];
   engine: Pick<LoopService, 'runs' | 'start' | 'prepare'>;
   /** How many runs may have claude working at once; a trigger past it waits for one to finish. */
   maxRuns: () => number;
   workspaces: {
-    list(): Pick<Workspace, 'id' | 'name'>[];
+    list(): Pick<Workspace, 'id' | 'name' | 'pr' | 'ticket'>[];
     create(input: { name: string; cwd: string; prompt: string | null }): Pick<Workspace, 'id' | 'name'>;
   };
   /** Where a workspace made for a run starts when its loop names no folder. */
@@ -28,6 +28,10 @@ export interface LoopSchedulerOptions {
   folder: (path: string) => string | null;
   /** Starts a workspace's claude when it is not running, so a run goes ahead with no panel open. */
   launch: (id: string) => void;
+  /** Starts a workspace's claude again in a new conversation, on `prompt` as its first message when there is one. */
+  restart: (id: string, prompt: string | null) => void;
+  /** The status claude's hooks report for a workspace. */
+  status: (id: string) => WorkspaceStatus;
   now?: () => number;
   /** How often the schedules are looked at. */
   tickMs?: number;
@@ -37,6 +41,8 @@ export interface LoopSchedulerOptions {
 const TICK_MS = 30_000;
 // A time of day missed by longer than this (the machine was asleep or off) is skipped, not run late.
 const CATCH_UP_MS = 60 * 60_000;
+// What `LAST-RUN` stands for before a loop has ever run, nor been scheduled.
+const FIRST_LOOK_BACK_MS = 24 * 60 * 60_000;
 
 /** A run with claude at work on its steps; one waiting on the person costs nothing, so it does not count against the cap. */
 const working = (run: LoopRun) => run.state === 'ready' || run.state === 'running';
@@ -49,6 +55,7 @@ const working = (run: LoopRun) => run.state === 'ready' || run.state === 'runnin
 export class LoopScheduler {
   private readonly queue: { name: string; by: string }[] = [];
   private readonly since: Record<string, string>;
+  private readonly started: Record<string, string>;
   private readonly now: () => number;
   private timer: NodeJS.Timeout | undefined;
   private draining = false;
@@ -56,7 +63,21 @@ export class LoopScheduler {
 
   constructor(private readonly options: LoopSchedulerOptions) {
     this.now = options.now ?? Date.now;
-    this.since = this.load();
+    const { since, started } = this.load();
+    this.since = since;
+    this.started = started;
+  }
+
+  /** When a loop last started (ISO 8601); before its first run, when its schedule was added, else a day ago. */
+  lastRun(name: string): string {
+    const at = this.started[name.toLowerCase()] ?? this.since[name.toLowerCase()];
+    return at ?? new Date(this.now() - FIRST_LOOK_BACK_MS).toISOString();
+  }
+
+  /** Notes that a run of a loop started, however it was started. */
+  recordStart(name: string, at: string): void {
+    this.started[name.toLowerCase()] = at;
+    this.write();
   }
 
   /** Looks at the schedules now and then every tick. Polled, not timed to the minute, so a machine that slept catches up on waking. */
@@ -176,6 +197,13 @@ export class LoopScheduler {
 
   private run(loop: Loop, by: string): TriggerOutcome {
     const existing = loop.workspace ? this.options.workspaces.list().find((ws) => ws.name.toLowerCase() === loop.workspace?.toLowerCase()) : undefined;
+    if (existing && loop.fresh) {
+      const planned = this.options.engine.prepare(loop.name, { prUrl: existing.pr, ticket: existing.ticket });
+      planned.commit(existing.id);
+      this.options.restart(existing.id, planned.prompt);
+      this.log(`${loop.name} started in ${existing.name}, in a new conversation (${by})`);
+      return { outcome: 'started', workspace: { id: existing.id, name: existing.name }, created: false };
+    }
     if (existing) {
       this.options.engine.start(existing.id, loop.name);
       this.options.launch(existing.id);
@@ -192,12 +220,20 @@ export class LoopScheduler {
     return { outcome: 'started', workspace: { id: workspace.id, name: workspace.name }, created: true };
   }
 
-  /** Why a loop cannot start now: the workspace it goes to is still running a loop. */
+  /**
+   * Why a loop cannot start now: the workspace it goes to is still running a loop, or, for a loop that starts a new
+   * conversation there, claude is in the middle of something the person may be part of.
+   */
   private busy(loop: Loop): string | null {
     if (!loop.workspace) return null;
     const existing = this.options.workspaces.list().find((ws) => ws.name.toLowerCase() === loop.workspace?.toLowerCase());
-    const run = existing ? this.options.engine.runs()[existing.id] : undefined;
-    return existing && run ? `${existing.name} is still running "${run.loop}".` : null;
+    if (!existing) return null;
+    const run = this.options.engine.runs()[existing.id];
+    if (run) return `${existing.name} is still running "${run.loop}".`;
+    const status = this.options.status(existing.id);
+    if (loop.fresh && (status === 'working' || status === 'needs_input'))
+      return `${existing.name} is ${status === 'working' ? 'working' : 'waiting on you'}, so it is not started again.`;
+    return null;
   }
 
   private workingCount(): number {
@@ -214,17 +250,14 @@ export class LoopScheduler {
     this.options.log?.(`loop: ${line}`);
   }
 
-  private load(): Record<string, string> {
-    if (!existsSync(this.options.file)) return {};
+  private load(): { since: Record<string, string>; started: Record<string, string> } {
+    if (!existsSync(this.options.file)) return { since: {}, started: {} };
     try {
-      const { since } = JSON.parse(readFileSync(this.options.file, 'utf8')) as { since?: unknown };
-      if (typeof since !== 'object' || since === null) return {};
-      return Object.fromEntries(
-        Object.entries(since).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && !Number.isNaN(Date.parse(entry[1]))),
-      );
+      const { since, started } = JSON.parse(readFileSync(this.options.file, 'utf8')) as { since?: unknown; started?: unknown };
+      return { since: times(since), started: times(started) };
     } catch (error) {
       this.log(`could not read ${this.options.file}: ${errorMessage(error)}`);
-      return {};
+      return { since: {}, started: {} };
     }
   }
 
@@ -232,9 +265,13 @@ export class LoopScheduler {
   private save(loops: Loop[]): void {
     const kept = new Set(loops.filter((loop) => loop.schedule).map(key));
     for (const name of Object.keys(this.since)) if (!kept.has(name)) delete this.since[name];
+    this.write();
+  }
+
+  private write(): void {
     try {
       const tmp = `${this.options.file}.tmp`;
-      writeFileSync(tmp, JSON.stringify({ since: this.since }, null, 2), { mode: 0o600 });
+      writeFileSync(tmp, JSON.stringify({ since: this.since, started: this.started }, null, 2), { mode: 0o600 });
       renameSync(tmp, this.options.file);
     } catch (error) {
       this.log(`could not save ${this.options.file}: ${errorMessage(error)}`);
@@ -243,6 +280,14 @@ export class LoopScheduler {
 }
 
 const key = (loop: Pick<Loop, 'name'>) => loop.name.toLowerCase();
+
+/** The entries of a stored map that are times. */
+function times(raw: unknown): Record<string, string> {
+  if (typeof raw !== 'object' || raw === null) return {};
+  return Object.fromEntries(
+    Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && !Number.isNaN(Date.parse(entry[1]))),
+  );
+}
 
 const pad = (n: number) => String(n).padStart(2, '0');
 

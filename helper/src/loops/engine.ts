@@ -43,6 +43,10 @@ export interface LoopEngineOptions {
   terminal: (id: string) => { write(data: string): void; readonly exited: boolean } | undefined;
   /** Called after a run starts, moves on or ends. */
   onChange: () => void;
+  /** When a loop last started (ISO 8601), to fill `LAST-RUN` in its steps. */
+  lastRun?: (name: string) => string | null;
+  /** Told when a run of a loop starts, so the next one knows. */
+  onStart?: (name: string, at: string) => void;
   /** How long claude must stay idle before the next step goes. */
   settleMs?: number;
   /** How long after pasting a step Enter is pressed. */
@@ -93,7 +97,9 @@ export class LoopEngine implements LoopService {
     if (!workspace) throw new Error('No such workspace.');
     const running = this.active.get(id);
     if (running) throw new Error(`This workspace is already running the loop "${running.loop}". Stop it first.`);
-    const run = newRun(this.find(name), { prUrl: workspace.pr, ticket: workspace.ticket }, this.stamp(), false);
+    const loop = this.find(name);
+    const run = newRun(loop, { prUrl: workspace.pr, ticket: workspace.ticket }, this.stamp(), false, this.options.lastRun?.(loop.name) ?? null);
+    this.options.onStart?.(loop.name, run.sentAt);
     this.set(id, run);
     this.look(id);
     return run;
@@ -103,11 +109,15 @@ export class LoopEngine implements LoopService {
     const loop = this.find(name);
     // A first message is sent, so a gate cannot be one.
     const first = !loop.steps[0].gate;
-    const run = newRun(loop, values, this.stamp(), first);
+    const run = newRun(loop, values, this.stamp(), first, this.options.lastRun?.(loop.name) ?? null);
     return {
       prompt: first ? run.steps[0].prompt : null,
-      // Stamped again, since making the workspace (a worktree, say) can take a while.
-      commit: (id) => this.set(id, { ...run, sentAt: this.stamp() }),
+      commit: (id) => {
+        // Stamped again, since making the workspace (a worktree, say) can take a while.
+        const at = this.stamp();
+        this.options.onStart?.(loop.name, at);
+        this.set(id, { ...run, sentAt: at });
+      },
     };
   }
 

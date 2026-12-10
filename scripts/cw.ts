@@ -185,6 +185,11 @@ async function main(argv: string[]): Promise<void> {
       else console.log(`Not started: ${result.reason}`);
       break;
     }
+    case 'seen': {
+      const { new: fresh } = (await request('POST', '/seen', { key: parsed.key, ids: parsed.ids })) as { new: string[] };
+      for (const id of fresh) console.log(id);
+      break;
+    }
     case 'rm': {
       const found = await workspace(parsed.ref);
       await request('DELETE', `/workspaces/${found.id}`);

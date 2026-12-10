@@ -10,6 +10,7 @@ import type { ControlHub, ReviewSource } from '../control/hub';
 import type { GitService } from '../git/git';
 import type { LoopService } from '../loops/engine';
 import type { LoopScheduler } from '../loops/scheduler';
+import { MAX_SEEN_ID, MAX_SEEN_IDS, SEEN_KEY, type SeenStore } from '../store/seen-store';
 import { MAX_LOOP_NAME } from '../../../shared/workspaces/loops';
 import { DEFAULT_SCREEN_LINES, KEYS, MAX_KEYS, MAX_SCREEN_LINES } from '../../../shared/sessions/screen';
 import { screenText } from '../pty/screen';
@@ -38,6 +39,7 @@ export interface ApiOptions {
   git: Pick<GitService, 'addWorktree'>;
   loops: LoopService;
   scheduler: Pick<LoopScheduler, 'trigger' | 'upcoming' | 'queued'>;
+  seen: Pick<SeenStore, 'mark'>;
 }
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void;
@@ -132,6 +134,15 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
 
   if (pathname === '/loops' && req.method === 'GET') {
     return { status: 200, body: { loops: inLoops(() => options.loops.list()), next: options.scheduler.upcoming(), queued: options.scheduler.queued() } };
+  }
+
+  if (pathname === '/seen' && req.method === 'POST') {
+    const body = await readJson(req);
+    const { key, ids } = typeof body === 'object' && body !== null ? (body as { key?: unknown; ids?: unknown }) : ({} as { key?: unknown; ids?: unknown });
+    if (typeof key !== 'string' || !SEEN_KEY.test(key)) throw new HttpError(400, 'key is required: letters, digits, dot, dash or underscore, up to 40');
+    if (!Array.isArray(ids) || ids.length > MAX_SEEN_IDS || ids.some((id) => typeof id !== 'string' || !id || id.length > MAX_SEEN_ID))
+      throw new HttpError(400, `ids must be a list of up to ${MAX_SEEN_IDS} ids, each up to ${MAX_SEEN_ID} characters`);
+    return { status: 200, body: { new: options.seen.mark(key, ids as string[]) } };
   }
 
   if (pathname === '/loops/trigger' && req.method === 'POST') {
