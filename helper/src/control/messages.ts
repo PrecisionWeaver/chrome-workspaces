@@ -171,6 +171,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
       return typeof m.id === 'string' && typeof m.branch === 'string' && m.branch.length > 0 && m.branch.length <= 255;
     case 'listCommands':
       return typeof m.id === 'string';
+    case 'ping':
     case 'listPrompts':
     case 'listTemplates':
     case 'listRepos':
