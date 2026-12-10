@@ -15,6 +15,8 @@ export interface StartSessionDeps {
   claudeCommand?: string;
   claudeArgs?: string[];
   hooksFile: string | null;
+  /** The zsh startup files for the shell a workspace is left with. */
+  zshDir?: string | null;
   store: { get(id: string): Workspace | undefined; clearPrompt(id: string): void };
   sessions: { create(spec: SessionSpec): Session };
   /** An earlier conversation picked for a workspace; used by its next start alone. */
@@ -61,6 +63,7 @@ export function startSession(id: string, deps: StartSessionDeps): Session | unde
     command: deps.claudeCommand,
     args: deps.claudeArgs,
     hooksFile: deps.hooksFile,
+    zshDir: deps.zshDir,
   });
   const session = sessions.create(spec);
   deps.log?.(`started ${workspace.name} in ${spec.cwd}${spec.args.join(' ').includes('--resume') ? ', resuming its conversation' : ''}`);

@@ -58,7 +58,7 @@ The toolbar icon shows how many workspaces are waiting for input, and the list h
 
 ## Status
 
-Red dot: `claude` needs input. Green: working. Reported by hooks the helper adds to each workspace's `claude`, so nothing is installed into your Claude settings. A notification that only reports something (a sign-in, a subagent finishing) leaves the status as it was, and so does the idle nudge of a session that has taken no turn yet (a fresh one, or one just emptied with `/clear`). A subagent's own tool calls do not change it either, and a workspace reads as working while a subagent is still running after `claude` has answered.
+Red dot: `claude` needs input. Green: working. Reported by hooks the helper adds to each workspace's `claude`, so nothing is installed into your Claude settings. A `claude` you start yourself in a workspace's terminal, after quitting the first, reports the same way (in zsh). A notification that only reports something (a sign-in, a subagent finishing) leaves the status as it was, and so does the idle nudge of a session that has taken no turn yet (a fresh one, or one just emptied with `/clear`). A subagent's own tool calls do not change it either, and a workspace reads as working while a subagent is still running after `claude` has answered.
 
 ## Updates
 
