@@ -1,0 +1,220 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
+import { LoopScheduler } from './scheduler';
+
+const HOUR = 60 * 60_000;
+const START = new Date(2026, 11, 10, 8, 0).getTime();
+const step = (prompt: string, gate = false) => ({ prompt, gate });
+
+interface World {
+  scheduler: LoopScheduler;
+  file: string;
+  loops: Loop[];
+  runs: Record<string, LoopRun>;
+  workspaces: { id: string; name: string; cwd: string; prompt: string | null }[];
+  launched: string[];
+  logs: string[];
+  clock: number;
+  max: number;
+  /** A fresh scheduler on the same file, as after a helper restart. */
+  restart(): void;
+}
+
+function world(loops: Loop[], file = join(mkdtempSync(join(tmpdir(), 'cw-schedule-')), 'loop-schedule.json')): World {
+  const w = {
+    file,
+    loops,
+    runs: {},
+    workspaces: [],
+    launched: [],
+    logs: [],
+    clock: START,
+    max: 3,
+  } as unknown as World;
+  const run = (name: string, state: LoopRun['state']): LoopRun => ({ loop: name, steps: [step('x')], sent: state === 'ready' ? 0 : 1, state, sentAt: '' });
+  w.restart = () => {
+    w.scheduler = new LoopScheduler({
+      file,
+      loops: () => w.loops,
+      engine: {
+        runs: () => w.runs,
+        start: (id, name) => (w.runs[id] = run(name, 'ready')),
+        prepare: (name) => {
+          const loop = w.loops.find((l) => l.name === name) as Loop;
+          return { prompt: loop.steps[0].gate ? null : loop.steps[0].prompt, commit: (id) => void (w.runs[id] = run(name, 'running')) };
+        },
+      },
+      maxRuns: () => w.max,
+      workspaces: {
+        list: () => w.workspaces,
+        create: (input) => {
+          const made = { id: `ws-${String(w.workspaces.length).padStart(8, '0')}`, ...input };
+          w.workspaces.push(made);
+          return made;
+        },
+      },
+      defaultCwd: () => '/home',
+      folder: (path) => (path === '/gone' ? null : path),
+      launch: (id) => void w.launched.push(id),
+      now: () => w.clock,
+      log: (line) => void w.logs.push(line),
+    });
+  };
+  w.restart();
+  return w;
+}
+
+describe('LoopScheduler: schedules', () => {
+  it('counts a schedule from when it is first seen, then starts its loop in a new workspace each time it comes round', () => {
+    const w = world([{ name: 'Sweep', steps: [step('look at the queue')], schedule: { every: 120 } }]);
+    w.scheduler.tick();
+    expect(w.workspaces).toEqual([]);
+    w.clock += 2 * HOUR - 1000;
+    w.scheduler.tick();
+    expect(w.workspaces).toEqual([]);
+    w.clock += 1000;
+    w.scheduler.tick();
+    expect(w.workspaces).toEqual([{ id: 'ws-00000000', name: 'Sweep 12/10 10:00', cwd: '/home', prompt: 'look at the queue' }]);
+    expect(w.launched).toEqual(['ws-00000000']);
+    expect(w.runs['ws-00000000']).toMatchObject({ loop: 'Sweep', state: 'running' });
+  });
+
+  it('neither repeats nor forgets a start across a restart', () => {
+    const w = world([{ name: 'Sweep', steps: [step('a')], schedule: { every: 120 } }]);
+    w.scheduler.tick();
+    w.clock += 2 * HOUR;
+    w.scheduler.tick();
+    w.restart();
+    w.clock += 60_000;
+    w.scheduler.tick();
+    expect(w.workspaces).toHaveLength(1);
+    w.clock += 2 * HOUR;
+    w.restart();
+    w.scheduler.tick();
+    expect(w.workspaces).toHaveLength(2);
+  });
+
+  it('runs a time of day missed by under an hour, and skips one missed by longer', () => {
+    const w = world([{ name: 'Standup', steps: [step('a')], schedule: { at: ['09:00'], days: [0, 1, 2, 3, 4, 5, 6] } }]);
+    w.scheduler.tick();
+    // Asleep through 09:00, awake at 09:40.
+    w.clock = new Date(2026, 11, 10, 9, 40).getTime();
+    w.scheduler.tick();
+    expect(w.workspaces).toHaveLength(1);
+    // Asleep through the next 09:00 until the afternoon.
+    w.clock = new Date(2026, 11, 11, 13, 0).getTime();
+    w.scheduler.tick();
+    expect(w.workspaces).toHaveLength(1);
+    expect(w.logs.at(-1)).toContain('Standup missed');
+    w.clock = new Date(2026, 11, 12, 9, 0).getTime();
+    w.scheduler.tick();
+    expect(w.workspaces).toHaveLength(2);
+  });
+
+  it('says when it next starts each scheduled loop', () => {
+    const w = world([
+      { name: 'Sweep', steps: [step('a')], schedule: { every: 30 } },
+      { name: 'Manual', steps: [step('a')] },
+    ]);
+    w.scheduler.tick();
+    expect(w.scheduler.upcoming()).toEqual({ Sweep: new Date(START + 30 * 60_000).toISOString() });
+  });
+
+  it('says once that the loops file cannot be read, and carries on once it can', () => {
+    const w = world([{ name: 'Sweep', steps: [step('a')], schedule: { every: 30 } }]);
+    const loops = w.loops;
+    w.restart();
+    Object.defineProperty(w, 'loops', {
+      get: () => {
+        throw new Error('cannot read loops.json');
+      },
+      configurable: true,
+    });
+    w.scheduler.tick();
+    w.scheduler.tick();
+    expect(w.logs.filter((line) => line.includes('cannot read'))).toEqual(['loop: schedules are not running: cannot read loops.json']);
+    Object.defineProperty(w, 'loops', { value: loops, writable: true, configurable: true });
+    w.scheduler.tick();
+    expect(w.scheduler.upcoming()).toHaveProperty('Sweep');
+  });
+
+  it('ignores a schedule file it cannot read', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'cw-schedule-')), 'loop-schedule.json');
+    writeFileSync(file, '{ not json');
+    const w = world([{ name: 'Sweep', steps: [step('a')], schedule: { every: 30 } }], file);
+    w.scheduler.tick();
+    expect(w.workspaces).toEqual([]);
+    expect(w.logs[0]).toContain('could not read');
+  });
+});
+
+describe('LoopScheduler: where a run goes', () => {
+  it('runs in the workspace the loop names, making it once when none has that name', () => {
+    const w = world([{ name: 'Triage', steps: [step('a')], workspace: 'Inbox', cwd: '/code' }]);
+    expect(w.scheduler.trigger('triage', 'test')).toMatchObject({ outcome: 'started', created: true, workspace: { name: 'Inbox' } });
+    expect(w.workspaces).toEqual([{ id: 'ws-00000000', name: 'Inbox', cwd: '/code', prompt: 'a' }]);
+    delete w.runs['ws-00000000'];
+    expect(w.scheduler.trigger('Triage', 'test')).toMatchObject({ outcome: 'started', created: false, workspace: { id: 'ws-00000000' } });
+    expect(w.workspaces).toHaveLength(1);
+    expect(w.runs['ws-00000000']).toMatchObject({ loop: 'Triage', state: 'ready' });
+    expect(w.launched).toEqual(['ws-00000000', 'ws-00000000']);
+  });
+
+  it('skips a trigger while the workspace it goes to is still running a loop', () => {
+    const w = world([{ name: 'Triage', steps: [step('a')], workspace: 'Inbox' }]);
+    w.scheduler.trigger('Triage', 'test');
+    expect(w.scheduler.trigger('Triage', 'test')).toEqual({ outcome: 'skipped', reason: 'Inbox is still running "Triage".' });
+  });
+
+  it('refuses a loop that does not exist, or whose folder is gone, and makes nothing', () => {
+    const w = world([{ name: 'Lost', steps: [step('a')], cwd: '/gone' }]);
+    expect(() => w.scheduler.trigger('Ship', 'test')).toThrow('No loop is called "Ship".');
+    expect(() => w.scheduler.trigger('Lost', 'test')).toThrow('/gone is not a folder');
+    expect(w.workspaces).toEqual([]);
+    expect(w.launched).toEqual([]);
+  });
+
+  it('leaves a loop that opens on a gate to paste its first step once claude is up', () => {
+    const w = world([{ name: 'Careful', steps: [step('post it', true)] }]);
+    w.scheduler.trigger('Careful', 'test');
+    expect(w.workspaces[0].prompt).toBeNull();
+  });
+});
+
+describe('LoopScheduler: the cap', () => {
+  it('queues a trigger while the cap of working runs is reached, and starts it once one stops working', () => {
+    const w = world([
+      { name: 'A', steps: [step('a')] },
+      { name: 'B', steps: [step('b')] },
+    ]);
+    w.max = 1;
+    expect(w.scheduler.trigger('A', 'test')).toMatchObject({ outcome: 'started' });
+    expect(w.scheduler.trigger('B', 'test')).toEqual({ outcome: 'queued', position: 1 });
+    expect(w.scheduler.trigger('b', 'test')).toEqual({ outcome: 'skipped', reason: '"B" is already waiting for a run to finish.' });
+    w.scheduler.check();
+    expect(w.workspaces).toHaveLength(1);
+    // A run waiting at a gate has claude idle, so it makes room.
+    w.runs['ws-00000000'] = { ...w.runs['ws-00000000'], state: 'gate' };
+    w.scheduler.check();
+    expect(w.workspaces.map((ws) => ws.name)).toEqual(['A 12/10 08:00', 'B 12/10 08:00']);
+    expect(w.scheduler.queued()).toEqual([]);
+  });
+
+  it('drops a queued loop that has since gone from the file', () => {
+    const w = world([
+      { name: 'A', steps: [step('a')] },
+      { name: 'B', steps: [step('b')] },
+    ]);
+    w.max = 1;
+    w.scheduler.trigger('A', 'test');
+    w.scheduler.trigger('B', 'test');
+    w.loops = [w.loops[0]];
+    delete w.runs['ws-00000000'];
+    w.scheduler.check();
+    expect(w.workspaces).toHaveLength(1);
+    expect(w.logs.at(-1)).toBe('loop: B did not start: No loop is called "B".');
+  });
+});

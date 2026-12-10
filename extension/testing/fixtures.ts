@@ -162,6 +162,7 @@ export function makeSnapshot(overrides: Partial<SystemSnapshot> = {}): SystemSna
       promptsFiles: [],
       templatesFile: null,
       loopsFile: '/Users/me/.chrome-workspaces/loops.json',
+      maxLoopRuns: 3,
       defaultModel: null,
       claudeCommand: 'claude',
       claudeArgs: [],

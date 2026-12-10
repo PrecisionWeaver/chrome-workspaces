@@ -253,7 +253,35 @@ describe('HTTP API: loops', () => {
 
   it('lists the loops in the loops file', async () => {
     h.loopsFile.push(REVIEW);
-    expect(await (await call('/loops')).json()).toEqual({ loops: [REVIEW] });
+    expect(await (await call('/loops')).json()).toEqual({ loops: [REVIEW], next: {}, queued: [] });
+  });
+
+  it('starts a loop on a trigger in a new workspace, its claude started with no panel open', async () => {
+    h.loopsFile.push({ name: 'Triage', steps: [{ prompt: 'look at new issues', gate: false }], cwd: '/tmp' });
+    const res = await call('/loops/trigger', { method: 'POST', body: { name: 'triage' } });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { outcome: string; created: boolean; workspace: { id: string } };
+    expect(body).toMatchObject({ outcome: 'started', created: true });
+    expect(h.store.get(body.workspace.id)).toMatchObject({ cwd: '/tmp', prompt: 'look at new issues' });
+    expect(h.loops.get(body.workspace.id)).toMatchObject({ loop: 'Triage', sent: 1, state: 'running' });
+    expect(h.launched).toEqual([body.workspace.id]);
+  });
+
+  it('queues a trigger past the cap, skips one already in hand, and refuses a loop that does not exist', async () => {
+    h.maxLoopRuns = 1;
+    h.loopsFile.push({ name: 'A', steps: [{ prompt: 'a', gate: false }] }, { name: 'B', steps: [{ prompt: 'b', gate: false }] });
+    expect((await call('/loops/trigger', { method: 'POST', body: { name: 'A' } })).status).toBe(201);
+    const queued = await call('/loops/trigger', { method: 'POST', body: { name: 'B' } });
+    expect(queued.status).toBe(202);
+    expect(await queued.json()).toEqual({ outcome: 'queued', position: 1 });
+    const again = await call('/loops/trigger', { method: 'POST', body: { name: 'B' } });
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ outcome: 'skipped', reason: '"B" is already waiting for a run to finish.' });
+    expect(((await (await call('/loops')).json()) as { queued: string[] }).queued).toEqual(['B']);
+    const missing = await call('/loops/trigger', { method: 'POST', body: { name: 'C' } });
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toEqual({ error: 'No loop is called "C".' });
+    expect((await call('/loops/trigger', { method: 'POST', body: {} })).status).toBe(400);
   });
 
   it('creates a workspace that starts on the first step of a loop, filled in from its ticket', async () => {

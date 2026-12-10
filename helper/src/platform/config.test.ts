@@ -16,6 +16,7 @@ describe('parseConfig', () => {
       promptsFiles: [],
       templatesFile: null,
       loopsFile: join(homedir(), '.chrome-workspaces/loops.json'),
+      maxLoopRuns: 3,
       claudeArgs: [],
       defaultModel: null,
       problems: [],
@@ -67,6 +68,15 @@ describe('parseConfig', () => {
       'claudeArgs entry 7 is ignored.',
     ]);
     expect(parse({ claudeArgs: '--verbose' })).toMatchObject({ claudeArgs: [], problems: ['claudeArgs must be a list.'] });
+  });
+
+  it('caps loop runs at a whole number from 1 to 20, and says so when the value is not one', () => {
+    expect(parse({ maxLoopRuns: 5 }).maxLoopRuns).toBe(5);
+    for (const bad of [0, 21, 2.5, '4'])
+      expect(parse({ maxLoopRuns: bad }), String(bad)).toMatchObject({
+        maxLoopRuns: 3,
+        problems: ['maxLoopRuns must be a whole number from 1 to 20, so 3 is used.'],
+      });
   });
 
   it('drops repo names that are not plain owner/name, since they reach a gh command line', () => {

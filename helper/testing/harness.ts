@@ -13,6 +13,7 @@ import { readActivity } from '../src/claude/activity';
 import { type AdminService, createAdmin } from '../src/admin/admin';
 import { ControlHub } from '../src/control/hub';
 import { LoopEngine } from '../src/loops/engine';
+import { LoopScheduler } from '../src/loops/scheduler';
 import { createGitService } from '../src/git/git';
 import { readProcesses, subtree } from '../src/platform/system';
 import { HistoryStore } from '../src/store/history';
@@ -48,6 +49,12 @@ export interface Harness {
   loopsFile: Loop[];
   /** The engine, with no settling time, so a test can move a run on by calling `check`. */
   loops: LoopEngine;
+  /** Starts loops on a trigger; nothing ticks it, so a test calls `tick`. */
+  scheduler: LoopScheduler;
+  /** Workspaces whose claude the scheduler asked to start. */
+  launched: string[];
+  /** How many runs may work at once; tests set it. */
+  maxLoopRuns: number;
   repoDirs: Record<string, string>;
   repos: Repo[];
   /** Where each workspace's claude reports working, by workspace id. */
@@ -104,6 +111,8 @@ export async function startHarness(): Promise<Harness> {
     teamTemplates: [] as Template[],
     templatesError: null as string | null,
     loopsFile: [] as Loop[],
+    launched: [] as string[],
+    maxLoopRuns: 3,
     repoDirs: {} as Record<string, string>,
     repos: [] as Repo[],
     workingDirs: {} as Record<string, string>,
@@ -166,6 +175,7 @@ export async function startHarness(): Promise<Harness> {
       promptsFiles: ['/team/prompts.md'],
       templatesFile: '/team/templates.json',
       loopsFile: '/team/loops.json',
+      maxLoopRuns: 3,
       claudeArgs: ['--permission-mode', 'acceptEdits'],
       problems: fakes.configProblems,
     },
@@ -199,9 +209,22 @@ export async function startHarness(): Promise<Harness> {
     status: (id) => fakes.statuses[id] ?? null,
     activity: (id) => (fakes.activityFiles[id] ? readActivity(fakes.activityFiles[id]) : null),
     terminal: (id) => sessions.get(id),
-    onChange: () => control.broadcastLoops(),
+    onChange: () => {
+      control.broadcastLoops();
+      scheduler?.check();
+    },
     settleMs: 0,
     submitDelayMs: 0,
+  });
+  const scheduler: LoopScheduler = new LoopScheduler({
+    file: join(dir, 'loop-schedule.json'),
+    loops: () => fakes.loopsFile,
+    engine: loops,
+    maxRuns: () => fakes.maxLoopRuns,
+    workspaces: store,
+    defaultCwd: () => defaultCwd,
+    folder: (path) => (path === '/nowhere' ? null : path),
+    launch: (id) => void fakes.launched.push(id),
   });
   const control = new ControlHub({
     store,
@@ -253,7 +276,22 @@ export async function startHarness(): Promise<Harness> {
     auth,
     sessions,
     control,
-    api: createApi({ auth, store, control, sessions, defaultCwd, statuses, waiting, history, waitPollMs: 10, reviews, repoDirs: fakes.repoDirs, git, loops }),
+    api: createApi({
+      auth,
+      store,
+      control,
+      sessions,
+      defaultCwd,
+      statuses,
+      waiting,
+      history,
+      waitPollMs: 10,
+      reviews,
+      repoDirs: fakes.repoDirs,
+      git,
+      loops,
+      scheduler,
+    }),
   });
   return Object.assign(fakes, {
     server,
@@ -263,6 +301,7 @@ export async function startHarness(): Promise<Harness> {
     control,
     history,
     loops,
+    scheduler,
     defaultCwd,
     url: (path: string) => `http://127.0.0.1:${server.port}${path}`,
     close: async () => {

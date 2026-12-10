@@ -164,6 +164,7 @@ export async function buildSnapshot(context: SnapshotContext, extra: { reviews: 
       promptsFiles: config.promptsFiles,
       templatesFile: config.templatesFile,
       loopsFile: config.loopsFile,
+      maxLoopRuns: config.maxLoopRuns,
       defaultModel: config.defaultModel,
       claudeCommand: config.claudeCommand,
       claudeArgs: config.claudeArgs,

@@ -3,6 +3,7 @@ import { MAX_PROMPT_LENGTH } from '../protocol/protocol';
 import { type ActivityItem, SYSTEM_PROMPT_LABELS } from '../sessions/activity';
 import { oneLine } from '../sessions/timeline';
 import { fillPrompt, type PromptValues } from './prompts';
+import { describeSchedule, type LoopSchedule, parseSchedule } from './schedule';
 
 /** One message of a loop. A gate is pasted and left for the person to send; any other step is sent for them. */
 export interface LoopStep {
@@ -14,11 +15,19 @@ export interface LoopStep {
 export interface Loop {
   name: string;
   steps: LoopStep[];
+  /** When the loop starts on its own; absent for one that runs only when asked. */
+  schedule?: LoopSchedule;
+  /** The workspace a triggered run goes to, by name, made when none has it; absent for a new workspace each time. */
+  workspace?: string;
+  /** Where a workspace made for a triggered run starts; absent for the default directory. */
+  cwd?: string;
 }
 
 export const MAX_LOOPS = 30;
 export const MAX_LOOP_STEPS = 20;
 export const MAX_LOOP_NAME = 60;
+export const MAX_WORKSPACE_NAME = 80;
+const MAX_CWD = 1024;
 
 function parseStep(raw: unknown): LoopStep | null {
   // A step with nothing to decide can be written as its text alone.
@@ -36,15 +45,33 @@ export function parseLoops(stored: unknown): Loop[] {
   const result: Loop[] = [];
   for (const raw of stored) {
     if (typeof raw !== 'object' || raw === null) continue;
-    const { name, steps } = raw as { name?: unknown; steps?: unknown };
+    const { name, steps, schedule, workspace, cwd } = raw as { name?: unknown; steps?: unknown; schedule?: unknown; workspace?: unknown; cwd?: unknown };
     if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_LOOP_NAME) continue;
     if (!Array.isArray(steps) || steps.length === 0 || steps.length > MAX_LOOP_STEPS) continue;
     const parsed = steps.map(parseStep);
     if (parsed.some((step) => step === null)) continue;
     if (result.some((loop) => loop.name.toLowerCase() === name.trim().toLowerCase())) continue;
-    result.push({ name: name.trim(), steps: parsed as LoopStep[] });
+    // A loop whose trigger settings cannot be read is left out too: it would start at the wrong time, or in the wrong place.
+    const when = parseSchedule(schedule);
+    if (when === null) continue;
+    const where = optionalText(workspace, MAX_WORKSPACE_NAME);
+    const dir = optionalText(cwd, MAX_CWD);
+    if (where === null || dir === null) continue;
+    result.push({
+      name: name.trim(),
+      steps: parsed as LoopStep[],
+      ...(when ? { schedule: when } : {}),
+      ...(where ? { workspace: where } : {}),
+      ...(dir ? { cwd: dir } : {}),
+    });
   }
   return result.slice(0, MAX_LOOPS);
+}
+
+/** Text that may be left out: undefined when it is, null when it is there but not usable. */
+function optionalText(raw: unknown, max: number): string | null | undefined {
+  if (raw === undefined) return undefined;
+  return typeof raw === 'string' && raw.trim() && raw.trim().length <= max ? raw.trim() : null;
 }
 
 /** The loop a person named, case ignored. */
@@ -141,12 +168,12 @@ export function describeRunWait(run: LoopRun): string | null {
   return null;
 }
 
-/** A loop in a few words: how many steps, and where it stops for the person. */
-export function loopOutline(loop: Pick<Loop, 'steps'>): string {
+/** A loop in a few words: how many steps, where it stops for the person, and when it starts on its own. */
+export function loopOutline(loop: Pick<Loop, 'steps' | 'schedule'>): string {
   const count = `${loop.steps.length} step${loop.steps.length === 1 ? '' : 's'}`;
   const gates = loop.steps.flatMap((step, index) => (step.gate ? [index + 1] : []));
-  if (gates.length === 0) return `${count}, no gate`;
-  return `${count}, ${gates.length === 1 ? 'gate' : 'gates'} at ${gates.join(' and ')}`;
+  const stops = gates.length === 0 ? 'no gate' : `${gates.length === 1 ? 'gate' : 'gates'} at ${gates.join(' and ')}`;
+  return `${count}, ${stops}${loop.schedule ? `, ${describeSchedule(loop.schedule)}` : ''}`;
 }
 
 /** Where a run is, in a line, for the strip above the terminal. */

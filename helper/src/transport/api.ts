@@ -9,6 +9,7 @@ import { asPaste, MAX_PASTE_LENGTH } from '../pty/paste';
 import type { ControlHub, ReviewSource } from '../control/hub';
 import type { GitService } from '../git/git';
 import type { LoopService } from '../loops/engine';
+import type { LoopScheduler } from '../loops/scheduler';
 import { MAX_LOOP_NAME } from '../../../shared/workspaces/loops';
 import { DEFAULT_SCREEN_LINES, KEYS, MAX_KEYS, MAX_SCREEN_LINES } from '../../../shared/sessions/screen';
 import { screenText } from '../pty/screen';
@@ -36,6 +37,7 @@ export interface ApiOptions {
   repoDirs: Record<string, string>;
   git: Pick<GitService, 'addWorktree'>;
   loops: LoopService;
+  scheduler: Pick<LoopScheduler, 'trigger' | 'upcoming' | 'queued'>;
 }
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void;
@@ -129,7 +131,16 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
   }
 
   if (pathname === '/loops' && req.method === 'GET') {
-    return { status: 200, body: { loops: inLoops(() => options.loops.list()) } };
+    return { status: 200, body: { loops: inLoops(() => options.loops.list()), next: options.scheduler.upcoming(), queued: options.scheduler.queued() } };
+  }
+
+  if (pathname === '/loops/trigger' && req.method === 'POST') {
+    const body = await readJson(req);
+    const name = typeof body === 'object' && body !== null ? (body as { name?: unknown }).name : undefined;
+    if (typeof name !== 'string' || !name.trim() || name.length > MAX_LOOP_NAME) throw new HttpError(400, 'name is required: the loop to start');
+    const result = inLoops(() => options.scheduler.trigger(name, 'API'));
+    // Skipped is an answer, not a failure: the loop is already in hand.
+    return { status: result.outcome === 'started' ? 201 : result.outcome === 'queued' ? 202 : 200, body: result };
   }
 
   const loop = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/loop$/);

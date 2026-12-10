@@ -48,6 +48,7 @@ export function configCard(s: SystemSnapshot, onEdit: () => void): HTMLElement {
     ...(config.promptsFiles.length ? [row('Team prompts', mono(config.promptsFiles.join('\n')))] : []),
     ...(config.templatesFile ? [row('Team templates', mono(config.templatesFile))] : []),
     row('Loops', mono(config.loopsFile)),
+    row('Loop runs at once', String(config.maxLoopRuns)),
     row('Repo folders', mono(config.repoRoots.join('\n') || 'none')),
     row('Repo directories', mono(map(config.repoDirs))),
     row('Watched repos', mono(config.watchRepos.join('\n') || 'none')),
