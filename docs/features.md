@@ -104,7 +104,7 @@ Give the watcher's folder a `.claude/settings.json` that allows exactly those co
 }
 ```
 
-Open the watcher's workspace once and accept the folder trust prompt. Its Claude needs `cw` on the `PATH` (see [setup](setup.md#scripting-workspaces)).
+Keep the watcher's folder under your home directory, open its workspace once, and accept the folder trust prompt. In a temporary folder (`/tmp`) Claude asks again on every run, and an unattended run waits on it. Its Claude needs `cw` on the `PATH` (see [setup](setup.md#scripting-workspaces)).
 
 - **Anyone who can post in the channel writes into the watcher's prompt.** Name each loop it may start in the allow list rather than `cw trigger:*`, and keep the loops it starts to work you would be fine with anyone asking for. The post itself is not passed to the loop it starts.
 - Use `chat_message_search`. `teams_list_channel_messages` and `teams_list_teams` read channels directly but need an admin to consent to the connector's Teams permissions, which many organizations have not done. Search sees what your account sees, chats included, so say which channel to keep.
