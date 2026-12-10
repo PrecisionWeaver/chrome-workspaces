@@ -314,3 +314,65 @@
   flex-direction: column;
   gap: 8px;
 }
+
+/* The Loops button carries a dot while a run is under way. */
+#loops-open {
+  position: relative;
+}
+
+#loops-open.running::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--working);
+  box-shadow: 0 0 0 2px var(--list-bg);
+}
+
+/* The refresh button sits at the far end of the bar, as in Settings. */
+#loops-refresh {
+  margin-left: auto;
+}
+
+.loop-card-head .loop-toggle {
+  margin-left: auto;
+}
+
+.loop-card.off > :not(.loop-card-head):not(.settings-actions),
+.loop-card.off .loop-card-head h3,
+.loop-card.off .loop-outline {
+  opacity: 0.55;
+}
+
+.loop-runs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.loop-run {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--working);
+  border-radius: var(--radius);
+  font-size: 12px;
+}
+
+.loop-run.gate,
+.loop-run.paused {
+  border-left-color: var(--needs-input);
+}
+
+.loop-run-text {
+  flex: 1;
+  min-width: 0;
+}

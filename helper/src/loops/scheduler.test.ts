@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
-import { LoopScheduler } from './scheduler';
+import { BY_HAND, LoopScheduler } from './scheduler';
 
 const HOUR = 60 * 60_000;
 const START = new Date(2026, 11, 10, 8, 0).getTime();
@@ -93,6 +93,25 @@ describe('LoopScheduler: schedules', () => {
     expect(w.workspaces).toEqual([{ id: 'ws-00000000', name: 'Sweep 12/10 10:00', cwd: '/home', prompt: 'look at the queue' }]);
     expect(w.launched).toEqual(['ws-00000000']);
     expect(w.runs['ws-00000000']).toMatchObject({ loop: 'Sweep', state: 'running' });
+  });
+
+  it('starts a loop that is turned off only by hand, and lets its turns pass so turning it on starts nothing at once', () => {
+    const w = world([{ name: 'Sweep', steps: [step('a')], schedule: { every: 120 }, enabled: false }]);
+    w.scheduler.tick();
+    w.clock += 2 * HOUR;
+    w.scheduler.tick();
+    expect(w.workspaces).toEqual([]);
+    expect(w.scheduler.upcoming()).toEqual({});
+    expect(w.scheduler.trigger('Sweep', 'API')).toEqual({ outcome: 'skipped', reason: '"Sweep" is turned off.' });
+    expect(w.scheduler.trigger('Sweep', 'API', 'https://github.com/acme/shop/pull/1')).toEqual({ outcome: 'skipped', reason: '"Sweep" is turned off.' });
+    expect(w.scheduler.trigger('Sweep', BY_HAND)).toMatchObject({ outcome: 'started' });
+    w.loops = [{ ...w.loops[0], enabled: undefined }];
+    w.clock += 60_000;
+    w.scheduler.tick();
+    expect(w.workspaces).toHaveLength(1);
+    w.clock += 2 * HOUR;
+    w.scheduler.tick();
+    expect(w.workspaces).toHaveLength(2);
   });
 
   it('neither repeats nor forgets a start across a restart', () => {

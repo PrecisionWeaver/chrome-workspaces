@@ -23,6 +23,8 @@ export interface Loop {
   cwd?: string;
   /** Each triggered run in `workspace` starts a new conversation there, so a loop that runs often does not build one long one. */
   fresh?: true;
+  /** Turned off: neither its schedule nor `cw trigger` starts it, only a start by hand. */
+  enabled?: false;
 }
 
 export const MAX_LOOPS = 30;
@@ -47,13 +49,14 @@ export function parseLoops(stored: unknown): Loop[] {
   const result: Loop[] = [];
   for (const raw of stored) {
     if (typeof raw !== 'object' || raw === null) continue;
-    const { name, steps, schedule, workspace, cwd, fresh } = raw as {
+    const { name, steps, schedule, workspace, cwd, fresh, enabled } = raw as {
       name?: unknown;
       steps?: unknown;
       schedule?: unknown;
       workspace?: unknown;
       cwd?: unknown;
       fresh?: unknown;
+      enabled?: unknown;
     };
     if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_LOOP_NAME) continue;
     if (!Array.isArray(steps) || steps.length === 0 || steps.length > MAX_LOOP_STEPS) continue;
@@ -65,7 +68,8 @@ export function parseLoops(stored: unknown): Loop[] {
     if (when === null) continue;
     const where = optionalText(workspace, MAX_WORKSPACE_NAME);
     const dir = optionalText(cwd, MAX_CWD);
-    if (where === null || dir === null || (fresh !== undefined && typeof fresh !== 'boolean')) continue;
+    if (where === null || dir === null || (fresh !== undefined && typeof fresh !== 'boolean') || (enabled !== undefined && typeof enabled !== 'boolean'))
+      continue;
     result.push({
       name: name.trim(),
       steps: parsed as LoopStep[],
@@ -73,6 +77,7 @@ export function parseLoops(stored: unknown): Loop[] {
       ...(where ? { workspace: where } : {}),
       ...(dir ? { cwd: dir } : {}),
       ...(fresh === true ? { fresh: true as const } : {}),
+      ...(enabled === false ? { enabled: false as const } : {}),
     });
   }
   return result.slice(0, MAX_LOOPS);

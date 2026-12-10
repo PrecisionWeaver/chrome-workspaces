@@ -22,7 +22,7 @@ export interface MessageViews {
   >;
   activity: Pick<ActivitySection, 'setActivity'>;
   workspaceList: Pick<WorkspaceList, 'render' | 'showSessions'>;
-  loopsView: Pick<LoopsView, 'setEdit' | 'setResult'>;
+  loopsView: Pick<LoopsView, 'setEdit' | 'setResult' | 'setRuns'>;
 }
 
 export interface MessageHandlerOptions {
@@ -53,6 +53,7 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
     if (message.type === 'loopsResult') loopsView.setResult(message);
     if (message.type === 'loopRuns') {
       state.loopRuns = message.runs;
+      loopsView.setRuns();
       render();
     }
     // A prompt pasted from the palette shows in the terminal; only a failure needs saying.

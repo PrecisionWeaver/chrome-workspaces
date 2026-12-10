@@ -138,6 +138,14 @@ const settings = createSettingsView({
 });
 const loopsView = createLoopsView({
   send,
+  runs: () => state.loopRuns,
+  workspaceName: (id) => state.workspaces.find((ws) => ws.id === id)?.name ?? null,
+  open: (id) => {
+    const ws = state.workspaces.find((other) => other.id === id);
+    if (!ws) return;
+    loopsView.close();
+    openWorkspace(ws);
+  },
   onToggle() {
     if (loopsView.isOpen) closeOthers(loopsView);
     render();

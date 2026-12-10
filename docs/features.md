@@ -47,7 +47,7 @@ The steps of a loop are the only text the helper ever submits for you besides a 
 
 ### The Loops view
 
-Every loop in the file, as a card: its steps (a gate marked **waits for you**), where its runs go, and when it next starts on its own. From a card:
+Every loop in the file, as a card: its steps (a gate marked **waits for you**), where its runs go, and when it next starts on its own. From a card: The **On** switch on each card turns the loop off or on. While a loop runs, its card lists each run: the workspace and the step it is on, with **Open** (to the workspace, whose strip above the terminal stops, resumes and shows the run), **Resume** for a paused run, and **Stop**. The Loops button at the top of the list has a dot while any run is under way.
 
 - **Run now** starts it where its entry says, as its schedule or `cw trigger` would, and says where it went.
 - **Edit** and **Duplicate** open a form: the name, the steps (add, remove, move up and down, and **Wait for me** to make one a gate), when it starts on its own (only when started, every so many minutes, hours or days, or at set times on chosen days), the workspace its runs go to, the folder a workspace made for it starts in, and **New conversation each run**. What would keep the helper from reading the loop is listed under the form, and **Save** stays off until there is nothing.
@@ -79,6 +79,7 @@ A loop can also start on its own. Give it a `schedule`, and say where its runs g
 - `workspace` names the workspace a run goes to; the first run makes it if no workspace has that name, and later runs reuse it. Without it, each run gets a new workspace named after the loop and the time.
 - `cwd` is where a workspace made for a run starts; the default directory if left out.
 - `fresh: true` starts each run in `workspace` as a new conversation, so a loop that runs every few minutes does not build one long one. Such a run is skipped while that workspace's Claude is working or waiting on you.
+- `"enabled": false` turns a loop off: its schedule and `cw trigger` (a watcher included) do not start it, and a start it misses while off is not made up when it is turned on again. You can still start it by hand.
 - `LAST-RUN` in a step is filled with when the loop last started (ISO 8601 time); before its first run, when its schedule was added, or a day back.
 
 `cw trigger <loop>` (or `POST /loops/trigger`) starts a loop the same way, by hand or from anything that can run a command or call the API. `cw trigger <loop> --pr <link>` (`"pr"` in the API) starts it for a pull request instead: in a new workspace named for it (`pec-platform#4260`), in the folder [`repoDirs`](configuration.md) maps its repo to, with `PR-URL` filled with the link and `PROJ-XXX` with the ticket when the pull request is in your review requests. Only a loop with no `workspace` of its own takes a pull request, and only one from a repo in `repoDirs`, so a link nobody set up a folder for starts nothing. Each pull request waits for a free slot on its own.

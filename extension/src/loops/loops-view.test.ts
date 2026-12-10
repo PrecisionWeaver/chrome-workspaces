@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { LoopsEdit } from '../../../shared/workspaces/loop-draft';
-import type { Loop } from '../../../shared/workspaces/loops';
+import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
 import { loadPanelHtml } from '../../testing/fixtures';
 import { createLoopsView, type LoopsView, seenKeyOf } from './loops-view';
 
@@ -28,6 +28,8 @@ const edit = (over: Partial<LoopsEdit> = {}): LoopsEdit => ({
 
 let view: LoopsView;
 let sent: ControlToHelper[];
+let runs: Record<string, LoopRun>;
+let opened: string[];
 const body = () => document.getElementById('loops-body') as HTMLDivElement;
 const buttons = (root: ParentNode = body()) => [...root.querySelectorAll('button')];
 const click = (label: string, root: ParentNode = body()) => {
@@ -57,7 +59,15 @@ function open(current: LoopsEdit = edit()): void {
 beforeEach(() => {
   loadPanelHtml();
   sent = [];
-  view = createLoopsView({ send: (message) => (sent.push(message), true), onToggle: vi.fn() });
+  runs = {};
+  opened = [];
+  view = createLoopsView({
+    send: (message) => (sent.push(message), true),
+    onToggle: vi.fn(),
+    runs: () => runs,
+    workspaceName: (id) => (id === 'ws-1' ? 'pec-platform#4260' : null),
+    open: (id) => void opened.push(id),
+  });
 });
 
 describe('the list of loops', () => {
@@ -113,6 +123,64 @@ describe('the list of loops', () => {
     expect(buttons(card('Review')).some((b) => b.textContent === 'Forget handled posts')).toBe(false);
     click('Forget handled posts', card('Teams watch'));
     expect(sent.at(-1)).toEqual({ type: 'forgetSeen', key: 'teams-watch' });
+  });
+});
+
+describe('turning a loop on and off', () => {
+  it('saves the loop turned off, and shows it as off, with no next start', () => {
+    open();
+    const toggle = card('Review').querySelector('.loop-toggle input') as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    toggle.click();
+    expect(sent.at(-1)).toMatchObject({
+      type: 'saveLoop',
+      previous: 'Review',
+      loop: { name: 'Review', enabled: false, schedule: { every: '2h' }, workspace: 'Reviews' },
+      version: 'v1',
+    });
+    view.setResult({ type: 'loopsResult', ok: true, message: 'Saved "Review".' });
+    view.setEdit({ type: 'loopsEdit', edit: edit({ loops: [{ ...REVIEW, enabled: false }, DEPLOY], next: {} }), error: null });
+    expect(card('Review').classList.contains('off')).toBe(true);
+    expect(card('Review').textContent).toContain('Turned off: its schedule and cw trigger do not start it. Run now still does.');
+    expect(card('Review').textContent).not.toContain('Next start');
+    (card('Review').querySelector('.loop-toggle input') as HTMLInputElement).click();
+    const saved = sent.at(-1) as Extract<ControlToHelper, { type: 'saveLoop' }>;
+    expect(saved.loop).not.toHaveProperty('enabled');
+  });
+});
+
+describe('the runs under way', () => {
+  const run = (state: LoopRun['state'], sent = 1): LoopRun => ({ loop: 'Review', steps: REVIEW.steps, sent, state, sentAt: '' });
+
+  it('shows where each run of a loop is, opens its workspace, and stops it', () => {
+    open();
+    expect(card('Review').querySelector('.loop-runs')).toBeNull();
+    runs = { 'ws-1': run('running'), 'ws-2': run('paused') };
+    view.setRuns();
+    const rows = [...card('Review').querySelectorAll('.loop-run')];
+    expect(rows.map((row) => row.querySelector('.loop-run-text')?.textContent)).toEqual([
+      'pec-platform#4260: Step 1 of 2 is with Claude',
+      expect.stringMatching(/^ws-2: /),
+    ]);
+    click('Open', rows[0]);
+    expect(opened).toEqual(['ws-1']);
+    click('Stop', rows[0]);
+    expect(sent.at(-1)).toEqual({ type: 'stopLoop', id: 'ws-1' });
+    expect(buttons(rows[0]).some((b) => b.textContent === 'Resume')).toBe(false);
+    click('Resume', rows[1]);
+    expect(sent.at(-1)).toEqual({ type: 'resumeLoop', id: 'ws-2' });
+    expect(card('Deploy check').querySelector('.loop-runs')).toBeNull();
+  });
+
+  it('marks the Loops button while anything runs', () => {
+    const button = document.getElementById('loops-open') as HTMLButtonElement;
+    runs = { 'ws-1': run('gate', 2) };
+    view.setRuns();
+    expect(button.classList.contains('running')).toBe(true);
+    expect(button.title).toBe('Loops: 1 running');
+    runs = {};
+    view.setRuns();
+    expect(button.classList.contains('running')).toBe(false);
   });
 });
 

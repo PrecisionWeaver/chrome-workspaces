@@ -11,6 +11,7 @@ export interface LoopEntry {
   workspace?: string;
   cwd?: string;
   fresh?: true;
+  enabled?: false;
 }
 
 export type IntervalUnit = 'm' | 'h' | 'd';
@@ -26,6 +27,7 @@ export interface LoopDraft {
   workspace: string;
   cwd: string;
   fresh: boolean;
+  enabled: boolean;
 }
 
 /** The loops file as the Loops view shows it. */
@@ -48,7 +50,7 @@ const UNIT_MINUTES: Record<IntervalUnit, number> = { m: 1, h: 60, d: 24 * 60 };
 const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 export function emptyDraft(): LoopDraft {
-  return { name: '', steps: [{ prompt: '', gate: false }], schedule: { kind: 'none' }, workspace: '', cwd: '', fresh: false };
+  return { name: '', steps: [{ prompt: '', gate: false }], schedule: { kind: 'none' }, workspace: '', cwd: '', fresh: false, enabled: true };
 }
 
 function scheduleDraft(schedule: LoopSchedule | undefined): ScheduleDraft {
@@ -68,6 +70,7 @@ export function draftFromLoop(loop: Loop): LoopDraft {
     workspace: loop.workspace ?? '',
     cwd: loop.cwd ?? '',
     fresh: loop.fresh === true,
+    enabled: loop.enabled !== false,
   };
 }
 
@@ -91,6 +94,7 @@ export function entryFromDraft(draft: LoopDraft): LoopEntry {
     ...(workspace ? { workspace } : {}),
     ...(cwd ? { cwd } : {}),
     ...(draft.fresh && workspace ? { fresh: true as const } : {}),
+    ...(draft.enabled ? {} : { enabled: false as const }),
   };
 }
 
