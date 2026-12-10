@@ -16,6 +16,18 @@ describe('SeenStore', () => {
     expect(new SeenStore(path).mark('teams', ['a', 'b', 'c', 'd'])).toEqual(['d']);
   });
 
+  it('forgets one key, kept across a restart, so its posts count as new again', () => {
+    const path = file();
+    const store = new SeenStore(path);
+    store.mark('teams', ['a']);
+    store.mark('other', ['a']);
+    expect(store.forget('teams')).toBe(true);
+    expect(store.forget('teams')).toBe(false);
+    const again = new SeenStore(path);
+    expect(again.mark('teams', ['a'])).toEqual(['a']);
+    expect(again.mark('other', ['a'])).toEqual([]);
+  });
+
   it('starts empty from a file it cannot read, and says so', () => {
     const path = file();
     writeFileSync(path, '{ nope');

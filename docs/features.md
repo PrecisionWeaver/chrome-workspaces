@@ -26,7 +26,7 @@
 
 ## Loops
 
-A loop is a list of messages to send one after another, each once Claude has answered the one before. Keep them in `~/.chrome-workspaces/loops.json` (see [`loopsFile`](configuration.md)):
+A loop is a list of messages to send one after another, each once Claude has answered the one before. Make and change them in the **Loops** view (the ↻ button at the top of the list, or `⌘K` → **Loops**), or by hand in `~/.chrome-workspaces/loops.json` (see [`loopsFile`](configuration.md)):
 
 ```json
 [
@@ -44,6 +44,19 @@ Start one from `⌘K` (**Run loop: Review PR**, in the workspace in view), from 
 Send a message of your own while a loop runs and it **pauses**, since the next step may no longer follow; **Resume** on the strip (or `⌘K`, or `cw loop <workspace> --resume`) carries on from the next step. A permission prompt holds a run as it holds any turn: the step after it goes once you answer and Claude finishes. A step is typed into the terminal like anything else, so if you are part-way through typing a message when one arrives, it lands in your text and is sent with it; the run then pauses, since that message is not the step. Runs are kept across a helper restart and end when their workspace is archived. The file is read each time a loop is listed or started; a loop that cannot be read (no name, no steps, a step that is not text) is left out.
 
 The steps of a loop are the only text the helper ever submits for you besides a workspace's first message, and they come from your loops file alone.
+
+### The Loops view
+
+Every loop in the file, as a card: its steps (a gate marked **waits for you**), where its runs go, and when it next starts on its own. From a card:
+
+- **Run now** starts it where its entry says, as its schedule or `cw trigger` would, and says where it went.
+- **Edit** and **Duplicate** open a form: the name, the steps (add, remove, move up and down, and **Wait for me** to make one a gate), when it starts on its own (only when started, every so many minutes, hours or days, or at set times on chosen days), the workspace its runs go to, the folder a workspace made for it starts in, and **New conversation each run**. What would keep the helper from reading the loop is listed under the form, and **Save** stays off until there is nothing.
+- **Delete** asks for a second press.
+- **Forget handled posts**, on a Teams watcher, has it act again on posts it has already handled.
+
+Loops waiting for a free slot are listed above the cards, each with **Cancel**. **New Teams watcher** sets one up from a form: the channel, rules (_if a post_ … _start_ a loop), how often it checks and its folder. It writes the watcher's loop and, unless you untick it, the folder's `.claude/settings.json` allowing exactly the search, its `cw seen` key and the loops its rules name; the form shows both before you save. The watcher is an ordinary loop after that, edited like any other.
+
+Saving writes the one loop it changed and keeps every other entry as written, ones the helper cannot read included (the view says how many there are). If the file was edited by hand since the view read it, nothing is saved and the view says so; saving again makes your change on top of the file as it now is. Only the panel can change loops: `cw` and the HTTP API read them and start them, but cannot write the steps the helper sends.
 
 ### Scheduled and triggered loops
 

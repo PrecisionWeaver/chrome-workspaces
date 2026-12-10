@@ -29,7 +29,7 @@ export const MAX_LOOPS = 30;
 export const MAX_LOOP_STEPS = 20;
 export const MAX_LOOP_NAME = 60;
 export const MAX_WORKSPACE_NAME = 80;
-const MAX_CWD = 1024;
+export const MAX_CWD = 1024;
 
 function parseStep(raw: unknown): LoopStep | null {
   // A step with nothing to decide can be written as its text alone.

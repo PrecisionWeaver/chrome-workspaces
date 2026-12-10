@@ -103,3 +103,214 @@
   color: var(--muted);
   font-size: 12px;
 }
+
+/* The Loops view: the loops file as cards, and the forms that change it. */
+
+#loops-result {
+  margin: 10px 20px 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+#loops-result.ok {
+  border-color: color-mix(in srgb, var(--good) 45%, transparent);
+  color: var(--good);
+}
+
+#loops-result.bad {
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+  color: var(--bad);
+}
+
+#loops-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px 20px 24px;
+  overflow-y: auto;
+}
+
+#loops-body > * {
+  max-width: 720px;
+}
+
+.loops-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.loop-card,
+.loops-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.loop-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.loop-card h3,
+.loops-queue h3,
+.loops-form h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.loop-outline,
+.loop-facts {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.loop-facts {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.loop-step-list {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 12px;
+  list-style: decimal;
+}
+
+.loop-step-list li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loop-gate {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px dashed var(--wait);
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.loops-queue-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.loops-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.loops-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.loops-step {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.loops-step-text,
+.loops-preview {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: 12px / 1.4 var(--mono, ui-monospace, monospace);
+  resize: vertical;
+}
+
+.loops-preview {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.loops-step-tools,
+.loops-row,
+.loops-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.loops-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.loops-schedule {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.loops-schedule select,
+.loops-row select,
+.loops-row input,
+.loops-form input[type='number'] {
+  max-width: 220px;
+}
+
+.loops-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.loops-rule input[type='text'] {
+  flex: 1;
+  min-width: 160px;
+}
+
+.loops-allow {
+  margin: -8px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font: 11px / 1.5 var(--mono, ui-monospace, monospace);
+}
+
+.loops-problems {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--bad);
+  font-size: 12px;
+}
+
+.loops-problems:empty {
+  display: none;
+}
+
+.loops-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

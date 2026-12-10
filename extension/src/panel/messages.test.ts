@@ -36,6 +36,7 @@ const views = {
   },
   activity: { setActivity: vi.fn() },
   workspaceList: { render: vi.fn(), showSessions: vi.fn() },
+  loopsView: { setEdit: vi.fn(), setResult: vi.fn() },
 };
 const session = { attachedId: () => attachedId, detach: vi.fn() };
 const tiling = { workspacesChanged: vi.fn() };
@@ -72,6 +73,8 @@ beforeEach(() => {
 describe('routing', () => {
   it.each<[ControlToClient, () => ReturnType<typeof vi.fn>, unknown[]]>([
     [{ type: 'prompts', prompts: [], error: null }, () => views.creator.setPrompts, [[], null]],
+    [{ type: 'loopsEdit', edit: null, error: 'bad' }, () => views.loopsView.setEdit, [{ type: 'loopsEdit', edit: null, error: 'bad' }]],
+    [{ type: 'loopsResult', ok: true, message: 'Saved.' }, () => views.loopsView.setResult, [{ type: 'loopsResult', ok: true, message: 'Saved.' }]],
     [{ type: 'templates', templates: [], error: 'bad' }, () => views.creator.setTemplates, [[], 'bad']],
     [{ type: 'repos', repos: [] }, () => views.creator.setRepos, [[]]],
     [{ type: 'prDetails', url: 'u', details: null, error: 'gone' }, () => views.creator.setPrDetails, ['u', null, 'gone']],

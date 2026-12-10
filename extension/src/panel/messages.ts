@@ -3,6 +3,7 @@ import type { SystemSnapshot } from '../../../shared/protocol/system';
 import type { ActivitySection } from '../activity/activity-section';
 import type { CreateView } from '../create/create-view';
 import type { SettingsView } from '../settings/settings-view';
+import type { LoopsView } from '../loops/loops-view';
 import type { GitView } from '../source-control/git-view';
 import { $, el } from '../ui/dom';
 import { formatCpu, formatKb, formatUsageShort, resourceTitle, resourceTotal } from '../ui/format';
@@ -21,6 +22,7 @@ export interface MessageViews {
   >;
   activity: Pick<ActivitySection, 'setActivity'>;
   workspaceList: Pick<WorkspaceList, 'render' | 'showSessions'>;
+  loopsView: Pick<LoopsView, 'setEdit' | 'setResult'>;
 }
 
 export interface MessageHandlerOptions {
@@ -35,7 +37,7 @@ export interface MessageHandlerOptions {
 
 /** Routes each message from the helper's control connection to the view it is for, and keeps the state current. */
 export function createMessageHandler({ state, views, session, tiling, showNotice, render }: MessageHandlerOptions): (message: ControlToClient) => void {
-  const { creator, git, settings, activity, workspaceList } = views;
+  const { creator, git, settings, activity, workspaceList, loopsView } = views;
 
   return (message) => {
     if (message.type === 'prompts') {
@@ -47,6 +49,8 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
       state.loops = message.loops;
       creator.setLoops(message.loops, message.error);
     }
+    if (message.type === 'loopsEdit') loopsView.setEdit(message);
+    if (message.type === 'loopsResult') loopsView.setResult(message);
     if (message.type === 'loopRuns') {
       state.loopRuns = message.runs;
       render();

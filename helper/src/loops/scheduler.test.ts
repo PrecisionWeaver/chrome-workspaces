@@ -256,6 +256,22 @@ describe('LoopScheduler: the cap', () => {
     expect(w.scheduler.queued()).toEqual([]);
   });
 
+  it('takes a loop out of the line when asked, so it does not start when a slot frees', () => {
+    const w = world([
+      { name: 'A', steps: [step('a')] },
+      { name: 'B', steps: [step('b')] },
+    ]);
+    w.max = 1;
+    w.scheduler.trigger('A', 'test');
+    w.scheduler.trigger('B', 'test');
+    expect(w.scheduler.cancel('b')).toBe(true);
+    expect(w.scheduler.cancel('B')).toBe(false);
+    delete w.runs['ws-00000000'];
+    w.scheduler.check();
+    expect(w.workspaces).toHaveLength(1);
+    expect(w.scheduler.queued()).toEqual([]);
+  });
+
   it('drops a queued loop that has since gone from the file', () => {
     const w = world([
       { name: 'A', steps: [step('a')] },

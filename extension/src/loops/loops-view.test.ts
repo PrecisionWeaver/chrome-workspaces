@@ -1,0 +1,239 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ControlToHelper } from '../../../shared/protocol/protocol';
+import type { LoopsEdit } from '../../../shared/workspaces/loop-draft';
+import type { Loop } from '../../../shared/workspaces/loops';
+import { loadPanelHtml } from '../../testing/fixtures';
+import { createLoopsView, type LoopsView, seenKeyOf } from './loops-view';
+
+const REVIEW: Loop = {
+  name: 'Review',
+  steps: [
+    { prompt: '/code-review PR-URL', gate: false },
+    { prompt: 'post it', gate: true },
+  ],
+  schedule: { every: 120 },
+  workspace: 'Reviews',
+};
+const DEPLOY: Loop = { name: 'Deploy check', steps: [{ prompt: 'check the deploy', gate: false }] };
+const edit = (over: Partial<LoopsEdit> = {}): LoopsEdit => ({
+  path: '~/.chrome-workspaces/loops.json',
+  loops: [REVIEW, DEPLOY],
+  version: 'v1',
+  skipped: 0,
+  next: { Review: '2026-12-10T15:00:00.000Z' },
+  queued: [],
+  ...over,
+});
+
+let view: LoopsView;
+let sent: ControlToHelper[];
+const body = () => document.getElementById('loops-body') as HTMLDivElement;
+const buttons = (root: ParentNode = body()) => [...root.querySelectorAll('button')];
+const click = (label: string, root: ParentNode = body()) => {
+  const found = buttons(root).find((b) => b.textContent === label);
+  if (!found)
+    throw new Error(
+      `no button "${label}" in: ${buttons(root)
+        .map((b) => b.textContent)
+        .join(', ')}`,
+    );
+  found.click();
+  return found;
+};
+const card = (name: string) => body().querySelector(`[data-loop="${name}"]`) as HTMLElement;
+const type = (node: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+  node.value = value;
+  node.dispatchEvent(new Event('input'));
+};
+const problems = () => [...body().querySelectorAll('.loops-problems li')].map((li) => li.textContent);
+const saveButton = (label = 'Save') => buttons().find((b) => b.textContent === label || b.textContent === 'Saving…') as HTMLButtonElement;
+
+function open(current: LoopsEdit = edit()): void {
+  view.show();
+  view.setEdit({ type: 'loopsEdit', edit: current, error: null });
+}
+
+beforeEach(() => {
+  loadPanelHtml();
+  sent = [];
+  view = createLoopsView({ send: (message) => (sent.push(message), true), onToggle: vi.fn() });
+});
+
+describe('the list of loops', () => {
+  it('asks for the file on opening, and shows each loop with its steps, where it runs and when it starts next', () => {
+    view.show();
+    expect(sent).toEqual([{ type: 'getLoopsEdit' }]);
+    expect(body().textContent).toContain('Loading…');
+    view.setEdit({ type: 'loopsEdit', edit: edit(), error: null });
+    const review = card('Review');
+    expect(review.querySelector('h3')?.textContent).toBe('Review');
+    expect(review.textContent).toContain('2 steps, gate at 2, every 2 hours');
+    expect(review.textContent).toContain('Runs in "Reviews"');
+    expect(review.textContent).toContain('Next start');
+    expect([...review.querySelectorAll('.loop-step-list li')].map((li) => li.textContent)).toEqual(['/code-review PR-URL', 'post itwaits for you']);
+    expect(card('Deploy check').textContent).toContain('Each run started on its own gets a new workspace');
+  });
+
+  it('says when the file cannot be read, and how many entries it leaves out', () => {
+    view.show();
+    view.setEdit({ type: 'loopsEdit', edit: null, error: 'bad JSON' });
+    expect(body().textContent).toContain('Could not read the loops file: bad JSON');
+    view.setEdit({ type: 'loopsEdit', edit: edit({ skipped: 2 }), error: null });
+    expect(body().textContent).toContain('2 entries in the file cannot be read');
+  });
+
+  it('runs a loop now, and lists what waits for a slot with a way to take it out', () => {
+    open(edit({ queued: ['Deploy check'] }));
+    click('Run now', card('Review'));
+    expect(sent.at(-1)).toEqual({ type: 'triggerLoop', name: 'Review' });
+    click('Cancel', body().querySelector('.loops-queue') as HTMLElement);
+    expect(sent.at(-1)).toEqual({ type: 'cancelQueuedLoop', name: 'Deploy check' });
+  });
+
+  it('deletes a loop only on a second press', () => {
+    open();
+    const remove = click('Delete', card('Deploy check'));
+    expect(sent.some((m) => m.type === 'saveLoop')).toBe(false);
+    expect(remove.textContent).toBe('Delete it?');
+    remove.click();
+    expect(sent.at(-1)).toEqual({ type: 'saveLoop', previous: 'Deploy check', loop: null, version: 'v1' });
+  });
+
+  it("offers to forget a watcher's handled posts", () => {
+    const watcher: Loop = {
+      name: 'Teams watch',
+      steps: [{ prompt: 'run `cw seen teams-watch <id> ...` then', gate: false }],
+      workspace: 'Teams watch',
+      fresh: true,
+    };
+    expect(seenKeyOf(watcher)).toBe('teams-watch');
+    expect(seenKeyOf(REVIEW)).toBeNull();
+    open(edit({ loops: [watcher, REVIEW] }));
+    expect(buttons(card('Review')).some((b) => b.textContent === 'Forget handled posts')).toBe(false);
+    click('Forget handled posts', card('Teams watch'));
+    expect(sent.at(-1)).toEqual({ type: 'forgetSeen', key: 'teams-watch' });
+  });
+});
+
+describe('the loop form', () => {
+  it('makes a loop: Save stays off while something is missing, and sends the entry the file gets', () => {
+    open();
+    click('New loop');
+    expect(problems()).toEqual(['Give the loop a name.', 'Step 1 is empty.']);
+    expect(saveButton().disabled).toBe(true);
+    type(body().querySelector('.config-field input') as HTMLInputElement, 'Ship');
+    type(body().querySelector('textarea') as HTMLTextAreaElement, 'ship it');
+    click('Add step');
+    const texts = body().querySelectorAll('textarea');
+    type(texts[1], 'post it');
+    (body().querySelectorAll('.loops-step input[type="checkbox"]')[1] as HTMLInputElement).click();
+    const kind = body().querySelector('.loops-schedule select') as HTMLSelectElement;
+    kind.value = 'at';
+    kind.dispatchEvent(new Event('change'));
+    expect(problems()).toEqual([]);
+    saveButton().click();
+    expect(sent.at(-1)).toEqual({
+      type: 'saveLoop',
+      previous: null,
+      loop: { name: 'Ship', steps: ['ship it', { prompt: 'post it', gate: true }], schedule: { at: ['09:00'], days: 'weekdays' } },
+      version: 'v1',
+    });
+    expect(saveButton().textContent).toBe('Saving…');
+    view.setResult({ type: 'loopsResult', ok: true, message: 'Saved "Ship".' });
+    expect(card('Review')).not.toBeNull();
+    expect(document.getElementById('loops-result')?.textContent).toBe('Saved "Ship".');
+  });
+
+  it('edits a loop under its own name, and keeps what was typed when the save is refused', () => {
+    open();
+    click('Edit', card('Review'));
+    expect(problems()).toEqual([]);
+    const name = body().querySelector('.config-field input') as HTMLInputElement;
+    expect(name.value).toBe('Review');
+    type(name, 'deploy CHECK');
+    expect(problems()).toEqual(['Another loop is already called "deploy CHECK".']);
+    type(name, 'Review it');
+    saveButton().click();
+    expect(sent.at(-1)).toMatchObject({ type: 'saveLoop', previous: 'Review', loop: { name: 'Review it', schedule: { every: '2h' }, workspace: 'Reviews' } });
+    view.setResult({ type: 'loopsResult', ok: false, message: 'The loops file changed since this was opened.' });
+    view.setEdit({ type: 'loopsEdit', edit: edit({ version: 'v2' }), error: null });
+    expect((body().querySelector('.config-field input') as HTMLInputElement).value).toBe('Review it');
+    saveButton().click();
+    expect(sent.at(-1)).toMatchObject({ type: 'saveLoop', version: 'v2' });
+  });
+
+  it('moves and removes steps', () => {
+    open();
+    click('Edit', card('Review'));
+    click('↓');
+    expect([...body().querySelectorAll('textarea')].map((t) => t.value)).toEqual(['post it', '/code-review PR-URL']);
+    click('Remove');
+    expect([...body().querySelectorAll('textarea')].map((t) => t.value)).toEqual(['/code-review PR-URL']);
+    expect((buttons().find((b) => b.textContent === 'Remove') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('duplicates a loop under a name of its own', () => {
+    open();
+    click('Duplicate', card('Review'));
+    saveButton().click();
+    expect(sent.at(-1)).toMatchObject({ type: 'saveLoop', previous: null, loop: { name: 'Review copy' } });
+  });
+
+  it('goes back to the list on Cancel, saving nothing', () => {
+    open();
+    click('Edit', card('Review'));
+    click('Cancel');
+    expect(card('Review')).not.toBeNull();
+    expect(sent.some((m) => m.type === 'saveLoop')).toBe(false);
+  });
+});
+
+describe('the Teams watcher form', () => {
+  it('saves the watcher loop, then allows exactly what it needs in its folder, and says both', () => {
+    open();
+    click('New Teams watcher');
+    const inputs = () => [...body().querySelectorAll<HTMLInputElement>('input[type="text"]')];
+    type(inputs()[1], 'Deploys');
+    type(inputs()[2], 'asks for a deploy check');
+    const loop = body().querySelector('.loops-rule select') as HTMLSelectElement;
+    loop.value = 'Deploy check';
+    loop.dispatchEvent(new Event('change'));
+    expect(problems()).toEqual([]);
+    expect([...body().querySelectorAll('.loops-allow li')].map((li) => li.textContent)).toEqual([
+      'mcp__claude_ai_Microsoft_365__chat_message_search',
+      'Bash(cw seen teams-watch:*)',
+      'Bash(cw trigger Deploy check)',
+    ]);
+    expect(body().querySelector('.loops-preview')?.textContent).toContain('run `cw trigger Deploy check`');
+    saveButton('Save watcher').click();
+    expect(sent.at(-1)).toMatchObject({
+      type: 'saveLoop',
+      previous: null,
+      loop: { name: 'Teams watch', schedule: { every: '15m' }, workspace: 'Teams watch', cwd: '~/watchers/teams', fresh: true },
+    });
+    view.setResult({ type: 'loopsResult', ok: true, message: 'Saved "Teams watch".' });
+    expect(sent.at(-1)).toEqual({ type: 'writeWatcherSettings', cwd: '~/watchers/teams', key: 'teams-watch', loops: ['Deploy check'] });
+    view.setResult({ type: 'loopsResult', ok: true, message: 'Allowed in ~/watchers/teams/.claude/settings.json.' });
+    expect(document.getElementById('loops-result')?.textContent).toBe('Saved "Teams watch". Allowed in ~/watchers/teams/.claude/settings.json.');
+  });
+
+  it('writes no permissions when that is unticked, or when the save fails', () => {
+    open();
+    click('New Teams watcher');
+    const inputs = () => [...body().querySelectorAll<HTMLInputElement>('input[type="text"]')];
+    type(inputs()[1], 'Deploys');
+    type(inputs()[2], 'asks for a deploy check');
+    const loop = body().querySelector('.loops-rule select') as HTMLSelectElement;
+    loop.value = 'Deploy check';
+    loop.dispatchEvent(new Event('change'));
+    saveButton('Save watcher').click();
+    view.setResult({ type: 'loopsResult', ok: false, message: 'nope' });
+    expect(sent.some((m) => m.type === 'writeWatcherSettings')).toBe(false);
+    const allow = [...body().querySelectorAll<HTMLInputElement>('.loops-check input')].at(-1) as HTMLInputElement;
+    allow.click();
+    saveButton('Save watcher').click();
+    view.setResult({ type: 'loopsResult', ok: true, message: 'Saved.' });
+    expect(sent.some((m) => m.type === 'writeWatcherSettings')).toBe(false);
+  });
+});

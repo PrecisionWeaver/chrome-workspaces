@@ -12,6 +12,7 @@ import { noteReviewTab, openInWorkspace } from './background/tabs';
 import { switchTo } from './background/windows';
 import { createCreateView } from './create/create-view';
 import { createLoopStrip } from './loops/loop-strip';
+import { createLoopsView } from './loops/loops-view';
 import { attachFileDrop } from './create/file-drop';
 import { createSessionAttachment } from './panel/attach';
 import { createMessageHandler } from './panel/messages';
@@ -135,6 +136,13 @@ const settings = createSettingsView({
     render();
   },
 });
+const loopsView = createLoopsView({
+  send,
+  onToggle() {
+    if (loopsView.isOpen) closeOthers(loopsView);
+    render();
+  },
+});
 const tools = createToolView({
   onToggle() {
     if (tools.isOpen) closeOthers(tools);
@@ -142,7 +150,7 @@ const tools = createToolView({
   },
 });
 // The views that cover the terminal; one is open at a time.
-const overlays = [creator, git, settings, tools];
+const overlays = [creator, git, settings, tools, loopsView];
 function closeOthers(open: (typeof overlays)[number]): void {
   for (const view of overlays) if (view !== open) view.close();
 }
@@ -155,6 +163,7 @@ for (const [id, tool] of [
   $<HTMLButtonElement>(id).addEventListener('click', () => (tools.current === tool ? tools.close() : tools.show(tool)));
 }
 $<HTMLButtonElement>('settings-open').addEventListener('click', () => (settings.isOpen ? settings.close() : settings.show()));
+$<HTMLButtonElement>('loops-open').addEventListener('click', () => (loopsView.isOpen ? loopsView.close() : loopsView.show()));
 
 void loadSelection().then((loaded) => {
   state.selection = loaded;
@@ -194,7 +203,7 @@ function render(): void {
   git.setWorkspace(workspace);
   git.renderStatus();
   activity.setWorkspace(workspace);
-  const overlay = creator.isOpen || git.isOpen || settings.isOpen || tools.isOpen;
+  const overlay = creator.isOpen || git.isOpen || settings.isOpen || tools.isOpen || loopsView.isOpen;
   // Closing a view over the terminal hands the keyboard back to claude.
   const closed = overlayShown && !overlay;
   overlayShown = overlay;
@@ -285,7 +294,7 @@ window.addEventListener('focus', session.fit);
 
 handleMessage = createMessageHandler({
   state,
-  views: { creator, git, settings, activity, workspaceList },
+  views: { creator, git, settings, activity, workspaceList, loopsView },
   session,
   tiling,
   showNotice: notices.show,
@@ -307,6 +316,7 @@ const palette = createPalette(
     tools,
     activity,
     settings,
+    loopsView,
     git,
     workspaceList,
     openWorkspace,

@@ -107,6 +107,15 @@ export class LoopScheduler {
   }
 
   /** The loops waiting for a run to finish, oldest first. */
+  /** Takes a loop out of the line for a free slot; false when it was not waiting. */
+  cancel(name: string): boolean {
+    const index = this.queue.findIndex((entry) => entry.name.toLowerCase() === name.trim().toLowerCase());
+    if (index < 0) return false;
+    this.queue.splice(index, 1);
+    this.log(`${name} no longer waits for a slot`);
+    return true;
+  }
+
   queued(): string[] {
     return this.queue.map((entry) => entry.name);
   }

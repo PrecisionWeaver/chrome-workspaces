@@ -1,7 +1,8 @@
 import { MAX_PROMPT_LENGTH, MAX_TAB_URLS, MODEL_PATTERN, type ClientMessage, type ControlToHelper } from '../../../shared/protocol/protocol';
 import { WORKSPACE_COLORS } from '../../../shared/protocol/workspace';
 import { isBranchName } from '../../../shared/workspaces/branch-name';
-import { MAX_LOOP_NAME } from '../../../shared/workspaces/loops';
+import { MAX_LOOP_NAME, MAX_LOOPS } from '../../../shared/workspaces/loops';
+import { SEEN_KEY } from '../../../shared/workspaces/teams-watcher';
 import { isPullRequestUrl } from '../git/pr-workspace';
 
 /** Validation of the messages an extension context sends to the helper; anything that fails is dropped. */
@@ -183,9 +184,35 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
     case 'stopLoop':
     case 'resumeLoop':
       return typeof m.id === 'string';
+    case 'saveLoop':
+      // The entry itself is read by the same parser as the file before anything is written.
+      return (
+        (m.previous === null || isLoopName(m.previous)) &&
+        typeof m.version === 'string' &&
+        m.version.length <= 64 &&
+        (m.loop === null || (typeof m.loop === 'object' && !Array.isArray(m.loop) && JSON.stringify(m.loop).length <= 200_000))
+      );
+    case 'triggerLoop':
+    case 'cancelQueuedLoop':
+      return isLoopName(m.name);
+    case 'forgetSeen':
+      return typeof m.key === 'string' && SEEN_KEY.test(m.key);
+    case 'writeWatcherSettings':
+      return (
+        typeof m.cwd === 'string' &&
+        m.cwd.trim().length > 0 &&
+        m.cwd.length <= 1024 &&
+        !/[\r\n]/.test(m.cwd) &&
+        typeof m.key === 'string' &&
+        SEEN_KEY.test(m.key) &&
+        Array.isArray(m.loops) &&
+        m.loops.length <= MAX_LOOPS &&
+        m.loops.every(isLoopName)
+      );
     case 'ping':
     case 'listPrompts':
     case 'listLoops':
+    case 'getLoopsEdit':
     case 'listTemplates':
     case 'listRepos':
     case 'refreshReviews':
