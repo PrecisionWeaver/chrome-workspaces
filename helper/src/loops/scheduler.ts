@@ -20,8 +20,17 @@ export interface LoopSchedulerOptions {
   maxRuns: () => number;
   workspaces: {
     list(): Pick<Workspace, 'id' | 'name' | 'pr' | 'ticket'>[];
-    create(input: { name: string; cwd: string; prompt: string | null }): Pick<Workspace, 'id' | 'name'>;
+    create(input: {
+      name: string;
+      cwd: string;
+      prompt: string | null;
+      pr?: string | null;
+      url?: string | null;
+      ticket?: string | null;
+    }): Pick<Workspace, 'id' | 'name'>;
   };
+  /** The workspace a run for a pull request gets: named for it, in the folder its repo is checked out in; throws for a repo with no folder. */
+  prWorkspace: (url: string) => { name: string; cwd: string; pr: string; url: string; ticket: string | null };
   /** Where a workspace made for a run starts when its loop names no folder. */
   defaultCwd: () => string;
   /** The folder a loop names, `~` expanded; null when it is not a folder. */
@@ -53,7 +62,7 @@ const working = (run: LoopRun) => run.state === 'ready' || run.state === 'runnin
  * At most `maxRuns` runs work at once; a trigger past that waits its turn.
  */
 export class LoopScheduler {
-  private readonly queue: { name: string; by: string }[] = [];
+  private readonly queue: { name: string; by: string; pr: string | null }[] = [];
   private readonly since: Record<string, string>;
   private readonly started: Record<string, string>;
   private readonly now: () => number;
@@ -91,22 +100,29 @@ export class LoopScheduler {
     clearInterval(this.timer);
   }
 
-  /** Starts a loop, or queues it behind the runs at work; throws when no loop has that name or its folder is gone. */
-  trigger(name: string, by: string): TriggerOutcome {
+  /**
+   * Starts a loop, or queues it behind the runs at work; throws when no loop has that name or its folder is gone.
+   * With `pr`, the run gets a new workspace for that pull request, where `PR-URL` is the pull request.
+   */
+  trigger(name: string, by: string, pr: string | null = null): TriggerOutcome {
     const loop = this.find(name);
+    if (pr) {
+      if (loop.workspace)
+        throw new Error(`"${loop.name}" runs in "${loop.workspace}", so it cannot take a pull request; a run for one gets a workspace of its own.`);
+      this.options.prWorkspace(pr);
+    }
     const busy = this.busy(loop);
     if (busy) return { outcome: 'skipped', reason: busy };
-    if (this.queue.some((entry) => entry.name.toLowerCase() === loop.name.toLowerCase()))
-      return { outcome: 'skipped', reason: `"${loop.name}" is already waiting for a run to finish.` };
+    if (this.queue.some((entry) => entry.name.toLowerCase() === loop.name.toLowerCase() && entry.pr === pr))
+      return { outcome: 'skipped', reason: `"${loop.name}"${pr ? ` for ${pr}` : ''} is already waiting for a run to finish.` };
     if (this.workingCount() >= this.options.maxRuns()) {
-      this.queue.push({ name: loop.name, by });
-      this.log(`${loop.name} waits for a free slot (${by})`);
+      this.queue.push({ name: loop.name, by, pr });
+      this.log(`${loop.name}${pr ? ` for ${pr}` : ''} waits for a free slot (${by})`);
       return { outcome: 'queued', position: this.queue.length };
     }
-    return this.run(loop, by);
+    return this.run(loop, by, pr);
   }
 
-  /** The loops waiting for a run to finish, oldest first. */
   /** Takes a loop out of the line for a free slot; false when it was not waiting. */
   cancel(name: string): boolean {
     const index = this.queue.findIndex((entry) => entry.name.toLowerCase() === name.trim().toLowerCase());
@@ -116,6 +132,7 @@ export class LoopScheduler {
     return true;
   }
 
+  /** The loops waiting for a run to finish, oldest first. */
   queued(): string[] {
     return this.queue.map((entry) => entry.name);
   }
@@ -145,12 +162,12 @@ export class LoopScheduler {
     this.draining = true;
     try {
       while (this.queue.length && this.workingCount() < this.options.maxRuns()) {
-        const { name, by } = this.queue.shift() as { name: string; by: string };
+        const { name, by, pr } = this.queue.shift() as { name: string; by: string; pr: string | null };
         try {
           const loop = this.find(name);
           const busy = this.busy(loop);
           if (busy) this.log(`${loop.name} did not start: ${busy}`);
-          else this.run(loop, by);
+          else this.run(loop, by, pr);
         } catch (error) {
           this.log(`${name} did not start: ${errorMessage(error)}`);
         }
@@ -204,7 +221,16 @@ export class LoopScheduler {
     this.check();
   }
 
-  private run(loop: Loop, by: string): TriggerOutcome {
+  private run(loop: Loop, by: string, pr: string | null = null): TriggerOutcome {
+    if (pr) {
+      const base = this.options.prWorkspace(pr);
+      const planned = this.options.engine.prepare(loop.name, { prUrl: base.pr, ticket: base.ticket });
+      const workspace = this.options.workspaces.create({ ...base, prompt: planned.prompt });
+      planned.commit(workspace.id);
+      this.options.launch(workspace.id);
+      this.log(`${loop.name} started for ${pr} in a new workspace, ${workspace.name} (${by})`);
+      return { outcome: 'started', workspace: { id: workspace.id, name: workspace.name }, created: true };
+    }
     const existing = loop.workspace ? this.options.workspaces.list().find((ws) => ws.name.toLowerCase() === loop.workspace?.toLowerCase()) : undefined;
     if (existing && loop.fresh) {
       const planned = this.options.engine.prepare(loop.name, { prUrl: existing.pr, ticket: existing.ticket });

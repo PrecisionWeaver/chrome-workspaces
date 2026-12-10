@@ -36,6 +36,7 @@ import { createGh, newPullRequestUrl } from './git/gh';
 import { codeModeDefault } from './claude/code-mode-default';
 import { startSession, type StartSessionDeps } from './pty/start-session';
 import { LoopScheduler } from './loops/scheduler';
+import { prRunWorkspace } from './git/pr-workspace';
 import { SeenStore } from './store/seen-store';
 import { describeTrigger, readLoopsState, saveLoopEntry, writeWatcherSettings } from './loops/loops-editor';
 import { HistoryStore } from './store/history';
@@ -261,13 +262,14 @@ const control = new ControlHub({
       seen.forget(key)
         ? { ok: true, message: 'Forgot the posts it handled; its next check acts on what it finds.' }
         : { ok: true, message: 'It had no handled posts to forget.' },
-    writeWatcherSettings: (cwd, key, names) => {
+    writeWatcherSettings: (cwd, key, names, prNames) => {
       try {
         return writeWatcherSettings(
           expandHome(cwd),
           key,
           names,
           readLoopsFile(config.loopsFile).map((loop) => loop.name),
+          prNames,
         );
       } catch (error) {
         return { ok: false, message: errorMessage(error) };
@@ -352,6 +354,7 @@ const scheduler = new LoopScheduler({
   workspaces: store,
   // A getter on the config, so a save from Settings reaches the next run.
   defaultCwd: () => config.defaultCwd,
+  prWorkspace: (url) => prRunWorkspace(url, { reviews: reviews.state().items, repoDirs: config.repoDirs, defaultCwd: config.defaultCwd }),
   folder: (path) => {
     const dir = expandHome(path);
     return isDirectory(dir) ? dir : null;

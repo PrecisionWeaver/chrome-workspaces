@@ -16,7 +16,7 @@ export type Command =
   | { command: 'list' | 'archived' | 'loops' | 'conductor' }
   | { command: 'loop'; ref: string; action: 'start'; name: string }
   | { command: 'loop'; ref: string; action: 'stop' | 'resume' | 'approve' }
-  | { command: 'trigger'; name: string }
+  | { command: 'trigger'; name: string; pr: string | null }
   | { command: 'seen'; key: string; ids: string[] }
   | { command: 'new'; body: CreateBody }
   | { command: 'focus' | 'rm' | 'status' | 'restore'; ref: string }
@@ -42,7 +42,8 @@ export const usage = [
   '  loops                                  every loop in the loops file',
   '  loop <workspace> <name...>             run a loop in it, from its first step',
   '  loop <workspace> --stop | --resume | --approve   end its run, carry a paused one on, or send the gate step it waits at',
-  '  trigger <loop...>                      start a loop where its loops-file entry says, as its schedule would',
+  '  trigger <loop...> [--pr <url>]         start a loop where its loops-file entry says, as its schedule would;',
+  '                                         with --pr, in a new workspace for that pull request',
   '  seen <key> <id...>                     print the ids not seen before under key, and remember them',
   '  conductor                              open the workspace that directs the others, reachable from your phone',
   '  rm <workspace>                         end its session and archive it',
@@ -80,9 +81,14 @@ export function parseCommand(argv: readonly string[]): Command {
       return { command, ref, action: 'start', name };
     }
     case 'trigger': {
-      const name = rest.join(' ');
+      const at = rest.indexOf('--pr');
+      const words = at < 0 ? rest : rest.slice(0, at);
+      const name = words.join(' ');
       if (!name || name.startsWith('--')) return { error: 'trigger needs the name of a loop.' };
-      return { command, name };
+      if (at < 0) return { command, name, pr: null };
+      const after = rest.slice(at + 1);
+      if (after.length !== 1 || after[0].startsWith('--')) return { error: '--pr needs one pull request link, and nothing after it.' };
+      return { command, name, pr: after[0] };
     }
     case 'seen': {
       const [key, ...ids] = rest;
