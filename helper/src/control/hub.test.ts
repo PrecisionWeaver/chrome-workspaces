@@ -469,6 +469,8 @@ describe('control channel: loops', () => {
     await waitFor(() => seen.includes('post it'));
     expect(seen).not.toContain('\r\n');
   });
+});
+
 describe('control channel: keep-alive', () => {
   it('takes a ping without complaint, and answers nothing', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});

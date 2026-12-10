@@ -17,6 +17,8 @@ export interface StartSessionDeps {
   hooksFile: string | null;
   /** The folder holding `cw`, added to each workspace's PATH. */
   binDir?: string | null;
+  /** The zsh startup files for the shell a workspace is left with. */
+  zshDir?: string | null;
   store: { get(id: string): Workspace | undefined; clearPrompt(id: string): void };
   sessions: { create(spec: SessionSpec): Session };
   /** An earlier conversation picked for a workspace; used by its next start alone. */
@@ -64,6 +66,7 @@ export function startSession(id: string, deps: StartSessionDeps): Session | unde
     args: deps.claudeArgs,
     hooksFile: deps.hooksFile,
     binDir: deps.binDir,
+    zshDir: deps.zshDir,
   });
   const session = sessions.create(spec);
   deps.log?.(`started ${workspace.name} in ${spec.cwd}${spec.args.join(' ').includes('--resume') ? ', resuming its conversation' : ''}`);
