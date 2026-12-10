@@ -20,6 +20,7 @@ import { errorMessage } from '../../../shared/protocol/errors';
 import { handleAdmin, isAdminRequest } from './admin-handlers';
 import { handleGit, isGitRequest } from './git-handlers';
 import { handlePr, isPrRequest } from './pr-handlers';
+import { handleLoopEdit, isLoopEditRequest, type LoopsEditor } from './loop-handlers';
 import { handleWorkspace, isWorkspaceRequest, restoreWorkspace } from './workspace-handlers';
 
 export interface ReviewSource {
@@ -42,6 +43,8 @@ export interface ControlHubOptions {
   /** The team's templates; throws when their file cannot be read. */
   templates: () => Template[];
   loops: LoopService;
+  /** What the Loops view changes. */
+  loopsEditor: LoopsEditor;
   /** Raw `gh pr view` JSON for a PR url. */
   prDetails: (url: string) => Promise<string>;
   /** Raw GraphQL JSON of a pull request's review threads. */
@@ -248,6 +251,10 @@ export class ControlHub implements HubContext {
     }
     if (isPrRequest(message)) {
       handlePr(this, message, ws);
+      return;
+    }
+    if (isLoopEditRequest(message)) {
+      handleLoopEdit(this, message, ws);
       return;
     }
     const { store } = this.options;

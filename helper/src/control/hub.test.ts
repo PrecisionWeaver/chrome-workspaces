@@ -443,6 +443,53 @@ describe('control channel: loops', () => {
     ws.close();
   });
 
+  it('answers the Loops view with the file, saves a change, and gives every view the new list', async () => {
+    h.loopsFile.push(REVIEW);
+    const { ws, messages } = connectControl(h);
+    const other = connectControl(h);
+    await Promise.all([opened(ws), opened(other.ws)]);
+    ws.send(JSON.stringify({ type: 'getLoopsEdit' }));
+    await waitFor(() => messages.some((m) => m.type === 'loopsEdit'));
+    expect(messages.find((m) => m.type === 'loopsEdit')).toMatchObject({ edit: { loops: [REVIEW], version: 'v1', queued: [] }, error: null });
+
+    const entry = { name: 'Ship', steps: ['ship it'] };
+    ws.send(JSON.stringify({ type: 'saveLoop', previous: null, loop: entry, version: 'v1' }));
+    await waitFor(() => messages.some((m) => m.type === 'loopsResult'));
+    expect(messages.find((m) => m.type === 'loopsResult')).toEqual({ type: 'loopsResult', ok: true, message: 'Saved.' });
+    expect(h.loopSaves).toEqual([[null, entry]]);
+    await waitFor(() => messages.filter((m) => m.type === 'loopsEdit').length === 2);
+    // The other panel's palette and New workspace hear of it too.
+    await waitFor(() => other.messages.some((m) => m.type === 'loops'));
+    ws.close();
+    other.ws.close();
+  });
+
+  it('refuses a save against a file that changed, and drops a malformed one unanswered', async () => {
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'saveLoop', previous: null, loop: ['not', 'an', 'entry'], version: 'v1' }));
+    ws.send(JSON.stringify({ type: 'saveLoop', previous: null, loop: { name: 'Ship', steps: ['a'] }, version: 'old' }));
+    await waitFor(() => messages.some((m) => m.type === 'loopsResult'));
+    expect(messages.filter((m) => m.type === 'loopsResult')).toEqual([
+      { type: 'loopsResult', ok: false, message: 'The loops file changed since this was opened.' },
+    ]);
+    expect(h.loopSaves).toEqual([]);
+    ws.close();
+  });
+
+  it('starts a loop from the Loops view as a trigger would, and says what became of it', async () => {
+    h.loopsFile.push({ name: 'Ship', steps: [{ prompt: 'ship it', gate: false }] });
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'triggerLoop', name: 'Ship' }));
+    await waitFor(() => messages.some((m) => m.type === 'loopsResult'));
+    expect(messages.find((m) => m.type === 'loopsResult')).toMatchObject({
+      ok: true,
+      message: expect.stringMatching(/^Started "Ship" in a new workspace, Ship /),
+    });
+    ws.close();
+  });
+
   it('says why a loop did not start', async () => {
     const made = h.store.create({ name: 'a', cwd: h.defaultCwd });
     const { ws, messages } = connectControl(h);

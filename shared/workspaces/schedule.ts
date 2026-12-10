@@ -8,7 +8,7 @@ export type LoopSchedule = { every: number } | { at: string[]; days: number[] };
 /** The shortest interval a loop can repeat at, so a typo cannot start one every minute. */
 export const MIN_EVERY_MINUTES = 5;
 export const MAX_EVERY_MINUTES = 7 * 24 * 60;
-const MAX_TIMES = 12;
+export const MAX_TIMES = 12;
 const DAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const WEEKDAYS = [1, 2, 3, 4, 5];

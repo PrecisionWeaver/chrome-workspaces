@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { errorMessage } from '../../../shared/protocol/errors';
+import { SEEN_KEY } from '../../../shared/workspaces/teams-watcher';
 
-/** A name for one list of ids, such as one watcher's: plain, since it is a key in a file. */
-export const SEEN_KEY = /^[\w.-]{1,40}$/;
+export { SEEN_KEY };
+
 export const MAX_SEEN_IDS = 100;
 export const MAX_SEEN_ID = 300;
 // Enough for a busy channel's worth of checks; the oldest go first.
@@ -31,6 +32,14 @@ export class SeenStore {
       this.save();
     }
     return fresh;
+  }
+
+  /** Forgets every id under `key`, so its watcher acts on those posts again; false when it had none. */
+  forget(key: string): boolean {
+    if (!this.seen[key]) return false;
+    delete this.seen[key];
+    this.save();
+    return true;
   }
 
   private load(): Record<string, string[]> {

@@ -9,6 +9,7 @@ import { statusLabel } from '../../../shared/workspaces/attention';
 import type { ActivitySection } from '../activity/activity-section';
 import type { CreateView } from '../create/create-view';
 import type { SettingsView } from '../settings/settings-view';
+import type { LoopsView } from '../loops/loops-view';
 import type { GitView } from '../source-control/git-view';
 import type { ToolView } from '../terminal/tool-view';
 import { $ } from '../ui/dom';
@@ -26,6 +27,7 @@ export interface PaletteItemsOptions {
   tools: Pick<ToolView, 'show' | 'showShell'>;
   activity: Pick<ActivitySection, 'expand'>;
   settings: Pick<SettingsView, 'show'>;
+  loopsView: Pick<LoopsView, 'show'>;
   git: Pick<GitView, 'refresh'>;
   workspaceList: Pick<WorkspaceList, 'restore'>;
   openWorkspace: (workspace: Workspace) => void;
@@ -44,6 +46,7 @@ export function createPaletteItems({
   tools,
   activity,
   settings,
+  loopsView,
   git,
   workspaceList,
   openWorkspace,
@@ -96,6 +99,7 @@ export function createPaletteItems({
       { kind: 'Action', label: 'System monitor', hint: 'btop, in the panel', run: () => tools.show('monitor') },
       { kind: 'Action', label: 'Expand activity', hint: "What this workspace's claude is doing, as a timeline", run: () => activity.expand() },
       { kind: 'Action', label: 'Open settings', hint: 'Helper, sessions, housekeeping', run: () => settings.show() },
+      { kind: 'Action', label: 'Loops', hint: 'Make, change, delete and run loops, and set up a Teams watcher', run: () => loopsView.show() },
       { kind: 'Action', label: 'Refresh review requests', run: () => send({ type: 'refreshReviews' }) },
       { kind: 'Action', label: 'Refresh source control', run: () => git.refresh() },
       {

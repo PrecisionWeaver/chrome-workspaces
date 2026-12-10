@@ -37,6 +37,7 @@ import { codeModeDefault } from './claude/code-mode-default';
 import { startSession, type StartSessionDeps } from './pty/start-session';
 import { LoopScheduler } from './loops/scheduler';
 import { SeenStore } from './store/seen-store';
+import { describeTrigger, readLoopsState, saveLoopEntry, writeWatcherSettings } from './loops/loops-editor';
 import { HistoryStore } from './store/history';
 import { listRepos } from './git/repos';
 import { GH_REVIEW_REQUESTS, ghOwnPrs, ghReviewedPrs, ghWatchedPrs } from './git/review-queries';
@@ -222,6 +223,7 @@ const git = createGitService();
 const resumeOverride = new Map<string, string>();
 // Workspaces whose next start is a new conversation: one switched between Code Mode on and off.
 const freshStart = new Set<string>();
+const seen = new SeenStore(join(DATA_DIR, 'seen.json'), console.log);
 const control = new ControlHub({
   store,
   sessions,
@@ -244,6 +246,34 @@ const control = new ControlHub({
   repos: () => listRepos(config.repoRoots),
   git,
   admin,
+  loopsEditor: {
+    read: () => ({ path: config.loopsFile, ...readLoopsState(config.loopsFile), next: scheduler.upcoming(), queued: scheduler.queued() }),
+    save: (previous, entry, version) => saveLoopEntry(config.loopsFile, previous, entry, version),
+    trigger: (name) => {
+      try {
+        return describeTrigger(name, scheduler.trigger(name, 'panel'));
+      } catch (error) {
+        return { ok: false, message: errorMessage(error) };
+      }
+    },
+    cancel: (name) => (scheduler.cancel(name) ? { ok: true, message: `"${name}" no longer waits.` } : { ok: false, message: `"${name}" was not waiting.` }),
+    forgetSeen: (key) =>
+      seen.forget(key)
+        ? { ok: true, message: 'Forgot the posts it handled; its next check acts on what it finds.' }
+        : { ok: true, message: 'It had no handled posts to forget.' },
+    writeWatcherSettings: (cwd, key, names) => {
+      try {
+        return writeWatcherSettings(
+          expandHome(cwd),
+          key,
+          names,
+          readLoopsFile(config.loopsFile).map((loop) => loop.name),
+        );
+      } catch (error) {
+        return { ok: false, message: errorMessage(error) };
+      }
+    },
+  },
   configEdit: {
     read: () => readConfigEdit(CONFIG_FILE, config),
     save: (values, promptsText) => saveConfigEdit(CONFIG_FILE, config, values, promptsText),
@@ -365,7 +395,7 @@ const server = await startServer({
     git,
     loops,
     scheduler,
-    seen: new SeenStore(join(DATA_DIR, 'seen.json'), console.log),
+    seen,
   }),
   onUnknownSession: (id) => startSession(id, sessionDeps()),
 });

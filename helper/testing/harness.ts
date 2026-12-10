@@ -15,6 +15,7 @@ import { ControlHub } from '../src/control/hub';
 import { LoopEngine } from '../src/loops/engine';
 import { LoopScheduler } from '../src/loops/scheduler';
 import { SeenStore } from '../src/store/seen-store';
+import { describeTrigger } from '../src/loops/loops-editor';
 import { createGitService } from '../src/git/git';
 import { readProcesses, subtree } from '../src/platform/system';
 import { HistoryStore } from '../src/store/history';
@@ -48,6 +49,8 @@ export interface Harness {
   templatesError: string | null;
   /** What the loops file holds; tests set it. */
   loopsFile: Loop[];
+  /** What the Loops view saved: `[previous, entry]`. */
+  loopSaves: [string | null, unknown][];
   /** The engine, with no settling time, so a test can move a run on by calling `check`. */
   loops: LoopEngine;
   /** Starts loops on a trigger; nothing ticks it, so a test calls `tick`. */
@@ -114,6 +117,7 @@ export async function startHarness(): Promise<Harness> {
     teamTemplates: [] as Template[],
     templatesError: null as string | null,
     loopsFile: [] as Loop[],
+    loopSaves: [] as [string | null, unknown][],
     launched: [] as string[],
     restarted: [] as [string, string | null][],
     maxLoopRuns: 3,
@@ -263,6 +267,18 @@ export async function startHarness(): Promise<Harness> {
     repos: () => fakes.repos,
     git,
     admin,
+    loopsEditor: {
+      read: () => ({ path: '/team/loops.json', loops: fakes.loopsFile, version: 'v1', skipped: 0, next: scheduler.upcoming(), queued: scheduler.queued() }),
+      save: (previous, entry, version) => {
+        if (version !== 'v1') return { ok: false, message: 'The loops file changed since this was opened.' };
+        fakes.loopSaves.push([previous, entry]);
+        return { ok: true, message: 'Saved.' };
+      },
+      trigger: (name) => describeTrigger(name, scheduler.trigger(name, 'panel')),
+      cancel: (name) => ({ ok: scheduler.cancel(name), message: name }),
+      forgetSeen: () => ({ ok: true, message: 'Forgot.' }),
+      writeWatcherSettings: () => ({ ok: true, message: 'Allowed.' }),
+    },
     configEdit: {
       read: () => ({ values: { defaultCwd: '', defaultModel: '', claudeCommand: '', promptsFile: '' }, promptsPath: join(dir, 'prompts.md'), prompts: null }),
       save: () => ({ ok: true, message: 'Saved.' }),

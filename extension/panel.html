@@ -51,6 +51,12 @@
         <polyline points="4 17 10 11 4 5" />
         <line x1="12" y1="19" x2="20" y2="19" />
       </symbol>
+      <symbol id="i-repeat" viewBox="0 0 24 24">
+        <polyline points="17 1 21 5 17 9" />
+        <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+        <polyline points="7 23 3 19 7 15" />
+        <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+      </symbol>
       <symbol id="i-gear" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="3" />
         <path
@@ -71,6 +77,9 @@
           </button>
           <button type="button" id="monitor-open" class="icon-btn" title="System monitor" aria-label="System monitor">
             <svg class="icon"><use href="#i-activity" /></svg>
+          </button>
+          <button type="button" id="loops-open" class="icon-btn" title="Loops" aria-label="Loops">
+            <svg class="icon"><use href="#i-repeat" /></svg>
           </button>
           <button type="button" id="settings-open" class="icon-btn" title="Settings" aria-label="Settings">
             <svg class="icon"><use href="#i-gear" /></svg>
@@ -259,6 +268,19 @@
         </div>
         <div id="settings-result" hidden></div>
         <div id="settings-body"><div id="settings-cards"></div></div>
+      </section>
+      <section id="loops" class="view" hidden>
+        <div id="loops-bar" class="view-bar">
+          <button type="button" id="loops-close" title="Back to the terminal (Esc)">
+            <svg class="icon"><use href="#i-arrow-left" /></svg>Back
+          </button>
+          <h2 id="loops-title" class="view-title">Loops</h2>
+          <button type="button" id="loops-refresh" class="icon-only" title="Refresh now" aria-label="Refresh now">
+            <svg class="icon"><use href="#i-refresh" /></svg>
+          </button>
+        </div>
+        <div id="loops-result" hidden></div>
+        <div id="loops-body"></div>
       </section>
       <section id="tool" class="view" hidden>
         <div id="tool-bar" class="view-bar">

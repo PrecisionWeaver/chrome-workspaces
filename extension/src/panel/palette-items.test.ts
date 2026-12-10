@@ -15,6 +15,7 @@ const deps = {
   tools: { show: vi.fn(), showShell: vi.fn() },
   activity: { expand: vi.fn() },
   settings: { show: vi.fn() },
+  loopsView: { show: vi.fn() },
   git: { refresh: vi.fn() },
   workspaceList: { restore: vi.fn() },
   openWorkspace: vi.fn(),
@@ -55,6 +56,7 @@ describe('what is listed', () => {
       'Action: System monitor',
       'Action: Expand activity',
       'Action: Open settings',
+      'Action: Loops',
       'Action: Refresh review requests',
       'Action: Refresh source control',
       'Action: Collapse the list',
@@ -102,7 +104,7 @@ describe('what is listed', () => {
       { section: 'Follow-ups', text: 'yes, continue' },
       { section: 'Reviews', text: '/code-review PR-URL' },
     ];
-    expect(labels().slice(12, 16)).toEqual(['Workspace: acme/a', 'Workspace: acme/b', 'Prompt: yes, continue', 'Prompt: /code-review PR-URL']);
+    expect(labels().slice(13, 17)).toEqual(['Workspace: acme/a', 'Workspace: acme/b', 'Prompt: yes, continue', 'Prompt: /code-review PR-URL']);
     expect(items().find((item) => item.label === 'yes, continue')!.hint).toBe('Follow-ups · insert into acme/a');
   });
 
@@ -130,7 +132,7 @@ describe('what is listed', () => {
       ],
       b: [{ name: 'other', kind: 'command', description: '', argumentHint: '' }],
     };
-    expect(labels().slice(14, 18)).toEqual(['Prompt: yes, continue', 'Command: /acme-kit:quest', 'Command: /acme-kit:commit', 'Skill: /acme-kit:pest']);
+    expect(labels().slice(15, 19)).toEqual(['Prompt: yes, continue', 'Command: /acme-kit:quest', 'Command: /acme-kit:commit', 'Skill: /acme-kit:pest']);
     expect(labels()).not.toContain('Command: /other');
     const hints = Object.fromEntries(items().map((item) => [item.label, item.hint]));
     expect(hints['/acme-kit:quest']).toBe('Run one ticket.');
@@ -159,6 +161,8 @@ describe('running an item', () => {
     expect(deps.activity.expand).toHaveBeenCalled();
     run('Open settings');
     expect(deps.settings.show).toHaveBeenCalled();
+    run('Loops');
+    expect(deps.loopsView.show).toHaveBeenCalled();
     run('Refresh review requests');
     expect(deps.send).toHaveBeenCalledWith({ type: 'refreshReviews' });
     run('Refresh source control');

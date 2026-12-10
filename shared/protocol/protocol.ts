@@ -1,4 +1,5 @@
 import type { Loop, LoopRun } from '../workspaces/loops';
+import type { LoopEntry, LoopsEdit } from '../workspaces/loop-draft';
 import type { Template } from '../workspaces/templates';
 import type { ActivityItem } from '../sessions/activity';
 import type { TimelineEvent } from '../sessions/timeline';
@@ -94,6 +95,10 @@ export type ControlToClient =
   | { type: 'templates'; templates: Template[]; error: string | null }
   /** Reply to `listLoops`, sent only to the client that asked. */
   | { type: 'loops'; loops: Loop[]; error: string | null }
+  /** Reply to `getLoopsEdit`, and sent again to the asker after each change it makes. */
+  | { type: 'loopsEdit'; edit: LoopsEdit | null; error: string | null }
+  /** What became of a change made from the Loops view. */
+  | { type: 'loopsResult'; ok: boolean; message: string }
   /** The loops running, by workspace id; sent on connect and whenever one starts, moves on or ends. */
   | { type: 'loopRuns'; runs: Record<string, LoopRun> }
   /** Recently removed workspaces, newest first; sent on connect and whenever they change. */
@@ -202,6 +207,22 @@ export type ControlToHelper =
   | { type: 'stopLoop'; id: string }
   /** Carries a paused run on from its next step. */
   | { type: 'resumeLoop'; id: string }
+  /** The loops file for the Loops view: the loops, its version, what is scheduled and what waits. */
+  | { type: 'getLoopsEdit' }
+  /**
+   * Changes one loop in the loops file: `previous` names the loop changed (null adds one), `loop` is what it becomes
+   * (null deletes it). Refused when the file has changed since `version`. Only the panel can do this: the HTTP API, and
+   * so `cw` and the claudes that use it, cannot write the steps the helper sends.
+   */
+  | { type: 'saveLoop'; previous: string | null; loop: LoopEntry | null; version: string }
+  /** Starts a loop where its entry says, as its schedule would. */
+  | { type: 'triggerLoop'; name: string }
+  /** Takes a loop out of the line for a free slot. */
+  | { type: 'cancelQueuedLoop'; name: string }
+  /** Forgets the posts a watcher has handled, so it acts on them again. */
+  | { type: 'forgetSeen'; key: string }
+  /** Lets a watcher's folder run it unattended: search Teams, `cw seen <key>`, and `cw trigger` for these loops only. */
+  | { type: 'writeWatcherSettings'; cwd: string; key: string; loops: string[] }
   /** The slash commands and skills claude offers in the workspace's directory. */
   | { type: 'listCommands'; id: string }
   | { type: 'listTemplates' }
