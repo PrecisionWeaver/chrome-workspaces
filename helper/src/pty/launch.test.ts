@@ -58,6 +58,22 @@ describe('launchSpec', () => {
     expect(launchSpec(workspace, { shell: '/bin/zsh', resumeId: null, hooksFile: null }).env).not.toHaveProperty('CW_HOOKS');
   });
 
+  it('leaves a zsh behind that reads the helper’s startup files, keeping the person’s ZDOTDIR for them to find theirs', () => {
+    const spec = launchSpec(workspace, {
+      shell: '/bin/zsh',
+      resumeId: null,
+      hooksFile: '/Users/me/.chrome-workspaces/hooks.json',
+      zshDir: '/Users/me/.chrome-workspaces/shell/zsh',
+    });
+    expect(spec.args[3].endsWith(`; CW_USER_ZDOTDIR="\${ZDOTDIR-}" ZDOTDIR="$CW_ZSH_DIR" exec /bin/zsh -l -i`)).toBe(true);
+    expect(spec.env).toMatchObject({ CW_ZSH_DIR: '/Users/me/.chrome-workspaces/shell/zsh' });
+    // Not for another shell, and not without hooks to pass.
+    expect(launchSpec(workspace, { shell: '/bin/bash', resumeId: null, hooksFile: '/h.json', zshDir: '/z' }).args[3].endsWith('; exec /bin/bash -l -i')).toBe(
+      true,
+    );
+    expect(launchSpec(workspace, { shell: '/bin/zsh', resumeId: null, zshDir: '/z' }).args[3].endsWith('; exec /bin/zsh -l -i')).toBe(true);
+  });
+
   it('resumes a known Claude session by id', () => {
     expect(launchSpec(workspace, { shell: '/bin/zsh', resumeId: RESUME }).args[3]).toContain(`${start(` --resume ${RESUME}`)} ||`);
   });

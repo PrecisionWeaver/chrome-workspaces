@@ -22,6 +22,7 @@ import {
   type WorkspaceSession,
 } from './claude/session-status';
 import { writeHooksFile } from './claude/hooks-config';
+import { writeZshStartupFiles } from './claude/shell-init';
 import { readPlanUsage } from './claude/plan-usage';
 import { GH_BRANCH_PR, GH_PR_CREATE, GH_PR_DETAILS, GH_PR_THREADS, PR_THREADS_QUERY } from './git/pr-details';
 import { readAllPrompts } from './store/prompts';
@@ -71,6 +72,8 @@ setInterval(
   24 * 60 * 60_000,
 ).unref();
 const hooksFile = writeHooksFile(DATA_DIR);
+// A claude started by hand in a workspace's shell gets the hooks through these.
+const zshDir = hooksFile ? writeZshStartupFiles(DATA_DIR) : null;
 if (!hooksFile) console.warn('status hooks are off: hooks/session-state.ts is missing or Node is older than 22.18');
 const store = new WorkspaceStore(join(DATA_DIR, 'workspaces.json'));
 // What each terminal showed when the helper last stopped, so a restart does not empty them.
@@ -256,6 +259,7 @@ const server = await startServer({
       claudeCommand: config.claudeCommand,
       claudeArgs: config.claudeArgs,
       hooksFile,
+      zshDir,
       store,
       sessions,
       resumeOverride,

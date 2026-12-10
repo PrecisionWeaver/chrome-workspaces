@@ -1,6 +1,7 @@
 import { MODEL_PATTERN, MONITOR_SESSION, SHELL_SESSION } from '../../../shared/protocol/protocol';
 import { CODE_MODE_ENV, CW_CODE_MODE_ENV } from '../../../shared/protocol/session-file';
 import type { Workspace } from '../../../shared/protocol/workspace';
+import { isZsh } from '../claude/shell-init';
 import type { SessionSpec } from './session';
 
 // The id is interpolated into a shell command, so only a bare session uuid is accepted.
@@ -20,6 +21,8 @@ export interface LaunchOptions {
   args?: string[];
   /** A claude settings file that adds the status hooks, from `writeHooksFile`; null leaves claude without them. */
   hooksFile?: string | null;
+  /** A folder of zsh startup files (`writeZshStartupFiles`) for the shell left behind, so a claude started in it by hand has the hooks too; null leaves that shell as it is. */
+  zshDir?: string | null;
 }
 
 /**
@@ -44,7 +47,7 @@ export function shellSpec(shell: string, cwd: string, id = SHELL_SESSION): Sessi
  */
 export function launchSpec(
   workspace: Workspace,
-  { shell, resumeId, cwd, defaultModel = null, command = 'claude', args: extra = [], hooksFile = null }: LaunchOptions,
+  { shell, resumeId, cwd, defaultModel = null, command = 'claude', args: extra = [], hooksFile = null, zshDir = null }: LaunchOptions,
 ): SessionSpec {
   const env: Record<string, string> = { CW_WORKSPACE_ID: workspace.id };
   if (workspace.ticket) env.DEVSPACE_TICKET = workspace.ticket;
@@ -73,12 +76,18 @@ export function launchSpec(
     env.CW_HOOKS = hooksFile;
     args += ' --settings "$CW_HOOKS"';
   }
+  // The shell left behind reads our startup files, which run the person's own and then wrap `claude`; their ZDOTDIR is kept for those files to find theirs.
+  let left = `exec ${shell} -l -i`;
+  if (zshDir && hooksFile && isZsh(shell)) {
+    env.CW_ZSH_DIR = zshDir;
+    left = `CW_USER_ZDOTDIR="\${ZDOTDIR-}" ZDOTDIR="$CW_ZSH_DIR" ${left}`;
+  }
   const claude = command === 'claude' ? `claude${args}` : `if command -v ${command} >/dev/null 2>&1; then ${command}${args}; else claude${args}; fi`;
 
   return {
     id: workspace.id,
     command: shell,
-    args: ['-l', '-i', '-c', `${claude}${attach}; ${cleanup}exec ${shell} -l -i`],
+    args: ['-l', '-i', '-c', `${claude}${attach}; ${cleanup}${left}`],
     cwd: cwd ?? workspace.cwd,
     env,
   };
