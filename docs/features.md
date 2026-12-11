@@ -253,7 +253,7 @@ Settings has **Theme** (system, dark or light), **Density** (comfortable or comp
 
 ## Collapse
 
-`‹` shrinks the list to a narrow rail, with the terminal, system monitor and settings buttons moved to its bottom.
+`‹` shrinks the list to a narrow rail, with the terminal, system monitor, loops and settings buttons moved to its bottom.
 
 ## Command line
 
