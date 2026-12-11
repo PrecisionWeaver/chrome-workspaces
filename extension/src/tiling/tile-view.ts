@@ -30,8 +30,8 @@ export interface TileViewOptions {
   container: HTMLElement;
   /** The edges a pane or workspace may be dropped on; the side panel only stacks, so it allows top and bottom. */
   edges?: readonly Edge[];
-  /** What a header shows for a workspace; undefined while the helper has not listed it. */
-  workspace(id: string): { name: string; status: WorkspaceStatus } | undefined;
+  /** What a header shows for a workspace, or for its shell; undefined while the helper has not listed it. */
+  workspace(id: string): { name: string; status: WorkspaceStatus; shell?: boolean } | undefined;
   /** Whether another pane fits; asked before a dragged workspace is added. */
   canAdd?(): boolean;
   /** A dragged workspace was refused because no other pane fits. */
@@ -41,6 +41,8 @@ export interface TileViewOptions {
   /** A pane took focus, by being clicked into, typed in or reached from the keyboard. */
   onFocus(id: string): void;
   onDuplicate(id: string): void;
+  /** A pane's Close was clicked, before it leaves the layout. */
+  onClose?(id: string): void;
 }
 
 export interface TileView {
@@ -203,7 +205,10 @@ export function createTileView(options: TileViewOptions): TileView {
     // from the header (and a right-click would take it too). A click does not happen when the press becomes a drag.
     head.addEventListener('click', () => takeFocus(id));
     duplicate.addEventListener('click', () => options.onDuplicate(id));
-    closeButton.addEventListener('click', () => commit(close(layout, id)));
+    closeButton.addEventListener('click', () => {
+      options.onClose?.(id);
+      commit(close(layout, id));
+    });
 
     head.addEventListener('dragstart', (event) => {
       event.dataTransfer?.setData(PANE_DRAG, id);
@@ -261,6 +266,8 @@ export function createTileView(options: TileViewOptions): TileView {
         head.title = info?.name ?? id;
         if (info?.status) statusEl.dataset.status = info.status;
         else delete statusEl.dataset.status;
+        // A shell is not a workspace, so there is nothing to duplicate.
+        duplicate.hidden = info?.shell === true;
       },
       setFocused(focused) {
         el.classList.toggle('focused', focused);

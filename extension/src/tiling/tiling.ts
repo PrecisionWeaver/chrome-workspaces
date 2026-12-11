@@ -1,5 +1,5 @@
 import type { ITheme } from '@xterm/xterm';
-import type { ControlToHelper } from '../../../shared/protocol/protocol';
+import { type ControlToHelper, shellOwner, workspaceShellSession } from '../../../shared/protocol/protocol';
 import type { Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import { duplicateName, duplicateRequest, findDuplicate, type PendingDuplicate } from '../../../shared/workspaces/duplicate';
 import { close, type Edge, emptyLayout, focus, hasPane, type Layout, layoutIds, prune, singleLayout, split } from '../../../shared/workspaces/layout';
@@ -82,7 +82,11 @@ export function createTiling(options: TilingOptions): Tiling {
   let listed = false;
   let pending: { copy: PendingDuplicate; at: number } | null = null;
 
-  const find = (id: string) => options.workspaces().find((ws) => ws.id === id);
+  // A pane is a workspace's claude, or its shell (`shell-<id>`), which belongs to the same workspace.
+  const find = (id: string) => {
+    const owner = shellOwner(id) ?? id;
+    return options.workspaces().find((ws) => ws.id === owner);
+  };
   const current = (): Layout => layouts[active] ?? emptyLayout();
   const persist = (): void => {
     const key = options.storageKey();
@@ -125,7 +129,8 @@ export function createTiling(options: TilingOptions): Tiling {
     edges: options.edges,
     workspace: (id) => {
       const ws = find(id);
-      return ws && { name: ws.name, status: options.statuses()[id] ?? null };
+      if (!ws) return undefined;
+      return shellOwner(id) === null ? { name: ws.name, status: options.statuses()[id] ?? null } : { name: `Terminal · ${ws.name}`, status: null, shell: true };
     },
     canAdd: () => options.fits?.(layoutIds(current()).length + 1) ?? true,
     onCrowded: (id) => options.onCrowded?.(id),
@@ -140,12 +145,17 @@ export function createTiling(options: TilingOptions): Tiling {
     },
     onDuplicate(id) {
       const ws = find(id);
-      if (ws) tiling.duplicate(ws, 'here');
+      if (ws && shellOwner(id) === null) tiling.duplicate(ws, 'here');
+    },
+    // Closing a shell's pane ends the shell, as closing a terminal tab would; a workspace's pane leaves claude running.
+    onClose(id) {
+      const owner = shellOwner(id);
+      if (owner !== null) options.send({ type: 'admin', request: { action: 'endShell', id: owner } });
     },
   });
 
   function dropStale(): void {
-    const live = options.workspaces().map((ws) => ws.id);
+    const live = options.workspaces().flatMap((ws) => [ws.id, workspaceShellSession(ws.id)]);
     const pruned = layouts.map((layout) => prune(layout, live));
     if (pruned.every((layout, i) => layout === layouts[i])) return;
     settle(pruned.map((layout, i) => ({ layout, mine: i === active })));

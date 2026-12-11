@@ -75,7 +75,8 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
       $<HTMLButtonElement>('settings-open').title = attention ? `Settings · ${attention} to look at` : 'Settings';
       showUsage(message.snapshot);
     }
-    if (message.type === 'adminResult') settings.setResult(message);
+    // Closing a shell's pane ends it through an admin action, which is not Settings' to report.
+    if (message.type === 'adminResult' && message.action !== 'endShell') settings.setResult(message);
     if (message.type === 'configEdit') settings.setConfigEdit(message);
     if (message.type === 'configSaved') settings.setConfigSaved(message);
     if (message.type === 'systemLog') settings.setLog(message.text);

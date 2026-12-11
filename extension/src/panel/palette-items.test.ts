@@ -12,7 +12,7 @@ const windowId = 1;
 const deps = {
   send: vi.fn(() => true),
   creator: { show: vi.fn() },
-  tools: { show: vi.fn(), showShell: vi.fn() },
+  tools: { show: vi.fn() },
   activity: { expand: vi.fn() },
   settings: { show: vi.fn() },
   loopsView: { show: vi.fn() },
@@ -21,6 +21,7 @@ const deps = {
   openWorkspace: vi.fn(),
   duplicate: vi.fn(),
   openGrid: vi.fn(),
+  openShell: vi.fn(),
   startReview: vi.fn(),
 };
 const ws = (id: string, overrides = {}) => makeWorkspace({ id, name: `acme/${id}`, windowId, ...overrides });
@@ -154,7 +155,7 @@ describe('running an item', () => {
     run('Terminal');
     expect(deps.tools.show).toHaveBeenCalledWith('shell');
     run('Shell in acme/a');
-    expect(deps.tools.showShell).toHaveBeenCalledWith(state.workspaces[0]);
+    expect(deps.openShell).toHaveBeenCalledWith(state.workspaces[0]);
     run('System monitor');
     expect(deps.tools.show).toHaveBeenCalledWith('monitor');
     run('Expand activity');

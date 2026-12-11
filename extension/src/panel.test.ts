@@ -30,6 +30,7 @@ class FakeTerminal {
     this.resets++;
   }
   focus() {}
+  dispose() {}
   paste(text: string) {
     this.pasted.push(text);
   }
@@ -153,6 +154,7 @@ beforeEach(async () => {
     'ResizeObserver',
     class {
       observe() {}
+      disconnect() {}
     },
   );
 });
@@ -354,8 +356,46 @@ describe('archiving and the context menu', () => {
     rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
   };
 
-  it("opens a shell in the workspace's directory from its menu", async () => {
+  it("opens a shell in the workspace's directory from its menu, in a pane below its claude", async () => {
     await openMenu(ws('a'));
+    // happy-dom lays nothing out, so the panel is given the height for two panes.
+    Object.defineProperty($('main'), 'clientHeight', { value: 600 });
+    menuButtons()
+      .find((b) => b.textContent === 'Open a shell here')!
+      .click();
+    expect($('tool').hidden).toBe(true);
+    expect([...document.querySelectorAll('.tile-name')].map((name) => name.textContent)).toEqual(['acme/a', 'Terminal · acme/a']);
+  });
+
+  const openShellPane = async () => {
+    await openMenu(ws('a'));
+    Object.defineProperty($('main'), 'clientHeight', { value: 600 });
+    menuButtons()
+      .find((b) => b.textContent === 'Open a shell here')!
+      .click();
+    return [...document.querySelectorAll<HTMLElement>('.tile')];
+  };
+  const closePane = (pane: HTMLElement) => pane.querySelectorAll<HTMLButtonElement>('.tile-btn')[1].click();
+
+  it('ends the shell when its pane is closed, and shows claude on its own again', async () => {
+    const [, shell] = await openShellPane();
+    closePane(shell);
+    expect(sentOfType('admin')).toEqual([{ type: 'admin', request: { action: 'endShell', id: 'a' } }]);
+    expect(document.querySelectorAll('.tile')).toHaveLength(0);
+    expect($('tool').hidden).toBe(true);
+  });
+
+  it('shows the shell on its own when claude’s pane is closed, rather than hiding it', async () => {
+    const [claude] = await openShellPane();
+    closePane(claude);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sentOfType('admin')).toEqual([]);
+    expect($('tool').hidden).toBe(false);
+    expect($('tool-title').textContent).toBe('Terminal · acme/a');
+  });
+
+  it('opens the shell of a workspace in another window in the tool view, since this panel does not show its panes', async () => {
+    await openMenu(ws('a', { windowId: windowId + 1 }));
     menuButtons()
       .find((b) => b.textContent === 'Open a shell here')!
       .click();

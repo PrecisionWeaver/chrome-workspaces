@@ -47,15 +47,16 @@ const state = { windowId: 7 as number | undefined, workspaces: [A, B, C], status
 const send = vi.fn(() => true);
 const notice = vi.fn();
 const render = vi.fn();
+const showShellAlone = vi.fn();
 let main: HTMLElement;
 
 async function make() {
   const { createPanelTiling } = await import('./panel-tiling');
-  return createPanelTiling({ container: document.createElement('div'), main, state, send, notice, render });
+  return createPanelTiling({ container: document.createElement('div'), main, state, send, notice, render, showShellAlone });
 }
 
 beforeEach(() => {
-  for (const fn of [fake.reset, fake.duplicate, fake.add, select, switchTo, openGrid, send, notice, render]) fn.mockClear();
+  for (const fn of [fake.reset, fake.duplicate, fake.add, select, switchTo, openGrid, send, notice, render, showShellAlone]) fn.mockClear();
   fake.layout = emptyLayout();
   fake.tiled = false;
   state.windowId = 7;
@@ -146,6 +147,22 @@ describe('the layout changing', () => {
     expect(fake.reset).toHaveBeenCalledTimes(1);
     expect(select).not.toHaveBeenCalled();
   });
+
+  it('selects the workspace of a shell that is the last pane left, and shows the shell on its own', async () => {
+    await make();
+    fake.layout = singleLayout(`shell-${B.id}`);
+    options.onChange();
+    expect(fake.reset).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenCalledWith(B);
+    expect(showShellAlone).toHaveBeenCalledWith(B);
+  });
+
+  it('shows claude, not its shell, when the workspace’s own pane is the one left', async () => {
+    await make();
+    fake.layout = singleLayout(B.id);
+    options.onChange();
+    expect(showShellAlone).not.toHaveBeenCalled();
+  });
 });
 
 describe('when the panel has no room', () => {
@@ -194,6 +211,22 @@ describe('showing a workspace beside the one in view', () => {
     panel.showBeside(A);
     state.current.mockImplementation(() => undefined);
     panel.showBeside(B);
+    expect(fake.add).not.toHaveBeenCalled();
+  });
+});
+
+describe('opening a workspace’s shell', () => {
+  it('adds it in a pane below the workspace, which need not be the one in view', async () => {
+    const panel = await make();
+    expect(panel.showShell(A)).toBe(true);
+    expect(fake.add).toHaveBeenCalledWith(A.id, `shell-${A.id}`, 'bottom');
+    expect(panel.showShell(B)).toBe(true);
+    expect(fake.add).toHaveBeenLastCalledWith(B.id, `shell-${B.id}`, 'bottom');
+  });
+
+  it('refuses a workspace in another window, whose panes this panel does not show', async () => {
+    const panel = await make();
+    expect(panel.showShell(C)).toBe(false);
     expect(fake.add).not.toHaveBeenCalled();
   });
 });

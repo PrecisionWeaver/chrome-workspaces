@@ -170,6 +170,25 @@ describe('restartSession', () => {
   });
 });
 
+describe('endShell', () => {
+  it('ends the workspace’s shell and leaves its claude running', async () => {
+    const { workspace, session } = await workspaceWithSleep('s');
+    const shell = h.sessions.create({ id: `shell-${workspace.id}`, command: '/bin/sh', args: ['-c', 'sleep 300 & wait'], cwd: h.defaultCwd });
+    const pid = shell.pid!;
+    const { reply } = await ask({ type: 'admin', request: { action: 'endShell', id: workspace.id } }, 'adminResult');
+    expect(reply).toMatchObject({ ok: true, message: 'Shell ended.' });
+    expect(h.sessions.get(`shell-${workspace.id}`)).toBeUndefined();
+    expect(h.sessions.get(workspace.id)).toBe(session);
+    await waitFor(() => !alive(pid));
+  });
+
+  it('says so when no shell was running', async () => {
+    const workspace = h.store.create({ name: 'quiet', cwd: h.defaultCwd });
+    const { reply } = await ask({ type: 'admin', request: { action: 'endShell', id: workspace.id } }, 'adminResult');
+    expect(reply).toMatchObject({ ok: true, message: 'No shell was running.' });
+  });
+});
+
 describe('helper actions', () => {
   it('restarts and stops through launchd, after a delay, only when launchd manages it', async () => {
     await ask({ type: 'admin', request: { action: 'restartHelper' } }, 'adminResult');

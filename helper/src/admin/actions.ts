@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { doubleQuote } from '../../../shared/lib/double-quote';
 import { errorMessage } from '../../../shared/protocol/errors';
-import type { AdminAction } from '../../../shared/protocol/protocol';
+import { type AdminAction, workspaceShellSession } from '../../../shared/protocol/protocol';
 import type { UpdateStatus } from '../../../shared/protocol/system';
 import { pathBytes, type Proc, subtree } from '../platform/system';
 import { applyUpdate, checkUpdates as readUpdates } from '../platform/updates';
@@ -31,6 +31,12 @@ export async function runAction(context: ActionContext, request: AdminAction): P
       if (!session) return { ok: true, message: 'No session was running; it starts when the workspace is opened.', reset: [request.id] };
       sessions.remove(request.id);
       return { ok: true, message: 'Session ended. It starts again, resuming the conversation, when the workspace is opened.', reset: [request.id] };
+    }
+    case 'endShell': {
+      const id = workspaceShellSession(request.id);
+      if (!sessions.get(id)) return { ok: true, message: 'No shell was running.' };
+      sessions.remove(id);
+      return { ok: true, message: 'Shell ended.' };
     }
     case 'killProcess':
       return killProcess(context, request.id, request.pid, request.force === true);
