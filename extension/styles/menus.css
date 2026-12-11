@@ -76,8 +76,8 @@
 }
 
 /*
- * The mode a workspace's claude starts in, shown only when the workspace sets one. It rests at the row's right edge,
- * in the space the pop-out and archive buttons keep for themselves, and gives way to them when they show.
+ * The Chrome icon of a workspace that picked Chrome tools. It rests at the row's right edge, in the space the pop-out
+ * and archive buttons keep for themselves, and gives way to them when they show.
  */
 .ws:has(.mode) {
   position: relative;
@@ -88,18 +88,8 @@
   right: 10px;
   top: 50%;
   transform: translateY(-50%);
-  padding: 0 5px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 14px;
-}
-
-.ws .mode.chrome {
   display: inline-flex;
-  padding: 0;
-  border: 0;
+  color: var(--muted);
 }
 
 .ws:hover .mode,
@@ -108,7 +98,7 @@
   visibility: hidden;
 }
 
-.ws .mode.chrome .icon {
+.ws .mode .icon {
   width: 13px;
   height: 13px;
 }

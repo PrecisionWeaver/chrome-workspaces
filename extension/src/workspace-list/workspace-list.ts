@@ -265,18 +265,13 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     );
 
     item.append(badge, name);
-    // A helper from before workspaces had a mode sends none at all, which is no pick either.
-    if (typeof ws.codeMode === 'boolean') {
-      // Chrome tools are shown by the browser's mark; Code Mode has no mark of its own, so it stays a word.
-      const mode = el('span', ws.codeMode ? 'code' : '', ws.codeMode ? 'mode' : 'mode chrome');
-      mode.title = ws.codeMode
-        ? 'Code Mode on. Claude in Chrome and computer use are off here; right-click to switch.'
-        : 'Chrome tools: Code Mode is off, so Claude in Chrome and computer use work here; right-click to switch.';
-      if (!ws.codeMode) {
-        mode.setAttribute('role', 'img');
-        mode.setAttribute('aria-label', 'Chrome tools');
-        mode.append(icon('chrome'));
-      }
+    // Only a workspace that picked Chrome tools wears a mark, the browser's; Code Mode shows in the context menu.
+    if (ws.codeMode === false) {
+      const mode = el('span', '', 'mode chrome');
+      mode.title = 'Chrome tools: Code Mode is off, so Claude in Chrome and computer use work here; right-click to switch.';
+      mode.setAttribute('role', 'img');
+      mode.setAttribute('aria-label', 'Chrome tools');
+      mode.append(icon('chrome'));
       item.append(mode);
     }
     if (ws.pinned) {

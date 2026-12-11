@@ -300,15 +300,14 @@ describe('the context menu', () => {
     expect(offered().map((b) => b.textContent)).toEqual(['Switch to Chrome tools']);
   });
 
-  it('marks a row with the mode its workspace picked, a Chrome icon for Chrome tools, and leaves one that picked none bare', async () => {
+  it('marks a row that picked Chrome tools with a Chrome icon, and leaves Code Mode and no pick bare', async () => {
     await build();
     const fromOlderHelper = { ...ws('d'), codeMode: undefined } as unknown as Workspace;
     state([ws('a', { codeMode: true }), ws('b', { codeMode: false }), ws('c'), fromOlderHelper]);
-    expect(rows().map((row) => row.querySelector('.mode')?.textContent ?? null)).toEqual(['code', '', null, null]);
+    expect(rows().map((row) => row.querySelector('.mode')?.textContent ?? null)).toEqual([null, '', null, null]);
     const chrome = rows()[1]!.querySelector('.mode')!;
     expect(chrome.querySelector('use')?.getAttribute('href')).toBe('#i-chrome');
     expect(chrome.getAttribute('aria-label')).toBe('Chrome tools');
-    expect(rows()[0]!.querySelector('.mode use')).toBeNull();
   });
 
   it('pins and unpins', async () => {
