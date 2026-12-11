@@ -12,8 +12,8 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  margin: -14px -20px 12px;
-  padding: 14px 20px 8px;
+  margin: -14px -20px 14px;
+  padding: 14px 20px 14px;
   background: var(--bg);
 }
 
