@@ -118,6 +118,7 @@ describe('for a review request', () => {
     expect($<HTMLInputElement>('create-name').value).toBe('app#12');
     expect($('create-title').querySelector('.ref-chip')?.textContent).toBe('app#12');
     expect($('create-title').textContent).toContain('Add the thing');
+    expect($('create-title').title).toBe('Add the thing');
     expect($('create-prompt').hidden).toBe(false);
     expect(document.activeElement).toBe($('create-filter'));
     expect($<HTMLTextAreaElement>('create-tabs').value).toBe(PR);
