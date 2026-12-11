@@ -236,6 +236,8 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
     threadsEl.replaceChildren();
     if (request) {
       title.replaceChildren(el('code', ref(request), 'ref-chip'), el('span', request.title));
+      // The bar cuts a long title short, so the whole of it is on hover.
+      title.title = request.title;
       const cached = detailsCache.get(request.url);
       paintDetails(...(cached ? renderDetails(cached) : [el('div', 'Loading PR details…', 'loading')]));
       detailsEl.classList.toggle('refreshing', cached !== undefined);
@@ -244,6 +246,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
       threadsEl.replaceChildren(el('div', 'Loading review comments…', 'threads-empty'));
     } else {
       title.textContent = 'New workspace';
+      title.title = '';
     }
 
     const { windowId, workspace } = here();

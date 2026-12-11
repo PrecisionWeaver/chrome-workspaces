@@ -17,17 +17,24 @@
   background: var(--bg);
 }
 
-#create-bar #create-close {
-  margin-right: auto;
-}
-
+/* In the bar beside Back, as on every other page; it takes the room the buttons leave and a long PR title is cut short. */
 #create-title {
   display: flex;
+  flex: 1;
   align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin: 0 0 12px;
+  gap: 10px;
+  min-width: 0;
   line-height: 1.35;
+}
+
+#create-title .ref-chip {
+  flex: none;
+}
+
+#create-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ref-chip {
