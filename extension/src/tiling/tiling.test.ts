@@ -13,6 +13,7 @@ type ViewOptions = {
   onLayout(layout: Layout): void;
   onFocus(id: string): void;
   onDuplicate(id: string): void;
+  onClose(id: string): void;
 };
 const views: {
   options: ViewOptions;
@@ -97,6 +98,28 @@ describe('what the view is given', () => {
     expect(view.options.workspace(A.id)).toEqual({ name: 'acme/app', status: 'working' });
     expect(view.options.workspace(B.id)).toEqual({ name: 'acme/api', status: null });
     expect(view.options.workspace('ws-ffffffff')).toBeUndefined();
+  });
+
+  it('names a workspace’s shell after it, with no status, and its focus selects that workspace', async () => {
+    const { view, handlers } = await make();
+    expect(view.options.workspace(`shell-${A.id}`)).toEqual({ name: 'Terminal · acme/app', status: null, shell: true });
+    expect(view.options.workspace('shell-ws-ffffffff')).toBeUndefined();
+    view.options.onFocus(`shell-${B.id}`);
+    expect(handlers.onFocus).toHaveBeenCalledWith(B);
+  });
+
+  it('ends a shell whose pane is closed, and leaves a workspace’s claude running when its pane is', async () => {
+    const { view, handlers } = await make();
+    view.options.onClose(A.id);
+    expect(handlers.send).not.toHaveBeenCalled();
+    view.options.onClose(`shell-${A.id}`);
+    expect(handlers.send).toHaveBeenCalledWith({ type: 'admin', request: { action: 'endShell', id: A.id } });
+  });
+
+  it('does not duplicate from a shell’s pane', async () => {
+    const { view, handlers } = await make();
+    view.options.onDuplicate(`shell-${A.id}`);
+    expect(handlers.send).not.toHaveBeenCalled();
   });
 
   it('whether another pane fits, as the host says, and always when it says nothing', async () => {
@@ -223,6 +246,15 @@ describe('loading', () => {
     tiling.workspacesChanged();
     await tiling.load();
     expect(tiling.layout.root).toMatchObject({ children: [{ id: A.id }, { id: B.id }] });
+  });
+
+  it('keeps the shell of a workspace that is there, and drops one whose workspace is gone', async () => {
+    const withShells = split(split(pair(), B.id, `shell-${A.id}`, 'bottom'), B.id, 'shell-ws-gone0000', 'bottom');
+    await chromeMock.mock.storage.session.set({ 'layout:test': withShells });
+    const { tiling } = await make();
+    tiling.workspacesChanged();
+    await tiling.load();
+    expect(tiling.layout.root).toMatchObject({ children: [{ id: A.id }, { id: B.id }, { id: `shell-${A.id}` }] });
   });
 
   it('keeps stored panes until the helper has listed its workspaces, since an empty list is not yet the answer', async () => {

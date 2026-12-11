@@ -68,7 +68,7 @@ function isAdminAction(value: unknown): boolean {
   const r = value as Record<string, unknown>;
   if (typeof r.action !== 'string') return false;
   if (PLAIN_ACTIONS.has(r.action)) return true;
-  if (r.action === 'restartSession') return typeof r.id === 'string';
+  if (r.action === 'restartSession' || r.action === 'endShell') return typeof r.id === 'string';
   if (r.action === 'killProcess')
     return typeof r.id === 'string' && Number.isInteger(r.pid) && (r.pid as number) > 1 && (r.force === undefined || typeof r.force === 'boolean');
   return false;

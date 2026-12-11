@@ -40,6 +40,10 @@ export const WORKSPACE_SHELL_PREFIX = 'shell-';
 
 export const workspaceShellSession = (workspaceId: string): string => `${WORKSPACE_SHELL_PREFIX}${workspaceId}`;
 
+/** The workspace a `shell-<workspace id>` session belongs to, or null for any other session. */
+export const shellOwner = (session: string): string | null =>
+  session.startsWith(WORKSPACE_SHELL_PREFIX) ? session.slice(WORKSPACE_SHELL_PREFIX.length) : null;
+
 export type ClientMessage =
   | { type: 'input'; data: string }
   | { type: 'resize'; cols: number; rows: number }
@@ -63,6 +67,8 @@ export type NativeStartReply = { ok: true } | { ok: false; error: string };
 export type AdminAction =
   /** Ends the workspace's shell and everything in it; it starts again, resuming the conversation, when opened. */
   | { action: 'restartSession'; id: string }
+  /** Ends the workspace's own shell (`shell-<id>`), as closing its pane does; claude is left as it is. */
+  | { action: 'endShell'; id: string }
   /** Signals a process in a workspace's tree, and its descendants. */
   | { action: 'killProcess'; id: string; pid: number; force?: boolean }
   /** Fast-forwards this copy of the app, installs and rebuilds, then restarts the helper. */

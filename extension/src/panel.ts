@@ -81,13 +81,14 @@ setLinkOpener((url) => void openInWorkspace(here().workspace, here().windowId, u
 // ---- tiled workspaces ----
 
 const tilesEl = $<HTMLDivElement>('tiles');
-const { tiling, duplicateWorkspace, showBeside, openInGrid } = createPanelTiling({
+const { tiling, duplicateWorkspace, showBeside, showShell, openInGrid } = createPanelTiling({
   container: tilesEl,
   main: $<HTMLElement>('main'),
   state,
   send,
   notice: notices.show,
   render,
+  showShellAlone: (ws) => tools.showShell(ws),
 });
 // Review requests start a workspace through the same new-workspace view as the + button.
 /** Opens the new-workspace view for a review request, and its PR in a normal tab outside the current workspace's group. */
@@ -232,6 +233,9 @@ function render(): void {
   tiling.render(tiled);
 }
 
+// Beside its claude in a split, as another workspace would be; one in another window opens in the tool view.
+const openShell = (ws: Workspace): void => void (showShell(ws) || tools.showShell(ws));
+
 const workspaceList = createWorkspaceList({
   send,
   state: () => state,
@@ -239,7 +243,7 @@ const workspaceList = createWorkspaceList({
   windowId: () => state.windowId,
   ticketLink: (ticket) => ticketUrl(state.jiraBase, ticket),
   open: openWorkspace,
-  openShell: (ws) => tools.showShell(ws),
+  openShell,
   popOut: (ws) => void openPopout(ws.id),
   duplicate: duplicateWorkspace,
   showBeside,
@@ -330,6 +334,7 @@ const palette = createPalette(
     openWorkspace,
     duplicate: duplicateWorkspace,
     openGrid: openInGrid,
+    openShell,
     startReview,
   }),
   () => (tilesEl.hidden ? (terminalEl.hidden ? undefined : term.focus()) : tiling.focusTerminal()),

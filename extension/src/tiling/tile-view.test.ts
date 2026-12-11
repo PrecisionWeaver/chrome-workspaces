@@ -128,7 +128,7 @@ const three = (): Layout => split(two(), B, C, 'bottom');
 async function make(overrides: Record<string, unknown> = {}) {
   const { createTileView } = await import('./tile-view');
   const container = document.getElementById('tiles') as HTMLElement;
-  const names: Record<string, { name: string; status: 'working' | 'idle' | 'needs_input' | null }> = {
+  const names: Record<string, { name: string; status: 'working' | 'idle' | 'needs_input' | null; shell?: boolean }> = {
     [A]: { name: 'acme/app', status: 'working' },
     [B]: { name: 'acme/api', status: null },
     [C]: { name: 'PROJ-123', status: 'idle' },
@@ -361,11 +361,22 @@ describe('header buttons', () => {
     expect(onDuplicate).toHaveBeenCalledWith(A);
   });
 
+  it('hides Duplicate on a shell’s pane, since a shell is not a workspace', async () => {
+    const { view, container, names } = await make();
+    names[`shell-${A}`] = { name: 'Terminal · acme/app', status: null, shell: true };
+    view.render(split(singleLayout(A), A, `shell-${A}`, 'bottom'));
+    const [claude, shell] = container.querySelectorAll<HTMLElement>('.tile');
+    expect(claude.querySelector<HTMLButtonElement>('.tile-btn')?.hidden).toBe(false);
+    expect(shell.querySelector<HTMLButtonElement>('.tile-btn')?.hidden).toBe(true);
+  });
+
   it('Close removes the pane, closes its connection and tells the host', async () => {
-    const { view, container, onLayout } = await make();
+    const onClose = vi.fn();
+    const { view, container, onLayout } = await make({ onClose });
     view.render(two());
     await flush();
     (tile(container, A).querySelectorAll('.tile-btn')[1] as HTMLButtonElement).click();
+    expect(onClose).toHaveBeenCalledWith(A);
     expect(view.layout).toEqual(singleLayout(B));
     expect(container.querySelectorAll('.tile')).toHaveLength(1);
     expect(sockets()[0].closed).toBe(true);

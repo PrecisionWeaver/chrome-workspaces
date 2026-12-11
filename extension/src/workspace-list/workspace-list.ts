@@ -29,7 +29,7 @@ export interface WorkspaceListOptions {
   ticketLink(ticket: string | null): string | null;
   /** Shows a workspace: its window, its tab group, its terminal. */
   open(ws: Workspace): void;
-  /** Opens a login shell in the workspace's directory, in the tool view. */
+  /** Opens a login shell in the workspace's directory, beside its claude. */
   openShell(ws: Workspace): void;
   /** Opens the workspace's terminal in a window of its own. */
   popOut(ws: Workspace): void;

@@ -24,7 +24,7 @@ export interface PaletteItemsOptions {
   >;
   send: (message: ControlToHelper) => void;
   creator: Pick<CreateView, 'show'>;
-  tools: Pick<ToolView, 'show' | 'showShell'>;
+  tools: Pick<ToolView, 'show'>;
   activity: Pick<ActivitySection, 'expand'>;
   settings: Pick<SettingsView, 'show'>;
   loopsView: Pick<LoopsView, 'show'>;
@@ -35,6 +35,8 @@ export interface PaletteItemsOptions {
   duplicate: (workspace: Workspace) => void;
   /** Shows the layout, or the workspace in view, in the grid window. */
   openGrid: () => void;
+  /** Opens a login shell in the workspace's directory, beside its claude. */
+  openShell: (workspace: Workspace) => void;
   startReview: (review: ReviewRequest) => void;
 }
 
@@ -52,6 +54,7 @@ export function createPaletteItems({
   openWorkspace,
   duplicate,
   openGrid,
+  openShell,
   startReview,
 }: PaletteItemsOptions) {
   return function paletteItems(): PaletteItem[] {
@@ -81,7 +84,7 @@ export function createPaletteItems({
               kind: 'Action',
               label: `Shell in ${shown.name}`,
               hint: 'A login shell in its directory, beside claude',
-              run: () => tools.showShell(shown),
+              run: () => openShell(shown),
             },
           ]
         : []),

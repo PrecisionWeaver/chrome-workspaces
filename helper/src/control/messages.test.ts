@@ -118,6 +118,8 @@ describe('isControlToHelper', () => {
     bad({ type: 'admin', request: { action: 'killProcess', id: 'ws1', pid: 1 } });
     bad({ type: 'admin', request: { action: 'killProcess', id: 'ws1', pid: 42, force: 'yes' } });
     bad({ type: 'admin', request: { action: 'restartSession' } });
+    ok({ type: 'admin', request: { action: 'endShell', id: 'ws1' } });
+    bad({ type: 'admin', request: { action: 'endShell' } });
     bad({ type: 'admin', request: { action: 'rm -rf' } });
     bad({ type: 'admin', request: null });
   });
@@ -193,6 +195,7 @@ const CLIENT_SAMPLES: { [T in ClientMessage['type']]: Extract<ClientMessage, { t
 
 const ADMIN_SAMPLES: { [A in AdminAction['action']]: AdminAction & { action: A } } = {
   restartSession: { action: 'restartSession', id: WS },
+  endShell: { action: 'endShell', id: WS },
   killProcess: { action: 'killProcess', id: WS, pid: 4321, force: true },
   applyUpdate: { action: 'applyUpdate' },
   restartHelper: { action: 'restartHelper' },
