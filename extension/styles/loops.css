@@ -260,6 +260,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
 }
 
 /* The Steps field: its label beside the Simple | Advanced switch. */
@@ -275,15 +276,15 @@
   font-size: 11px;
 }
 
-/* A picked step as a card: what it is, and its text on one line. */
+/* A picked step as one card: its number, what it is, its text on a line, and a footer with the gate and the tools. */
 .loops-step-card {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px 8px;
+  gap: 4px;
+  padding: 8px 10px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 8px;
 }
 
 .loops-step-title {
@@ -291,6 +292,39 @@
   align-items: baseline;
   gap: 8px;
   min-width: 0;
+}
+
+.loops-step-index {
+  flex: none;
+  min-width: 12px;
+  color: var(--faint);
+  font: 500 11px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The footer: the gate reads first, the tools sit at the right in one line that never wraps a label. */
+.loops-step-card .loops-step-tools {
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.loops-step-card .loops-check {
+  margin-right: auto;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.loops-step-card .loops-check:has(input:checked) {
+  color: var(--text);
+}
+
+.loops-step-card .loops-step-tools .settings-btn {
+  padding: 2px 8px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .loops-step-label {

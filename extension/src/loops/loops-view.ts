@@ -400,8 +400,8 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     };
     draft.steps.forEach((step, index) => {
       const item = el('li', '', `loops-step ${state.stepsMode}`);
-      item.append(el('span', `Step ${index + 1}`, 'config-label'));
       if (state.stepsMode === 'advanced') {
+        item.append(el('span', `Step ${index + 1}`, 'config-label'));
         const text = el('textarea', '', 'loops-step-text');
         text.value = step.prompt;
         text.rows = 3;
@@ -414,14 +414,14 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
         });
         item.append(text, stepTools(step, index));
       } else {
-        // A card: what the step is, and its text on one line, the whole of it on hover.
+        // One card holds the whole step: its number, what it is and its text on one line (the whole of it on hover),
+        // then a footer with the gate at the left and the tools at the right.
         const info = describeStep(step.prompt, choices);
         const card = el('div', '', `loops-step-card${info.custom ? ' custom' : ''}`);
         const title = el('div', '', 'loops-step-title');
-        title.append(el('span', info.label, 'loops-step-label'), el('span', info.hint, 'loops-step-hint'));
+        title.append(el('span', String(index + 1), 'loops-step-index'), el('span', info.label, 'loops-step-label'), el('span', info.hint, 'loops-step-hint'));
         const line = el('div', oneLine(step.prompt) || ' ', 'loops-step-line');
         line.title = step.prompt;
-        card.append(title, line);
         const tools = stepTools(step, index);
         if (info.custom)
           tools.append(
@@ -430,7 +430,8 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
               render();
             }),
           );
-        item.append(card, tools);
+        card.append(title, line, tools);
+        item.append(card);
       }
       steps.append(item);
     });
