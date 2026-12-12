@@ -67,6 +67,9 @@ const control = connectControl(
   (connected) => {
     if (!connected) return notices.showOffline();
     notices.show(null);
+    // The system snapshot fills the usage in the list header and the gear's warning; asked for here, on every connect,
+    // because a request sent before the socket opens, or while the helper restarts, is dropped.
+    control.send({ type: 'system' });
     // The palette offers the saved prompts, so they are wanted before New workspace first asks for them.
     control.send({ type: 'listPrompts' });
     control.send({ type: 'listLoops' });
@@ -322,7 +325,6 @@ handleMessage = createMessageHandler({
 setInterval(() => {
   if (document.visibilityState === 'visible' && !settings.isOpen) send({ type: 'system' });
 }, 15_000);
-send({ type: 'system' });
 
 const palette = createPalette(
   createPaletteItems({
