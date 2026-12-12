@@ -31,6 +31,7 @@ describe('fileRow', () => {
     expect(text('.git-file-name', row)).toEqual(['a.ts']);
     expect(text('.git-file-dir', row)).toEqual(['src']);
     expect(row.querySelector('.git-letter')!.className).toBe('git-letter del');
+    expect(row.className).toBe('git-file del');
     row.click();
     row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     row.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
@@ -42,6 +43,7 @@ describe('fileRow', () => {
     const action = document.createElement('button');
     const row = fileRow('X', 'a.ts', 'old.ts', () => opened.push(1), true, [action]);
     expect(row.className).toBe('git-file fresh');
+    expect(row.querySelector<SVGSVGElement>('.file-icon')!.dataset.tone).toBe('blue');
     expect(row.title).toBe('old.ts → a.ts');
     expect(row.querySelector('.git-letter')!.className).toBe('git-letter ');
     action.click();
@@ -168,6 +170,17 @@ describe('a diff', () => {
       ['add', '121', ' '],
     ]);
     expect($('diff-body').style.getPropertyValue('--diff-gutter')).toBe('3ch');
+  });
+
+  it('colours the code inside the rows in the file’s language, and leaves hunk rows plain', async () => {
+    await open();
+    answer(['@@ -1 +1 @@', '-const a = 1;', '+const a = 2; // two'].join('\n'));
+    const keywords = [...document.querySelectorAll('#diff-body .diff-line.del .hljs-keyword, #diff-body .diff-line.add .hljs-keyword')].map(
+      (n) => n.textContent,
+    );
+    expect(keywords).toEqual(['const', 'const']);
+    expect(document.querySelector('#diff-body .diff-line.add .hljs-comment')!.textContent).toBe('// two');
+    expect(document.querySelector('#diff-body .diff-line.hunk .diff-text')!.innerHTML).toBe('@@ -1 +1 @@');
   });
 
   it('says so when there is no textual change', async () => {

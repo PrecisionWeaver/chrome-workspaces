@@ -23,6 +23,7 @@ import { createPicker } from './panel/picker';
 import { createPanelState } from './panel/state';
 import { openPopout } from './popout/popout-window';
 import { createSettingsView } from './settings/settings-view';
+import { createFileTree } from './source-control/file-tree-view';
 import { createGitView } from './source-control/git-view';
 import { createLauncher } from './source-control/launcher';
 import { createTerminalSearch } from './terminal/terminal-search';
@@ -127,7 +128,9 @@ const git = createGitView({
     if (git.isOpen) closeOthers(git);
     render();
   },
+  onTabs: (open, active) => files.setOpen(open, active),
 });
+const files = createFileTree({ send, open: (path, pin) => git.openFile(path, pin) });
 installHoverTips();
 
 const settings = createSettingsView({
@@ -211,6 +214,7 @@ function render(): void {
   shownId = workspace?.id;
   git.setWorkspace(workspace);
   git.renderStatus();
+  files.setWorkspace(workspace);
   activity.setWorkspace(workspace);
   const overlay = creator.isOpen || git.isOpen || settings.isOpen || tools.isOpen || loopsView.isOpen;
   // Closing a view over the terminal hands the keyboard back to claude.
@@ -306,7 +310,7 @@ window.addEventListener('focus', session.fit);
 
 handleMessage = createMessageHandler({
   state,
-  views: { creator, git, settings, activity, workspaceList, loopsView },
+  views: { creator, git, files, settings, activity, workspaceList, loopsView },
   session,
   tiling,
   showNotice: notices.show,

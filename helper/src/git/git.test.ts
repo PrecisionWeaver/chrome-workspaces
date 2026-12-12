@@ -130,6 +130,35 @@ describe('git service', () => {
     expect(await service.sameRepository(dir, mkdtempSync(join(tmpdir(), 'cw-nogit-')))).toBe(false);
   });
 
+  it('lists every file from the root, tracked and untracked but not ignored, from any directory of the repository', async () => {
+    const dir = repo();
+    mkdirSync(join(dir, 'src/lib'), { recursive: true });
+    writeFileSync(join(dir, 'src/lib/b.ts'), 'export {};\n');
+    writeFileSync(join(dir, 'src/a.ts'), 'export {};\n');
+    writeFileSync(join(dir, '.gitignore'), 'ignored.log\n');
+    writeFileSync(join(dir, 'ignored.log'), 'noise\n');
+    expect(await service.listFiles(join(dir, 'src'))).toEqual(['.gitignore', 'a.txt', 'src/a.ts', 'src/lib/b.ts']);
+  });
+
+  it('reads a file as text, says when it is binary or cut short, and refuses what is not a file in the repository', async () => {
+    const dir = repo();
+    expect(await service.readFile(dir, 'a.txt')).toEqual({ content: 'one\ntwo\n', truncated: false, binary: false });
+    writeFileSync(join(dir, 'pic.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2]));
+    expect(await service.readFile(dir, 'pic.png')).toEqual({ content: '', truncated: false, binary: true });
+    writeFileSync(join(dir, 'big.txt'), 'x'.repeat(600_000));
+    const big = await service.readFile(dir, 'big.txt');
+    expect(big.truncated).toBe(true);
+    expect(big.content).toHaveLength(512_000);
+    mkdirSync(join(dir, 'folder'));
+    await expect(service.readFile(dir, 'folder')).rejects.toThrow('not a file');
+    await expect(service.readFile(dir, 'missing.txt')).rejects.toThrow('path');
+    await expect(service.readFile(dir, '../outside.txt')).rejects.toThrow('path');
+    const outside = join(mkdtempSync(join(tmpdir(), 'cw-outside-')), 'secret.txt');
+    writeFileSync(outside, 'top secret\n');
+    symlinkSync(outside, join(dir, 'link.txt'));
+    await expect(service.readFile(dir, 'link.txt')).rejects.toThrow('path');
+  });
+
   it('refuses paths and ids that could reach outside or inject arguments', async () => {
     const dir = repo();
     await expect(service.diff(dir, '../../etc/passwd', null)).rejects.toThrow('path');

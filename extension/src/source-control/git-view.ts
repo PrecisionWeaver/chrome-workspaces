@@ -9,7 +9,8 @@ import { renderCommits, showBranches } from './git-commits';
 import { listDiffFiles, renderDiff } from './git-diff';
 import { createDiffResizer } from './diff-resizer';
 import { renderStatus } from './git-status';
-import { emptyTabs, renderTabs, syncTabs, type TabSet } from './git-tabs';
+import { emptyTabs, openTab, renderTabs, syncTabs, type TabKind, type TabSet } from './git-tabs';
+import { renderFile } from './file-view';
 import { openLink } from '../ui/open-link';
 
 export interface GitViewOptions {
@@ -22,6 +23,8 @@ export interface GitViewOptions {
   waiting?(id: string): WaitingOn | null;
   /** Archives the workspace, offered once its pull request has merged. */
   archive?(id: string): void;
+  /** The files open in file tabs, and the one showing, whenever the tabs change; the Files tree marks them. */
+  onTabs?(open: string[], active: string | null): void;
 }
 
 export interface GitView {
@@ -36,6 +39,9 @@ export interface GitView {
   setState(message: Extract<ControlToClient, { type: 'git' }>): void;
   setCommit(message: Extract<ControlToClient, { type: 'gitCommit' }>): void;
   setDiff(message: Extract<ControlToClient, { type: 'gitDiff' }>): void;
+  setFile(message: Extract<ControlToClient, { type: 'fileRead' }>): void;
+  /** Opens a file of the repository in a tab, as the Files tree does. */
+  openFile(path: string, pin?: boolean): void;
   setResult(message: Extract<ControlToClient, { type: 'gitResult' }>): void;
   setBranches(message: Extract<ControlToClient, { type: 'gitBranches' }>): void;
   setChecks(message: Extract<ControlToClient, { type: 'gitChecks' }>): void;
@@ -81,6 +87,8 @@ export interface GitViewContext extends GitViewOptions {
   isOpen: boolean;
   openSha: string | null;
   openPath: string | null;
+  /** Whether `openPath` shows as a diff or as the file itself. */
+  openKind: TabKind;
   /** The card listing every ref of the commit under the pointer; at most one, and gone when the list is redrawn. */
   refCard: HTMLElement | null;
   /** Redraws the whole section. */
@@ -147,6 +155,7 @@ export function createGitView(options: GitViewOptions): GitView {
     isOpen: false,
     openSha: null,
     openPath: null,
+    openKind: 'diff',
     refCard: null,
     render,
     closeDiff: close,
@@ -300,10 +309,16 @@ export function createGitView(options: GitViewOptions): GitView {
       listDiffFiles(ctx, message.files, 'No files changed.');
     },
     setDiff(message) {
-      if (message.id !== ctx.workspaceId || message.sha !== ctx.openSha || message.path !== ctx.openPath) return;
+      if (message.id !== ctx.workspaceId || ctx.openKind !== 'diff' || message.sha !== ctx.openSha || message.path !== ctx.openPath) return;
       if (message.error) ctx.diffBody.replaceChildren(el('div', `Could not read the diff: ${message.error}`, 'git-empty'));
       else renderDiff(ctx, message.diff, message.truncated);
     },
+    setFile(message) {
+      if (message.id !== ctx.workspaceId || !ctx.isOpen || ctx.openKind !== 'file' || message.path !== ctx.openPath) return;
+      if (message.error) ctx.diffBody.replaceChildren(el('div', `Could not read the file: ${message.error}`, 'git-empty'));
+      else renderFile(ctx, message);
+    },
+    openFile: (path, pin = false) => openTab(ctx, path, pin, 'file'),
     setResult(message) {
       if (message.id !== ctx.workspaceId) return;
       showNotice(message.message, message.ok);

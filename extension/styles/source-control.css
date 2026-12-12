@@ -17,12 +17,14 @@
 }
 
 #git.collapsed,
+#files.collapsed,
 #reviews.collapsed,
 #activity.collapsed {
   height: auto !important;
 }
 
 #git.collapsed .v-resizer,
+#files.collapsed .v-resizer,
 #reviews.collapsed .v-resizer,
 #activity.collapsed .v-resizer {
   display: none;
@@ -165,7 +167,7 @@
 
 .git-file {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   width: 100%;
   /* Padding counts inside the width, or each row is wider than the list and scrolls it sideways. */
@@ -391,19 +393,28 @@ button.git-branch-name:hover {
   font: 600 10.5px var(--mono);
 }
 
-.git-letter.mod {
+/* The name takes the status colour too, as an editor's source control view colours its files; a deleted one is struck through. */
+.git-letter.mod,
+.git-file.mod .git-file-name {
   color: var(--wait);
 }
 
-.git-letter.add {
+.git-letter.add,
+.git-file.add .git-file-name {
   color: var(--good);
 }
 
-.git-letter.del {
+.git-letter.del,
+.git-file.del .git-file-name {
   color: var(--bad);
 }
 
-.git-letter.ren {
+.git-file.del .git-file-name {
+  text-decoration: line-through;
+}
+
+.git-letter.ren,
+.git-file.ren .git-file-name {
   color: var(--accent);
 }
 
@@ -552,6 +563,12 @@ button.git-branch-name:hover {
 /* A preview tab, the one a single click replaces, is italic, as an editor's is. */
 .diff-tab.preview .diff-tab-name {
   font-style: italic;
+}
+
+.diff-tab .file-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
 }
 
 /* A file that no longer differs from HEAD. */

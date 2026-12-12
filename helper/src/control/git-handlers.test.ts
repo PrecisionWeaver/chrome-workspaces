@@ -60,6 +60,26 @@ describe('git requests over the control channel', () => {
     other.ws.close();
   });
 
+  it('lists and reads the files of a workspace, keeping reads inside its repository', async () => {
+    const dir = repoWithChange();
+    const workspace = h.store.create({ name: 'g', cwd: dir });
+    const asker = connectControl(h);
+    await opened(asker.ws);
+    asker.ws.send(JSON.stringify({ type: 'fileTree', id: workspace.id }));
+    asker.ws.send(JSON.stringify({ type: 'fileRead', id: workspace.id, path: 'f.txt' }));
+    asker.ws.send(JSON.stringify({ type: 'fileRead', id: workspace.id, path: '../x' }));
+    await waitFor(() => asker.messages.filter((m) => m.type === 'fileTree' || m.type === 'fileRead').length === 3);
+    expect(asker.messages.find((m) => m.type === 'fileTree')).toMatchObject({ paths: ['f.txt'], error: null });
+    expect(asker.messages.find((m) => m.type === 'fileRead' && m.path === 'f.txt')).toMatchObject({
+      content: 'x\ny\n',
+      truncated: false,
+      binary: false,
+      error: null,
+    });
+    expect(asker.messages.find((m) => m.type === 'fileRead' && m.path === '../x')).toMatchObject({ content: '', error: expect.stringContaining('path') });
+    asker.ws.close();
+  });
+
   it("shows the worktree claude has moved into, but only one of the workspace's own repository", async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cw-wt-main-'));
     git(dir, 'init', '-q', '-b', 'main');
