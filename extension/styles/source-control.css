@@ -511,12 +511,12 @@ button.git-branch-name:hover {
 
 /* Diff view */
 
-#diff-title {
-  margin: 0 0 2px;
-}
-
+/* The file's meta beside its name in the bar, cut short rather than wrapping the bar. */
 #diff-meta {
-  margin-bottom: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
 }
 
@@ -549,6 +549,7 @@ button.git-branch-name:hover {
   color: var(--text);
 }
 
+/* A preview tab, the one a single click replaces, is italic, as an editor's is. */
 .diff-tab.preview .diff-tab-name {
   font-style: italic;
 }
@@ -596,16 +597,35 @@ button.git-branch-name:hover {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 12px;
 }
 
 #diff-files {
   flex: none;
-  width: 240px;
+  width: var(--diff-files-width, 240px);
   overflow-y: auto;
 }
 
+/* The handle between the file column and the diff, drawn like the one beside the workspace list. */
+#diff-files-resizer {
+  flex: none;
+  width: 4px;
+  margin: 0 4px;
+  border-radius: 2px;
+  cursor: col-resize;
+  transition: background 0.15s;
+}
+
+#diff-files-resizer:hover,
+#diff-files-resizer.dragging {
+  background: var(--accent);
+}
+
+#diff-files[hidden] + #diff-files-resizer {
+  display: none;
+}
+
 #diff-body {
+  --diff-gutter: 3ch;
   flex: 1;
   min-width: 0;
   overflow: auto;
@@ -616,27 +636,52 @@ button.git-branch-name:hover {
   font: 12px / 1.5 var(--mono);
 }
 
+/* A row is a line number in a gutter and the line, coloured as Claude Code colours its diffs: a solid green or red row, the text as it is. */
 .diff-line {
-  padding: 0 12px;
+  display: flex;
+  min-width: max-content;
   white-space: pre;
 }
 
+.diff-num {
+  flex: none;
+  width: calc(var(--diff-gutter) + 16px);
+  padding-right: 8px;
+  box-sizing: border-box;
+  border-right: 1px solid var(--border);
+  color: var(--faint);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.diff-text {
+  flex: 1;
+  padding: 0 12px;
+}
+
 .diff-line.add {
-  background: color-mix(in srgb, var(--good) 14%, transparent);
-  color: var(--diff-add);
+  background: color-mix(in srgb, var(--good) 28%, transparent);
 }
 
 .diff-line.del {
-  background: color-mix(in srgb, var(--bad) 14%, transparent);
-  color: var(--diff-del);
+  background: color-mix(in srgb, var(--bad) 28%, transparent);
 }
 
+/* A hunk starts a new stretch of the file: a hairline above its header, which reads as a note rather than a line of code. */
 .diff-line.hunk {
   margin-top: 4px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
 }
 
-.diff-line.meta {
+.diff-line.hunk:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.diff-line.hunk .diff-text,
+.diff-line.meta .diff-text {
   color: var(--faint);
 }

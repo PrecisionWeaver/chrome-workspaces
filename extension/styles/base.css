@@ -18,8 +18,6 @@
   --bad: #f26d6d;
   --wait: #e5b84d;
   --on-accent: #0d1626;
-  --diff-add: #b8ecd0;
-  --diff-del: #f5b9b9;
   --scrim: rgba(0, 0, 0, 0.45);
   --shadow: rgba(0, 0, 0, 0.45);
   --on-danger: #1b0d0d;
@@ -64,8 +62,6 @@
   --bad: #b81d28;
   --wait: #7d5200;
   --on-accent: #ffffff;
-  --diff-add: #116329;
-  --diff-del: #82071e;
   --scrim: rgba(31, 35, 40, 0.35);
   --shadow: rgba(31, 35, 40, 0.25);
   --on-danger: #ffffff;

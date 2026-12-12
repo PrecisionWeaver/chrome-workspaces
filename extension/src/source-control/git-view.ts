@@ -7,6 +7,7 @@ import { collapsible } from '../ui/collapsible';
 import { commit, renderChanges, renderSave, stagedFiles } from './git-changes';
 import { renderCommits, showBranches } from './git-commits';
 import { listDiffFiles, renderDiff } from './git-diff';
+import { createDiffResizer } from './diff-resizer';
 import { renderStatus } from './git-status';
 import { emptyTabs, renderTabs, syncTabs, type TabSet } from './git-tabs';
 import { openLink } from '../ui/open-link';
@@ -104,6 +105,7 @@ export function createGitView(options: GitViewOptions): GitView {
   const errorEl = $<HTMLDivElement>('git-error');
   const noticeEl = $<HTMLDivElement>('git-notice');
   const refreshButton = $<HTMLButtonElement>('git-refresh');
+  createDiffResizer($<HTMLElement>('diff-files-resizer'), $<HTMLElement>('diff-layout'));
 
   let error: string | null = null;
   let loaded = false;

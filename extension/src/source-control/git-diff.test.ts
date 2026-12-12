@@ -133,9 +133,14 @@ describe('a diff', () => {
   };
   const answer = (diff: string, extra: Partial<Extract<Parameters<GitView['setDiff']>[0], { type: 'gitDiff' }>> = {}) =>
     h.view.setDiff({ type: 'gitDiff', id: 'ws-a', path: 'a.ts', sha: null, diff, truncated: false, error: null, ...extra });
-  const lines = () => [...document.querySelectorAll('#diff-body .diff-line')].map((line) => [line.className.replace('diff-line ', ''), line.textContent]);
+  const lines = () =>
+    [...document.querySelectorAll('#diff-body .diff-line')].map((line) => [
+      line.className.replace('diff-line ', ''),
+      line.querySelector('.diff-num')!.textContent,
+      line.querySelector('.diff-text')!.textContent,
+    ]);
 
-  it('classes each line, treating file headers as meta rather than additions or removals', async () => {
+  it('draws each line with its number in a gutter, dropping the file header and the +/- markers', async () => {
     await open();
     answer(
       [
@@ -147,22 +152,22 @@ describe('a diff', () => {
         ' context',
         '-old',
         '+new',
+        '@@ -120,1 +120,2 @@',
+        ' more',
+        '+',
         '',
-        'new file mode 100644',
       ].join('\n'),
     );
     expect(lines()).toEqual([
-      ['meta', 'diff --git a/a.ts b/a.ts'],
-      ['meta', 'index 1..2 100644'],
-      ['meta', '--- a/a.ts'],
-      ['meta', '+++ b/a.ts'],
-      ['hunk', '@@ -1,2 +1,2 @@'],
-      ['ctx', ' context'],
-      ['del', '-old'],
-      ['add', '+new'],
-      ['ctx', ' '],
-      ['meta', 'new file mode 100644'],
+      ['hunk', '', '@@ -1,2 +1,2 @@'],
+      ['ctx', '1', 'context'],
+      ['del', '2', 'old'],
+      ['add', '2', 'new'],
+      ['hunk', '', '@@ -120,1 +120,2 @@'],
+      ['ctx', '120', 'more'],
+      ['add', '121', ' '],
     ]);
+    expect($('diff-body').style.getPropertyValue('--diff-gutter')).toBe('3ch');
   });
 
   it('says so when there is no textual change', async () => {
@@ -249,7 +254,7 @@ describe('comparing with main', () => {
     click('.git-chip-btn');
     answer(compare);
     h.view.setDiff({ type: 'gitDiff', id: 'ws-a', path: 'a.ts', sha: null, diff: '+added', truncated: false, error: null });
-    expect(text('#diff-body .diff-line')).toEqual(['+added']);
+    expect(text('#diff-body .diff-text')).toEqual(['added']);
   });
 
   it('says so when nothing differs, or the comparison failed', async () => {

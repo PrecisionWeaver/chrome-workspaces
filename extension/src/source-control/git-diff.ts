@@ -1,3 +1,4 @@
+import { parseDiff } from '../../../shared/lib/diff-lines';
 import type { GitCommit, GitCommitFile } from '../../../shared/protocol/git';
 import { el } from '../ui/dom';
 import type { GitViewContext } from './git-view';
@@ -43,6 +44,7 @@ export function fileRow(
 function showDiffView(ctx: GitViewContext, title: string, meta: string): void {
   ctx.diffTitle.textContent = title;
   ctx.diffMeta.textContent = meta;
+  ctx.diffMeta.title = meta;
   ctx.diffFiles.replaceChildren();
   ctx.diffFiles.hidden = true;
   // Only a working-tree file has tabs; opening one draws the strip again.
@@ -113,15 +115,18 @@ export function renderDiff(ctx: GitViewContext, diff: string, truncated: boolean
     ctx.diffBody.replaceChildren(el('div', 'No textual changes (binary file, mode change or empty).', 'git-empty'));
     return;
   }
-  const lines = diff.split('\n');
-  const shown = lines.slice(0, MAX_DIFF_LINES);
+  const rows = parseDiff(diff);
+  const shown = rows.slice(0, MAX_DIFF_LINES);
+  // The gutter is as wide as the largest line number.
+  const widest = shown.reduce((max, row) => Math.max(max, row.number ?? 0), 0);
+  ctx.diffBody.style.setProperty('--diff-gutter', `${Math.max(2, String(widest).length)}ch`);
   const fragment = document.createDocumentFragment();
-  for (const line of shown) {
-    const meta = /^(diff --git|index |--- |\+\+\+ |new file|deleted file|similarity|rename |old mode|new mode|Binary)/.test(line);
-    const kind = meta ? 'meta' : line.startsWith('@@') ? 'hunk' : line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : 'ctx';
-    fragment.append(el('div', line || ' ', `diff-line ${kind}`));
+  for (const row of shown) {
+    const line = el('div', '', `diff-line ${row.kind}`);
+    line.append(el('span', row.number === null ? '' : String(row.number), 'diff-num'), el('span', row.text || ' ', 'diff-text'));
+    fragment.append(line);
   }
-  if (truncated || lines.length > shown.length) fragment.append(el('div', 'Diff truncated.', 'git-empty'));
+  if (truncated || rows.length > shown.length) fragment.append(el('div', 'Diff truncated.', 'git-empty'));
   ctx.diffBody.replaceChildren(fragment);
 }
 
