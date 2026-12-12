@@ -151,6 +151,39 @@
   margin: 8px 4px 4px;
 }
 
+/* A group's heading folds it, so it reads as a control: the caret turns, the row lights on hover. */
+#git-body h3 {
+  padding: 2px 4px;
+  margin: 6px 0 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#git-body h3:hover {
+  background: var(--surface);
+}
+
+#git-body h3 .caret {
+  color: var(--muted);
+}
+
+/* The filter over the changes and the commits, styled as the one over the files. */
+#git-search {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 4px 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  outline: none;
+}
+
+#git-search:focus {
+  border-color: var(--accent);
+}
+
 #git-body h3 .count {
   padding: 0 4px;
   border-radius: 6px;

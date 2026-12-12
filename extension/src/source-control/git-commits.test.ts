@@ -29,6 +29,22 @@ describe('the commit list', () => {
   ];
   const rows = () => [...document.querySelectorAll<HTMLElement>('.git-commit')];
 
+  it('folds to its heading, and filters by subject, id or author', async () => {
+    await h.ready(gitState({ commits }));
+    click('#git-commits h3');
+    expect(text('.git-subject')).toEqual([]);
+    expect(text('#git-commits h3')).toEqual(['Commits3']);
+    click('#git-commits h3');
+    const search = $<HTMLInputElement>('git-search');
+    search.value = 'commit 2';
+    search.dispatchEvent(new Event('input'));
+    expect(text('.git-subject')).toEqual(['Commit 2']);
+    expect(text('#git-commits h3')).toEqual(['Commits1 of 3']);
+    search.value = 'nobody';
+    search.dispatchEvent(new Event('input'));
+    expect(text('#git-commits .git-empty')).toEqual(['No commits match.']);
+  });
+
   it('lists commits with their subject, age and a graph, merges drawn hollow', async () => {
     await h.ready(gitState({ commits }));
     expect(text('#git-commits h3')).toEqual(['Commits3']);

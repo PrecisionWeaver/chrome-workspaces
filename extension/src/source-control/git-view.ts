@@ -11,6 +11,7 @@ import { createDiffResizer } from './diff-resizer';
 import { renderStatus } from './git-status';
 import { emptyTabs, openTab, renderTabs, syncTabs, type TabKind, type TabSet } from './git-tabs';
 import { renderFile } from './file-view';
+import { type GitGroup, loadFolded } from './git-groups';
 import { openLink } from '../ui/open-link';
 
 export interface GitViewOptions {
@@ -71,6 +72,10 @@ export interface GitViewContext extends GitViewOptions {
   state: GitState | null;
   /** The working-tree files open in tabs for this workspace. */
   tabs: TabSet;
+  /** What the pane's filter box holds: changed files and commits that do not match it are left out. */
+  filter: string;
+  /** The groups folded to their heading; kept across workspaces and sessions. */
+  readonly folded: Set<GitGroup>;
   /** What the pane knows beyond status: the branch's pull request and its checks. */
   pr: { pr: BranchPr; checks: PrDetails['checks'] | null } | null;
   /** The branch the last checks answer was for; a lookup that found no PR means one can be made. */
@@ -113,6 +118,7 @@ export function createGitView(options: GitViewOptions): GitView {
   const errorEl = $<HTMLDivElement>('git-error');
   const noticeEl = $<HTMLDivElement>('git-notice');
   const refreshButton = $<HTMLButtonElement>('git-refresh');
+  const searchInput = $<HTMLInputElement>('git-search');
   createDiffResizer($<HTMLElement>('diff-files-resizer'), $<HTMLElement>('diff-layout'));
 
   let error: string | null = null;
@@ -145,6 +151,8 @@ export function createGitView(options: GitViewOptions): GitView {
     workspaceId: null,
     state: null,
     tabs: emptyTabs(),
+    filter: '',
+    folded: new Set(),
     pr: null,
     checksBranch: null,
     pushing: false,
@@ -225,6 +233,14 @@ export function createGitView(options: GitViewOptions): GitView {
   });
 
   wireBack('diff-close', close, () => ctx.isOpen);
+  searchInput.addEventListener('input', () => {
+    ctx.filter = searchInput.value.trim();
+    render();
+  });
+  void loadFolded().then((folded) => {
+    for (const group of folded) ctx.folded.add(group);
+    render();
+  });
 
   // ---- accordion ----
 
@@ -258,6 +274,7 @@ export function createGitView(options: GitViewOptions): GitView {
       ctx.branches = [];
       noticeEl.hidden = true;
       ctx.messageInput.value = '';
+      ctx.filter = searchInput.value = '';
       loaded = false;
       answered = false;
       previous = new Map();

@@ -61,9 +61,13 @@ export interface GitViewHarness {
 /** The workspace the harness points the view at. */
 export const GIT_WORKSPACE = makeWorkspace({ id: 'ws-a' });
 
-/** A git view on the shipped markup, recording what it sends and tells the panel. Fake timers must be on, and the time set to `GIT_NOW`. */
-export function mountGitView(): GitViewHarness {
+/**
+ * A git view on the shipped markup, recording what it sends and tells the panel. Fake timers must be on, and the time set
+ * to `GIT_NOW`. `storage` seeds `chrome.storage.local` before the view reads it, for what it remembers across sessions.
+ */
+export function mountGitView(storage: Record<string, unknown> = {}): GitViewHarness {
   const fake = installChrome();
+  Object.assign(fake.storage.local, storage);
   loadPanelHtml();
   closeMenu();
   const harness: GitViewHarness = {
