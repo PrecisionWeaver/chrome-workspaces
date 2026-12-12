@@ -7,7 +7,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   outline: none;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 #list-search:focus {
@@ -29,8 +29,6 @@
 .archived-toggle {
   margin-top: 4px;
   cursor: pointer;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .archived-toggle:hover {
@@ -98,14 +96,11 @@
   visibility: hidden;
 }
 
-.ws .mode .icon {
-  width: 13px;
-  height: 13px;
-}
-
+/* Icons inside a workspace row share one size, smaller than the header's. */
+.ws .mode .icon,
 .ws .pin .icon {
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
 }
 
 /* Every floating menu: the workspace right-click menu and the branch switcher. */
@@ -126,13 +121,27 @@
 }
 
 .popup-menu > button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   width: 100%;
-  padding: 5px 10px;
+  padding: 4px 10px;
   background: none;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   text-align: left;
+}
+
+/* The tick on a checked item, styled here because the grid window has no `.icon` rule. */
+.menu-tick {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .popup-menu > button:hover:not(:disabled) {
@@ -142,7 +151,7 @@
 .ctx-swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
   padding: 6px 8px 4px;
   border-top: 1px solid var(--border);
   margin-top: 4px;
@@ -151,7 +160,7 @@
 .create-swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
 }
 
 .swatch {
@@ -162,7 +171,7 @@
   border-radius: 50%;
   background: var(--group, var(--raised));
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1;
 }
 

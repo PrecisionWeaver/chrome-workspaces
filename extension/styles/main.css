@@ -8,7 +8,7 @@
 }
 
 #notice {
-  padding: 7px 12px;
+  padding: 8px 12px;
   background: var(--notice-bg);
   color: var(--notice-text);
   border-bottom: 1px solid var(--border);
@@ -54,11 +54,11 @@
 #term-search input {
   flex: 1;
   min-width: 0;
-  padding: 3px 8px;
+  padding: 4px 8px;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  font-size: 12px;
+  font-size: 12.5px;
   outline: none;
 }
 
@@ -72,7 +72,7 @@
 
 #picker h2 {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   margin: 0 0 12px;
 }
 

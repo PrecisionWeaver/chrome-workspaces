@@ -14,6 +14,8 @@ export type GitRequest = Extract<
       | 'git'
       | 'gitCommit'
       | 'gitDiff'
+      | 'fileTree'
+      | 'fileRead'
       | 'gitBranches'
       | 'gitChecks'
       | 'gitCompare'
@@ -30,6 +32,8 @@ const GIT_REQUESTS: ReadonlySet<string> = new Set([
   'git',
   'gitCommit',
   'gitDiff',
+  'fileTree',
+  'fileRead',
   'gitBranches',
   'gitChecks',
   'gitCompare',
@@ -98,6 +102,22 @@ export function handleGit(hub: HubContext, message: GitRequest, ws: WebSocket): 
         (cwd) => git.diff(cwd, path, sha, message.base === true),
         ({ diff, truncated }) => ({ type: 'gitDiff', id, path, sha, diff, truncated, error: null }),
         (error) => ({ type: 'gitDiff', id, path, sha, diff: '', truncated: false, error }),
+      );
+      break;
+    }
+    case 'fileTree':
+      answer(
+        (cwd) => git.listFiles(cwd),
+        (paths) => ({ type: 'fileTree', id, paths, error: null }),
+        (error) => ({ type: 'fileTree', id, paths: [], error }),
+      );
+      break;
+    case 'fileRead': {
+      const { path } = message;
+      answer(
+        (cwd) => git.readFile(cwd, path),
+        (file) => ({ type: 'fileRead', id, path, ...file, error: null }),
+        (error) => ({ type: 'fileRead', id, path, content: '', truncated: false, binary: false, error }),
       );
       break;
     }

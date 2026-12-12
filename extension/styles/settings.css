@@ -17,7 +17,7 @@
 
 #settings-result {
   margin-bottom: 10px;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -67,7 +67,7 @@
 }
 
 .settings-card {
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
@@ -75,10 +75,8 @@
 
 .settings-card h3 {
   margin: 0 0 8px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -122,7 +120,7 @@
   padding-top: 8px;
   border-top: 1px solid var(--border);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .settings-empty {
@@ -219,7 +217,7 @@
 
 .pref-hint {
   flex-basis: 100%;
-  margin-left: 22px;
+  margin-left: 24px;
   color: var(--faint);
   line-height: 1.45;
 }
@@ -253,7 +251,7 @@
 
 .usage-range-btn {
   flex: 1;
-  padding: 3px 8px;
+  padding: 4px 8px;
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--muted);
@@ -283,7 +281,7 @@
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .usage-headline {
@@ -296,7 +294,7 @@
 
 .usage-cost {
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .usage-tokens {
@@ -403,16 +401,16 @@
 .usage-axis {
   display: flex;
   justify-content: space-between;
-  margin: 3px 0 8px;
+  margin: 4px 0 8px;
   color: var(--faint);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .session-actions {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin: 0 0 6px 26px;
+  margin: 0 0 6px 24px;
 }
 
 .session-count {
@@ -450,7 +448,7 @@
 }
 
 .activity {
-  margin: 0 0 8px 26px;
+  margin: 0 0 8px 24px;
   padding: 6px 0;
   max-height: 260px;
   overflow-y: auto;
@@ -514,12 +512,16 @@
 .setup-row {
   display: flex;
   gap: 8px;
-  padding: 3px 0;
+  padding: 4px 0;
 }
 
+/* The icon sits centred on the row's first line of text. */
 .setup-mark {
   flex: none;
+  display: flex;
+  align-items: center;
   width: 14px;
+  height: 18px;
   color: var(--wait);
 }
 
@@ -545,11 +547,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 0;
+  padding: 4px 0;
 }
 
 .warning-mark {
   flex: none;
+  display: flex;
   color: var(--wait);
 }
 
@@ -609,7 +612,7 @@
   background: var(--needs-input);
   border-color: var(--needs-input);
   color: var(--on-danger);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .settings-log {
@@ -667,7 +670,7 @@
 }
 
 .session-name {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .session-tokens {
@@ -695,7 +698,7 @@
   border-radius: 8px;
   background: var(--raised);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .session-chip.working {
@@ -715,7 +718,7 @@
 
 .procs {
   min-width: 0;
-  margin: 0 0 8px 26px;
+  margin: 0 0 8px 24px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
@@ -848,7 +851,7 @@
 .usage-split {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   margin-top: 4px;
 }
 
@@ -974,7 +977,7 @@
   display: inline-block;
   width: 10px;
   height: 3px;
-  margin-right: 5px;
+  margin-right: 4px;
   vertical-align: middle;
   border-radius: 2px;
 }
@@ -993,9 +996,9 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   min-height: 0;
-  padding: 14px 20px 24px;
+  padding: 16px 20px 24px;
   overflow-y: auto;
 }
 
@@ -1014,7 +1017,7 @@
 .config-fields {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .config-field {
@@ -1029,7 +1032,7 @@
 
 .config-hint {
   color: var(--faint);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.4;
 }
 
@@ -1037,7 +1040,7 @@
 .config-prompts {
   box-sizing: border-box;
   width: 100%;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--bg);

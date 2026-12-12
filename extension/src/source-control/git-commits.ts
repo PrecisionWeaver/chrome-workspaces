@@ -2,6 +2,7 @@ import { layoutGraph } from '../../../shared/lib/git-graph';
 import { el } from '../ui/dom';
 import { menuItem, openMenu } from '../ui/menu';
 import { hideRefCard, openCommit, showRefCard } from './git-diff';
+import { groupHeading, matchesFilter } from './git-groups';
 import type { GitViewContext } from './git-view';
 import { relative } from './pr-view';
 
@@ -49,14 +50,20 @@ export function renderCommits(ctx: GitViewContext): void {
   const { commitsEl, state } = ctx;
   commitsEl.replaceChildren();
   if (!state || state.commits.length === 0) return;
-  const heading = el('h3', 'Commits');
-  heading.append(el('span', String(state.commits.length), 'count'));
+  // A filter picks commits by subject, id or author; the graph then joins what is left, which is a sketch rather than history.
+  const commits = state.commits.filter((commit) => matchesFilter(ctx, `${commit.subject} ${commit.short} ${commit.author}`));
+  const heading = groupHeading(ctx, 'commits', 'Commits', commits.length, state.commits.length);
   hideRefCard(ctx);
-  const rows = layoutGraph(state.commits);
+  commitsEl.append(heading);
+  if (ctx.folded.has('commits')) return;
+  if (commits.length === 0) {
+    commitsEl.append(el('div', 'No commits match.', 'git-empty'));
+    return;
+  }
+  const rows = layoutGraph(commits);
   const lanes = Math.max(1, ...rows.map((r) => r.width));
   commitsEl.append(
-    heading,
-    ...state.commits.map((commit, index) => {
+    ...commits.map((commit, index) => {
       const { node, nodeColor, segments } = rows[index];
       const color = (i: number) => LANE_COLORS[i % LANE_COLORS.length];
       const graph = svg('svg', { width: lanes * CELL + 4, height: ROW, class: 'git-graph' });

@@ -41,7 +41,7 @@
   display: flex;
   gap: 6px;
   margin-left: 2px;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
@@ -61,8 +61,10 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--needs-input) 16%, transparent);
   color: var(--needs-input);
-  font-size: 9.5px;
-  letter-spacing: 0.04em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
   white-space: nowrap;
 }
 
@@ -136,7 +138,7 @@
   color: var(--muted);
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1;
 }
 
@@ -209,7 +211,7 @@ details[open] > summary .caret {
   gap: 8px;
   margin: 2px 6px 8px;
   padding: 6px 8px;
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: normal;
   text-align: left;
 }
@@ -236,7 +238,7 @@ body.collapsed #new .label {
 #create-tabs {
   resize: vertical;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 
@@ -285,7 +287,7 @@ body.collapsed #new .label {
   flex: none;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: 4px;
   display: grid;
   place-items: center;
   font: 600 10px var(--mono);
@@ -396,8 +398,8 @@ body.collapsed #new .label {
 
 .ws .remove .icon,
 .ws .pop-out .icon {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
 }
 
 .ws .remove:hover,
@@ -485,8 +487,8 @@ body.collapsed #new .label {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 3px 6px;
-  font-size: 11.5px;
+  padding: 4px 6px;
+  font-size: 12.5px;
   outline: none;
 }
 
@@ -552,9 +554,9 @@ body.collapsed #new .label {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 4px;
+  padding: 4px;
   border-radius: 4px;
-  font-size: 11.5px;
+  font-size: 12.5px;
   cursor: pointer;
 }
 
@@ -598,7 +600,7 @@ body.collapsed #new .label {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 7px 8px;
+  padding: 8px;
   margin-bottom: 1px;
   border-radius: var(--radius);
   cursor: pointer;
@@ -636,9 +638,9 @@ body.collapsed #new .label {
 .review .merge,
 .review .mine,
 .review .ci {
-  padding: 0 5px;
+  padding: 0 4px;
   border-radius: 8px;
-  font-size: 9.5px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -666,7 +668,7 @@ body.collapsed #new .label {
 .review .mine[data-state='rereview'] {
   background: color-mix(in srgb, var(--bad) 16%, transparent);
   color: var(--bad);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .review .mine[data-state='new-commits'] {
@@ -719,7 +721,7 @@ body.collapsed #new .label {
 
 .when .author {
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .review .when {
@@ -769,7 +771,7 @@ body.collapsed #new {
   margin: 2px 0 8px;
 }
 
-/* The header's buttons join the rail itself, so the expand arrow stays at the top and the terminal, monitor and settings sit at the bottom, below + , rather than being hidden. */
+/* The header's buttons join the rail itself, so the expand arrow stays at the top and the terminal, monitor, loops and settings sit at the bottom, below + , rather than being hidden. */
 body.collapsed #list-header,
 body.collapsed #list-actions {
   display: contents;
@@ -781,6 +783,7 @@ body.collapsed #collapse {
 
 body.collapsed #shell-open,
 body.collapsed #monitor-open,
+body.collapsed #loops-open,
 body.collapsed #settings-open {
   order: 1;
   display: flex;

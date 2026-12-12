@@ -31,6 +31,7 @@ describe('fileRow', () => {
     expect(text('.git-file-name', row)).toEqual(['a.ts']);
     expect(text('.git-file-dir', row)).toEqual(['src']);
     expect(row.querySelector('.git-letter')!.className).toBe('git-letter del');
+    expect(row.className).toBe('git-file del');
     row.click();
     row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     row.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
@@ -42,6 +43,7 @@ describe('fileRow', () => {
     const action = document.createElement('button');
     const row = fileRow('X', 'a.ts', 'old.ts', () => opened.push(1), true, [action]);
     expect(row.className).toBe('git-file fresh');
+    expect(row.querySelector<SVGSVGElement>('.file-icon')!.dataset.tone).toBe('blue');
     expect(row.title).toBe('old.ts → a.ts');
     expect(row.querySelector('.git-letter')!.className).toBe('git-letter ');
     action.click();
@@ -133,9 +135,14 @@ describe('a diff', () => {
   };
   const answer = (diff: string, extra: Partial<Extract<Parameters<GitView['setDiff']>[0], { type: 'gitDiff' }>> = {}) =>
     h.view.setDiff({ type: 'gitDiff', id: 'ws-a', path: 'a.ts', sha: null, diff, truncated: false, error: null, ...extra });
-  const lines = () => [...document.querySelectorAll('#diff-body .diff-line')].map((line) => [line.className.replace('diff-line ', ''), line.textContent]);
+  const lines = () =>
+    [...document.querySelectorAll('#diff-body .diff-line')].map((line) => [
+      line.className.replace('diff-line ', ''),
+      line.querySelector('.diff-num')!.textContent,
+      line.querySelector('.diff-text')!.textContent,
+    ]);
 
-  it('classes each line, treating file headers as meta rather than additions or removals', async () => {
+  it('draws each line with its number in a gutter, dropping the file header and the +/- markers', async () => {
     await open();
     answer(
       [
@@ -147,22 +154,33 @@ describe('a diff', () => {
         ' context',
         '-old',
         '+new',
+        '@@ -120,1 +120,2 @@',
+        ' more',
+        '+',
         '',
-        'new file mode 100644',
       ].join('\n'),
     );
     expect(lines()).toEqual([
-      ['meta', 'diff --git a/a.ts b/a.ts'],
-      ['meta', 'index 1..2 100644'],
-      ['meta', '--- a/a.ts'],
-      ['meta', '+++ b/a.ts'],
-      ['hunk', '@@ -1,2 +1,2 @@'],
-      ['ctx', ' context'],
-      ['del', '-old'],
-      ['add', '+new'],
-      ['ctx', ' '],
-      ['meta', 'new file mode 100644'],
+      ['hunk', '', '@@ -1,2 +1,2 @@'],
+      ['ctx', '1', 'context'],
+      ['del', '2', 'old'],
+      ['add', '2', 'new'],
+      ['hunk', '', '@@ -120,1 +120,2 @@'],
+      ['ctx', '120', 'more'],
+      ['add', '121', ' '],
     ]);
+    expect($('diff-body').style.getPropertyValue('--diff-gutter')).toBe('3ch');
+  });
+
+  it('colours the code inside the rows in the file’s language, and leaves hunk rows plain', async () => {
+    await open();
+    answer(['@@ -1 +1 @@', '-const a = 1;', '+const a = 2; // two'].join('\n'));
+    const keywords = [...document.querySelectorAll('#diff-body .diff-line.del .hljs-keyword, #diff-body .diff-line.add .hljs-keyword')].map(
+      (n) => n.textContent,
+    );
+    expect(keywords).toEqual(['const', 'const']);
+    expect(document.querySelector('#diff-body .diff-line.add .hljs-comment')!.textContent).toBe('// two');
+    expect(document.querySelector('#diff-body .diff-line.hunk .diff-text')!.innerHTML).toBe('@@ -1 +1 @@');
   });
 
   it('says so when there is no textual change', async () => {
@@ -249,7 +267,7 @@ describe('comparing with main', () => {
     click('.git-chip-btn');
     answer(compare);
     h.view.setDiff({ type: 'gitDiff', id: 'ws-a', path: 'a.ts', sha: null, diff: '+added', truncated: false, error: null });
-    expect(text('#diff-body .diff-line')).toEqual(['+added']);
+    expect(text('#diff-body .diff-text')).toEqual(['added']);
   });
 
   it('says so when nothing differs, or the comparison failed', async () => {

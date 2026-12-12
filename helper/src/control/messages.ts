@@ -163,6 +163,9 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         (m.sha === undefined || (typeof m.sha === 'string' && /^[0-9a-f]{7,40}$/.test(m.sha))) &&
         (m.base === undefined || typeof m.base === 'boolean')
       );
+    case 'fileRead':
+      return typeof m.id === 'string' && typeof m.path === 'string' && m.path.length > 0 && m.path.length <= 1024;
+    case 'fileTree':
     case 'gitBranches':
     case 'gitChecks':
     case 'gitCompare':

@@ -16,12 +16,14 @@ const views = {
     setState: vi.fn(),
     setCommit: vi.fn(),
     setDiff: vi.fn(),
+    setFile: vi.fn(),
     setResult: vi.fn(),
     setBranches: vi.fn(),
     setChecks: vi.fn(),
     setCompare: vi.fn(),
     refresh: vi.fn(),
   },
+  files: { setTree: vi.fn(), setChanged: vi.fn() },
   settings: {
     setTimeline: vi.fn(),
     setUpdates: vi.fn(),
@@ -122,6 +124,8 @@ describe('routing', () => {
       { type: 'updates', info: null, error: null },
       { type: 'gitCommit', id: 'a', sha: 's', commit: null, error: null },
       { type: 'gitDiff', id: 'a', ref: null, path: 'p', diff: '', error: null },
+      { type: 'fileTree', id: 'a', paths: ['p'], error: null },
+      { type: 'fileRead', id: 'a', path: 'p', content: '', truncated: false, binary: false, error: null },
       { type: 'gitBranches', id: 'a', branches: [], error: null },
       { type: 'gitChecks', id: 'a', branch: 'b', pr: null, checks: null, error: null },
       { type: 'gitCompare', id: 'a', base: 'main', files: [], error: null },
@@ -134,11 +138,21 @@ describe('routing', () => {
     expect(views.settings.setUpdates).toHaveBeenCalledWith(messages[2]);
     expect(views.git.setCommit).toHaveBeenCalledWith(messages[3]);
     expect(views.git.setDiff).toHaveBeenCalledWith(messages[4]);
-    expect(views.git.setBranches).toHaveBeenCalledWith(messages[5]);
-    expect(views.git.setChecks).toHaveBeenCalledWith(messages[6]);
-    expect(views.git.setCompare).toHaveBeenCalledWith(messages[7]);
-    expect(views.creator.setPrThreads).toHaveBeenCalledWith(messages[8]);
-    expect(views.workspaceList.showSessions).toHaveBeenCalledWith(messages[9]);
+    expect(views.files.setTree).toHaveBeenCalledWith(messages[5]);
+    expect(views.git.setFile).toHaveBeenCalledWith(messages[6]);
+    expect(views.git.setBranches).toHaveBeenCalledWith(messages[7]);
+    expect(views.git.setChecks).toHaveBeenCalledWith(messages[8]);
+    expect(views.git.setCompare).toHaveBeenCalledWith(messages[9]);
+    expect(views.creator.setPrThreads).toHaveBeenCalledWith(messages[10]);
+    expect(views.workspaceList.showSessions).toHaveBeenCalledWith(messages[11]);
+  });
+
+  it('hands the changed files of a status answer to the Files tree as well', () => {
+    const files = [{ path: 'src/a.ts', index: ' ', worktree: 'M' }];
+    handle({ type: 'git', id: 'a', state: { files }, error: null } as unknown as ControlToClient);
+    expect(views.files.setChanged).toHaveBeenCalledWith(files);
+    handle({ type: 'git', id: 'a', state: null, error: 'not a repository' } as unknown as ControlToClient);
+    expect(views.files.setChanged).toHaveBeenLastCalledWith([]);
   });
 
   it('keeps the history and redraws the list', () => {

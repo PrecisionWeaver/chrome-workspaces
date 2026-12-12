@@ -17,12 +17,14 @@
 }
 
 #git.collapsed,
+#files.collapsed,
 #reviews.collapsed,
 #activity.collapsed {
   height: auto !important;
 }
 
 #git.collapsed .v-resizer,
+#files.collapsed .v-resizer,
 #reviews.collapsed .v-resizer,
 #activity.collapsed .v-resizer {
   display: none;
@@ -51,7 +53,7 @@
   flex-wrap: wrap;
   gap: 4px 8px;
   padding: 0 4px 4px;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 #git-branch:empty {
@@ -65,7 +67,7 @@
   min-width: 0;
   max-width: 100%;
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* A long branch name gives way first: it truncates, and the chips beside it keep their room. */
@@ -97,7 +99,7 @@
   border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .git-claude {
@@ -106,7 +108,7 @@
   border-radius: 8px;
   background: var(--raised);
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .git-claude[data-status='working'] {
@@ -119,7 +121,7 @@
   display: inline-block;
   width: 6px;
   height: 6px;
-  margin-right: 5px;
+  margin-right: 4px;
   border-radius: 50%;
   background: currentColor;
   animation: git-pulse 1.4s ease-in-out infinite;
@@ -146,15 +148,48 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 8px 4px 3px;
+  margin: 8px 4px 4px;
+}
+
+/* A group's heading folds it, so it reads as a control: the caret turns, the row lights on hover. */
+#git-body h3 {
+  padding: 2px 4px;
+  margin: 6px 0 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#git-body h3:hover {
+  background: var(--surface);
+}
+
+#git-body h3 .caret {
+  color: var(--muted);
+}
+
+/* The filter over the changes and the commits, styled as the one over the files. */
+#git-search {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 4px 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  outline: none;
+}
+
+#git-search:focus {
+  border-color: var(--accent);
 }
 
 #git-body h3 .count {
-  padding: 0 5px;
+  padding: 0 4px;
   border-radius: 6px;
   background: var(--raised);
   color: var(--faint);
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0;
 }
 
@@ -165,7 +200,7 @@
 
 .git-file {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   width: 100%;
   /* Padding counts inside the width, or each row is wider than the list and scrolls it sideways. */
@@ -223,7 +258,7 @@
   background: var(--needs-input);
   color: var(--on-danger);
   font-family: var(--ui);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .git-file:focus-visible {
@@ -241,12 +276,12 @@
   width: 100%;
   box-sizing: border-box;
   resize: vertical;
-  padding: 5px 8px;
+  padding: 4px 8px;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   outline: none;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 #git-message:focus {
@@ -282,7 +317,7 @@ button.git-branch-name {
   border-radius: 4px;
   color: var(--text);
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -301,12 +336,20 @@ button.git-branch-name:hover {
   border: 0;
   border-radius: 8px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 11px;
   cursor: pointer;
 }
 
 .git-chip-btn:hover {
   color: var(--text);
+}
+
+/* The check-run icon sits in the chip's text line, before its count. */
+.git-chip-btn .icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -2px;
 }
 
 .git-chip-btn.ci.good {
@@ -383,19 +426,28 @@ button.git-branch-name:hover {
   font: 600 10.5px var(--mono);
 }
 
-.git-letter.mod {
+/* The name takes the status colour too, as an editor's source control view colours its files; a deleted one is struck through. */
+.git-letter.mod,
+.git-file.mod .git-file-name {
   color: var(--wait);
 }
 
-.git-letter.add {
+.git-letter.add,
+.git-file.add .git-file-name {
   color: var(--good);
 }
 
-.git-letter.del {
+.git-letter.del,
+.git-file.del .git-file-name {
   color: var(--bad);
 }
 
-.git-letter.ren {
+.git-file.del .git-file-name {
+  text-decoration: line-through;
+}
+
+.git-letter.ren,
+.git-file.ren .git-file-name {
   color: var(--accent);
 }
 
@@ -429,7 +481,7 @@ button.git-branch-name:hover {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 /* The subject always keeps some room; the branch pills give way first and truncate rather than push the time. */
@@ -459,7 +511,7 @@ button.git-branch-name:hover {
   border-radius: 8px;
   background: var(--raised);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .git-ref.more {
@@ -498,17 +550,17 @@ button.git-branch-name:hover {
   flex: none;
   margin-left: 4px;
   color: var(--faint);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 /* Diff view */
 
-#diff-title {
-  margin: 0 0 2px;
-}
-
+/* The file's meta beside its name in the bar, cut short rather than wrapping the bar. */
 #diff-meta {
-  margin-bottom: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
 }
 
@@ -541,8 +593,15 @@ button.git-branch-name:hover {
   color: var(--text);
 }
 
+/* A preview tab, the one a single click replaces, is italic, as an editor's is. */
 .diff-tab.preview .diff-tab-name {
   font-style: italic;
+}
+
+.diff-tab .file-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
 }
 
 /* A file that no longer differs from HEAD. */
@@ -563,7 +622,7 @@ button.git-branch-name:hover {
 
 .diff-tab-close {
   flex: none;
-  padding: 0 5px;
+  padding: 0 4px;
   border: 0;
   border-radius: 4px;
   background: none;
@@ -588,16 +647,35 @@ button.git-branch-name:hover {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 12px;
 }
 
 #diff-files {
   flex: none;
-  width: 240px;
+  width: var(--diff-files-width, 240px);
   overflow-y: auto;
 }
 
+/* The handle between the file column and the diff, drawn like the one beside the workspace list. */
+#diff-files-resizer {
+  flex: none;
+  width: 4px;
+  margin: 0 4px;
+  border-radius: 2px;
+  cursor: col-resize;
+  transition: background 0.15s;
+}
+
+#diff-files-resizer:hover,
+#diff-files-resizer.dragging {
+  background: var(--accent);
+}
+
+#diff-files[hidden] + #diff-files-resizer {
+  display: none;
+}
+
 #diff-body {
+  --diff-gutter: 3ch;
   flex: 1;
   min-width: 0;
   overflow: auto;
@@ -608,27 +686,52 @@ button.git-branch-name:hover {
   font: 12px / 1.5 var(--mono);
 }
 
+/* A row is a line number in a gutter and the line, coloured as Claude Code colours its diffs: a solid green or red row, the text as it is. */
 .diff-line {
-  padding: 0 12px;
+  display: flex;
+  min-width: max-content;
   white-space: pre;
 }
 
+.diff-num {
+  flex: none;
+  width: calc(var(--diff-gutter) + 16px);
+  padding-right: 8px;
+  box-sizing: border-box;
+  border-right: 1px solid var(--border);
+  color: var(--faint);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.diff-text {
+  flex: 1;
+  padding: 0 12px;
+}
+
 .diff-line.add {
-  background: color-mix(in srgb, var(--good) 14%, transparent);
-  color: var(--diff-add);
+  background: color-mix(in srgb, var(--good) 28%, transparent);
 }
 
 .diff-line.del {
-  background: color-mix(in srgb, var(--bad) 14%, transparent);
-  color: var(--diff-del);
+  background: color-mix(in srgb, var(--bad) 28%, transparent);
 }
 
+/* A hunk starts a new stretch of the file: a hairline above its header, which reads as a note rather than a line of code. */
 .diff-line.hunk {
   margin-top: 4px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
 }
 
-.diff-line.meta {
+.diff-line.hunk:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.diff-line.hunk .diff-text,
+.diff-line.meta .diff-text {
   color: var(--faint);
 }

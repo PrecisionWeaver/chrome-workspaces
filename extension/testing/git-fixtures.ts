@@ -46,6 +46,8 @@ export interface GitViewHarness {
   statuses: Record<string, WorkspaceStatus>;
   waiting: Record<string, WaitingOn>;
   archived: string[];
+  /** What the view last told the Files tree: the files in file tabs, and the one showing. */
+  fileTabs: { open: string[]; active: string | null } | null;
   sentOfType<T extends ControlToHelper['type']>(type: T): Extract<ControlToHelper, { type: T }>[];
   /** Answers a status request, for `ws-a` unless told otherwise. */
   setState(state: GitState | null, error?: string | null, id?: string): void;
@@ -59,9 +61,13 @@ export interface GitViewHarness {
 /** The workspace the harness points the view at. */
 export const GIT_WORKSPACE = makeWorkspace({ id: 'ws-a' });
 
-/** A git view on the shipped markup, recording what it sends and tells the panel. Fake timers must be on, and the time set to `GIT_NOW`. */
-export function mountGitView(): GitViewHarness {
+/**
+ * A git view on the shipped markup, recording what it sends and tells the panel. Fake timers must be on, and the time set
+ * to `GIT_NOW`. `storage` seeds `chrome.storage.local` before the view reads it, for what it remembers across sessions.
+ */
+export function mountGitView(storage: Record<string, unknown> = {}): GitViewHarness {
   const fake = installChrome();
+  Object.assign(fake.storage.local, storage);
   loadPanelHtml();
   closeMenu();
   const harness: GitViewHarness = {
@@ -72,6 +78,7 @@ export function mountGitView(): GitViewHarness {
     statuses: {},
     waiting: {},
     archived: [],
+    fileTabs: null,
     sentOfType: (type) => harness.sent.filter((message): message is Extract<ControlToHelper, { type: typeof type }> => message.type === type),
     setState: (state, error = null, id = 'ws-a') => harness.view.setState({ type: 'git', id, state, error }),
     async ready(state = gitState()) {
@@ -88,6 +95,7 @@ export function mountGitView(): GitViewHarness {
     status: (id) => harness.statuses[id] ?? null,
     waiting: (id) => harness.waiting[id] ?? null,
     archive: (id) => harness.archived.push(id),
+    onTabs: (open, active) => (harness.fileTabs = { open, active }),
   });
   return harness;
 }

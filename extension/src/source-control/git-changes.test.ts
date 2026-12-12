@@ -30,6 +30,51 @@ describe('stagedFiles', () => {
   });
 });
 
+describe('folding and filtering', () => {
+  const files = [gitFile('src/app.ts', 'M', ' '), gitFile('src/lib/util.ts', ' ', 'M'), gitFile('README.md', ' ', 'M')];
+  const names = () => text('#git-changes .git-file-name');
+
+  it('folds a group to its heading on click or Enter, remembers it, and unfolds it again', async () => {
+    await h.ready(gitState({ files }));
+    expect(names()).toEqual(['app.ts', 'util.ts', 'README.md']);
+    click('#git-changes h3');
+    expect(names()).toEqual(['util.ts', 'README.md']);
+    expect(document.querySelector('#git-changes h3')!.getAttribute('aria-expanded')).toBe('false');
+    await vi.waitFor(() => expect(h.fake.storage.local.gitFolded).toEqual(['staged']));
+    document.querySelectorAll('#git-changes h3')[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(names()).toEqual([]);
+    expect(text('#git-changes h3')).toEqual(['Staged changes1−', 'Changes2+']);
+    click('#git-changes h3');
+    expect(names()).toEqual(['app.ts']);
+    // The bulk button on a heading does its own thing without folding the group.
+    click('#git-changes h3 .git-bulk button');
+    expect(names()).toEqual(['app.ts']);
+    expect(h.sentOfType('gitStage')).toHaveLength(1);
+  });
+
+  it('starts with the groups folded last time', async () => {
+    h = mountGitView({ gitFolded: ['changes'] });
+    await h.ready(gitState({ files }));
+    expect(names()).toEqual(['app.ts']);
+  });
+
+  it('filters the files by path, fuzzily, showing how many of each group match', async () => {
+    await h.ready(gitState({ files }));
+    const search = $<HTMLInputElement>('git-search');
+    search.value = 'util';
+    search.dispatchEvent(new Event('input'));
+    expect(names()).toEqual(['util.ts']);
+    expect(text('#git-changes h3')).toEqual(['Staged changes0 of 1−', 'Changes1 of 2+']);
+    search.value = 'zzz';
+    search.dispatchEvent(new Event('input'));
+    expect(names()).toEqual([]);
+    expect(text('#git-changes .git-empty')).toEqual(['No files match.']);
+    // Another workspace starts with an empty filter.
+    h.view.setWorkspace(makeWorkspace({ id: 'ws-b' }));
+    expect(search.value).toBe('');
+  });
+});
+
 describe('changes', () => {
   it('splits staged from unstaged, with counts and status letters', async () => {
     await h.ready(
