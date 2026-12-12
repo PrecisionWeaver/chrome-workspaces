@@ -1,4 +1,6 @@
+import { nextIndex } from '../../../shared/lib/keynav';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
+import type { Prompt, SlashCommand } from '../../../shared/protocol/workspace';
 import { oneLine } from '../../../shared/sessions/timeline';
 import {
   copyName,
@@ -12,6 +14,7 @@ import {
   type LoopsEdit,
 } from '../../../shared/workspaces/loop-draft';
 import { describeRun, type Loop, type LoopRun, loopOutline, MAX_LOOP_STEPS } from '../../../shared/workspaces/loops';
+import { describeStep, rankChoices, type StepChoice, stepChoices } from '../../../shared/workspaces/step-picker';
 import { ruleLoops, watcherKey, watcherLoop, watcherPermissions, watcherProblems, type WatcherDraft } from '../../../shared/workspaces/teams-watcher';
 import { $, confirmButton, createArming, el, wireBack } from '../ui/dom';
 
@@ -25,6 +28,8 @@ export interface LoopsViewOptions {
   open(id: string): void;
   /** Called when the view opens or closes, so the panel can swap it with the terminal. */
   onToggle(): void;
+  /** The saved prompts, offered as steps. */
+  prompts(): Prompt[];
 }
 
 export interface LoopsView {
@@ -33,11 +38,19 @@ export interface LoopsView {
   close(): void;
   setEdit(message: Extract<ControlToClient, { type: 'loopsEdit' }>): void;
   setResult(message: Extract<ControlToClient, { type: 'loopsResult' }>): void;
+  /** The commands and skills of the folder the loop form asked about, offered as steps. */
+  setCommands(message: Extract<ControlToClient, { type: 'commandsIn' }>): void;
   /** Shows the runs under way again, on the cards and as a mark on the Loops button. */
   setRuns(): void;
 }
 
-type Mode = { kind: 'list' } | { kind: 'loop'; previous: string | null; draft: LoopDraft } | { kind: 'watcher'; draft: WatcherDraft; allow: boolean };
+/** How the form shows a loop's steps: picked from prompts and commands, or typed. */
+export type StepsMode = 'simple' | 'advanced';
+
+type Mode =
+  | { kind: 'list' }
+  | { kind: 'loop'; previous: string | null; draft: LoopDraft; stepsMode: StepsMode; picker: boolean }
+  | { kind: 'watcher'; draft: WatcherDraft; allow: boolean };
 
 /** The `cw seen` key a watcher's step uses, for its Forget button; null for a loop that is not a watcher. */
 export function seenKeyOf(loop: Loop): string | null {
@@ -108,6 +121,10 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
   let error: string | null = null;
   let mode: Mode = { kind: 'list' };
   let saving = false;
+  // The commands of the folder the loop form last asked about, and what is typed in its picker.
+  let commands: SlashCommand[] = [];
+  let commandsFor: string | null = null;
+  let pickerQuery = '';
   // The folder permissions to write once the watcher they are for has been saved.
   let pendingSettings: { cwd: string; key: string; loops: string[]; prLoops: string[] } | null = null;
   // What the watcher's save said, shown again beside what writing its folder's permissions says.
@@ -257,8 +274,24 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
 
   // ---- loop form ----
 
+  /** Asks for the commands of the loop's folder once per folder; the reply redraws the form. */
+  function requestCommands(cwd: string): void {
+    const folder = cwd.trim();
+    if (folder === commandsFor) return;
+    commandsFor = folder;
+    commands = [];
+    send({ type: 'listCommandsIn', cwd: folder });
+  }
+
+  const choicesNow = (): StepChoice[] => stepChoices(options.prompts(), commands);
+
+  /** A new loop, or one whose every step is a prompt or command, opens in Simple; anything typed opens in Advanced. */
   function openLoop(previous: string | null, draft: LoopDraft): void {
-    mode = { kind: 'loop', previous, draft };
+    requestCommands(draft.cwd);
+    const choices = choicesNow();
+    const simple = previous === null || draft.steps.every((step) => !describeStep(step.prompt, choices).custom);
+    pickerQuery = '';
+    mode = { kind: 'loop', previous, draft, stepsMode: simple ? 'simple' : 'advanced', picker: false };
     render();
   }
 
@@ -314,19 +347,32 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
       ),
     );
 
+    const choices = choicesNow();
+    const stepsField = el('div', '', 'config-field loops-steps-field');
+    const head = el('div', '', 'loops-steps-head');
+    const modes = el('div', '', 'segmented loops-mode');
+    for (const [value, label] of [
+      ['simple', 'Simple'],
+      ['advanced', 'Advanced'],
+    ] as const) {
+      const pick = button(
+        label,
+        () => {
+          state.stepsMode = value;
+          state.picker = false;
+          render();
+        },
+        '',
+      );
+      pick.classList.toggle('active', state.stepsMode === value);
+      pick.setAttribute('aria-pressed', String(state.stepsMode === value));
+      modes.append(pick);
+    }
+    head.append(el('span', 'Steps', 'config-label'), modes);
+    stepsField.append(head);
+
     const steps = el('ol', '', 'loops-steps');
-    draft.steps.forEach((step, index) => {
-      const item = el('li', '', 'loops-step');
-      const text = el('textarea', '', 'loops-step-text');
-      text.value = step.prompt;
-      text.rows = 3;
-      text.spellcheck = false;
-      text.placeholder = index === 0 ? '/code-review PR-URL' : 'what to send next';
-      text.setAttribute('aria-label', `Step ${index + 1}`);
-      text.addEventListener('input', () => {
-        step.prompt = text.value;
-        changed();
-      });
+    const stepTools = (step: LoopDraft['steps'][number], index: number): HTMLElement => {
       const tools = el('div', '', 'loops-step-tools');
       tools.append(
         checkbox('Wait for me', step.gate, (checked) => {
@@ -350,23 +396,138 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
       });
       remove.disabled = draft.steps.length === 1;
       tools.append(up, down, remove);
-      item.append(el('span', `Step ${index + 1}`, 'config-label'), text, tools);
+      return tools;
+    };
+    draft.steps.forEach((step, index) => {
+      const item = el('li', '', `loops-step ${state.stepsMode}`);
+      item.append(el('span', `Step ${index + 1}`, 'config-label'));
+      if (state.stepsMode === 'advanced') {
+        const text = el('textarea', '', 'loops-step-text');
+        text.value = step.prompt;
+        text.rows = 3;
+        text.spellcheck = false;
+        text.placeholder = index === 0 ? '/code-review PR-URL' : 'what to send next';
+        text.setAttribute('aria-label', `Step ${index + 1}`);
+        text.addEventListener('input', () => {
+          step.prompt = text.value;
+          changed();
+        });
+        item.append(text, stepTools(step, index));
+      } else {
+        // A card: what the step is, and its text on one line, the whole of it on hover.
+        const info = describeStep(step.prompt, choices);
+        const card = el('div', '', `loops-step-card${info.custom ? ' custom' : ''}`);
+        const title = el('div', '', 'loops-step-title');
+        title.append(el('span', info.label, 'loops-step-label'), el('span', info.hint, 'loops-step-hint'));
+        const line = el('div', oneLine(step.prompt) || ' ', 'loops-step-line');
+        line.title = step.prompt;
+        card.append(title, line);
+        const tools = stepTools(step, index);
+        if (info.custom)
+          tools.append(
+            button('Edit in Advanced', () => {
+              state.stepsMode = 'advanced';
+              render();
+            }),
+          );
+        item.append(card, tools);
+      }
       steps.append(item);
     });
+
+    /** Adds a step: a choice's text, or an empty one to type in Advanced. */
+    const addPicked = (text: string, custom: boolean) => {
+      draft.steps.push({ prompt: text, gate: false });
+      state.picker = false;
+      pickerQuery = '';
+      if (custom) state.stepsMode = 'advanced';
+      changed();
+      render();
+      if (custom) body.querySelector<HTMLTextAreaElement>('.loops-step:last-child textarea')?.focus();
+    };
+
+    /** The picker under the list: a search over the prompts and commands, Custom text last; arrows, Enter and Escape as the palette. */
+    const picker = (): HTMLElement => {
+      const box = el('div', '', 'loops-picker');
+      const input = el('input');
+      input.type = 'search';
+      input.placeholder = 'Search prompts and commands';
+      input.setAttribute('aria-label', 'Search prompts and commands');
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.value = pickerQuery;
+      const list = el('ul', '', 'loops-picker-list');
+      list.setAttribute('role', 'listbox');
+      let active = 0;
+      const rows = () => [
+        ...rankChoices(pickerQuery, choices).map((choice) => ({ label: choice.label, hint: choice.hint, pick: () => addPicked(choice.text, false) })),
+        { label: 'Custom text', hint: 'Type the step in Advanced', pick: () => addPicked('', true) },
+      ];
+      const draw = () => {
+        list.replaceChildren(
+          ...rows().map((row, index) => {
+            const item = el('li', '', `loops-picker-row${index === active ? ' active' : ''}`);
+            item.setAttribute('role', 'option');
+            item.setAttribute('aria-selected', String(index === active));
+            item.append(el('span', row.label, 'loops-picker-label'), el('span', row.hint, 'loops-picker-hint'));
+            item.addEventListener('click', row.pick);
+            return item;
+          }),
+        );
+      };
+      input.addEventListener('input', () => {
+        pickerQuery = input.value;
+        active = 0;
+        draw();
+      });
+      input.addEventListener('keydown', (event) => {
+        const count = rows().length;
+        const next = nextIndex(event.key, active, count);
+        if (next !== null && event.key !== 'j' && event.key !== 'k') {
+          event.preventDefault();
+          active = next;
+          draw();
+        } else if (event.key === 'Enter') {
+          event.preventDefault();
+          rows()[active]?.pick();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          state.picker = false;
+          render();
+        }
+      });
+      draw();
+      const cancel = button('Cancel', () => {
+        state.picker = false;
+        render();
+      });
+      box.append(input, list, cancel);
+      queueMicrotask(() => input.focus());
+      return box;
+    };
+
     const addStep = button('Add step', () => {
-      draft.steps.push({ prompt: '', gate: false });
+      if (state.stepsMode === 'advanced') {
+        draft.steps.push({ prompt: '', gate: false });
+      } else {
+        state.picker = true;
+        pickerQuery = '';
+      }
       render();
     });
     addStep.disabled = draft.steps.length >= MAX_LOOP_STEPS;
-    form.append(
+    stepsField.append(
       steps,
-      addStep,
+      state.picker && state.stepsMode === 'simple' ? picker() : addStep,
       el(
         'p',
-        'Each step is sent once Claude finishes the one before. "Wait for me" types the step in but leaves sending it to you. PR-URL and PROJ-XXX are filled from the workspace; LAST-RUN with when the loop last started.',
+        state.stepsMode === 'simple'
+          ? "Pick each step from your saved prompts and the commands of the loop's folder; switch to Advanced to type one or change its text. PR-URL and PROJ-XXX are filled from the workspace; LAST-RUN with when the loop last started."
+          : 'Each step is sent once Claude finishes the one before. "Wait for me" types the step in but leaves sending it to you. PR-URL and PROJ-XXX are filled from the workspace; LAST-RUN with when the loop last started.',
         'config-hint',
       ),
     );
+    form.append(stepsField);
 
     form.append(scheduleFields(draft, changed));
 
@@ -388,10 +549,18 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
       ),
       field(
         'Folder',
-        textInput(draft.cwd, 'the default directory', (value) => {
-          draft.cwd = value;
-          changed();
-        }),
+        (() => {
+          const input = textInput(draft.cwd, 'the default directory', (value) => {
+            draft.cwd = value;
+            changed();
+          });
+          // The folder's commands are asked for once typing is done, not on every keystroke.
+          input.addEventListener('change', () => {
+            requestCommands(draft.cwd);
+            render();
+          });
+          return input;
+        })(),
         'Where a workspace made for a run starts.',
       ),
       fresh,
@@ -656,6 +825,11 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
       error = message.error;
       // A form keeps what is typed in it; only the list redraws for a refresh.
       if (mode.kind === 'list') render();
+    },
+    setCommands(message) {
+      if (message.cwd !== commandsFor) return;
+      commands = message.error ? [] : message.commands;
+      if (mode.kind === 'loop') render();
     },
     setResult(message) {
       const wasSaving = saving;

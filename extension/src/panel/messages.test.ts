@@ -38,7 +38,7 @@ const views = {
   },
   activity: { setActivity: vi.fn() },
   workspaceList: { render: vi.fn(), showSessions: vi.fn() },
-  loopsView: { setEdit: vi.fn(), setResult: vi.fn(), setRuns: vi.fn() },
+  loopsView: { setEdit: vi.fn(), setResult: vi.fn(), setRuns: vi.fn(), setCommands: vi.fn() },
 };
 const session = { attachedId: () => attachedId, detach: vi.fn() };
 const tiling = { workspacesChanged: vi.fn() };
@@ -125,6 +125,7 @@ describe('routing', () => {
       { type: 'gitCommit', id: 'a', sha: 's', commit: null, error: null },
       { type: 'gitDiff', id: 'a', ref: null, path: 'p', diff: '', error: null },
       { type: 'fileTree', id: 'a', paths: ['p'], error: null },
+      { type: 'commandsIn', cwd: '~/code', commands: [], error: null },
       { type: 'fileRead', id: 'a', path: 'p', content: '', truncated: false, binary: false, error: null },
       { type: 'gitBranches', id: 'a', branches: [], error: null },
       { type: 'gitChecks', id: 'a', branch: 'b', pr: null, checks: null, error: null },
@@ -139,12 +140,13 @@ describe('routing', () => {
     expect(views.git.setCommit).toHaveBeenCalledWith(messages[3]);
     expect(views.git.setDiff).toHaveBeenCalledWith(messages[4]);
     expect(views.files.setTree).toHaveBeenCalledWith(messages[5]);
-    expect(views.git.setFile).toHaveBeenCalledWith(messages[6]);
-    expect(views.git.setBranches).toHaveBeenCalledWith(messages[7]);
-    expect(views.git.setChecks).toHaveBeenCalledWith(messages[8]);
-    expect(views.git.setCompare).toHaveBeenCalledWith(messages[9]);
-    expect(views.creator.setPrThreads).toHaveBeenCalledWith(messages[10]);
-    expect(views.workspaceList.showSessions).toHaveBeenCalledWith(messages[11]);
+    expect(views.loopsView.setCommands).toHaveBeenCalledWith(messages[6]);
+    expect(views.git.setFile).toHaveBeenCalledWith(messages[7]);
+    expect(views.git.setBranches).toHaveBeenCalledWith(messages[8]);
+    expect(views.git.setChecks).toHaveBeenCalledWith(messages[9]);
+    expect(views.git.setCompare).toHaveBeenCalledWith(messages[10]);
+    expect(views.creator.setPrThreads).toHaveBeenCalledWith(messages[11]);
+    expect(views.workspaceList.showSessions).toHaveBeenCalledWith(messages[12]);
   });
 
   it('hands the changed files of a status answer to the Files tree as well', () => {

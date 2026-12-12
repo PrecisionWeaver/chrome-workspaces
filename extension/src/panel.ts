@@ -145,6 +145,7 @@ const settings = createSettingsView({
 });
 const loopsView = createLoopsView({
   send,
+  prompts: () => state.prompts,
   runs: () => state.loopRuns,
   workspaceName: (id) => state.workspaces.find((ws) => ws.id === id)?.name ?? null,
   open: (id) => {
