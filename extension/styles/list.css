@@ -23,6 +23,19 @@
   flex: 1;
 }
 
+/* A section's actions (refresh, collapse folders) show while its header is hovered or holds focus, as an editor's view headers do. */
+.section-header .hover-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  visibility: hidden;
+}
+
+.section-header:hover .hover-actions,
+.section-header:focus-within .hover-actions {
+  visibility: visible;
+}
+
 /* A narrow list wraps its header's buttons, together and kept to the right, onto a second line rather than cutting them off. */
 #list-header {
   flex-wrap: wrap;

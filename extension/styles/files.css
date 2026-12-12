@@ -10,19 +10,6 @@
   border-top: 1px solid var(--border);
 }
 
-/* The header's actions show while it is hovered or holds focus, as an editor's explorer shows its own. */
-#files-header .hover-actions {
-  display: flex;
-  gap: 4px;
-  margin-left: auto;
-  visibility: hidden;
-}
-
-#files-header:hover .hover-actions,
-#files-header:focus-within .hover-actions {
-  visibility: visible;
-}
-
 #files.collapsed #files-search,
 #files.collapsed #files-body {
   display: none;
