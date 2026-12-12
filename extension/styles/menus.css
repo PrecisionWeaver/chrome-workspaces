@@ -26,8 +26,12 @@
   font-size: 11px;
 }
 
+/* A small uppercase label, as the section headers are; the clear button inside it keeps its own case. */
 .archived-toggle {
   margin-top: 4px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
