@@ -4,6 +4,7 @@ import type { ActivitySection } from '../activity/activity-section';
 import type { CreateView } from '../create/create-view';
 import type { SettingsView } from '../settings/settings-view';
 import type { LoopsView } from '../loops/loops-view';
+import type { FileTree } from '../source-control/file-tree-view';
 import type { GitView } from '../source-control/git-view';
 import { $, el } from '../ui/dom';
 import { formatCpu, formatKb, formatUsageShort, resourceTitle, resourceTotal } from '../ui/format';
@@ -15,7 +16,8 @@ import type { PanelState } from './state';
 /** The views a control message can be for. */
 export interface MessageViews {
   creator: Pick<CreateView, 'setPrompts' | 'setLoops' | 'setTemplates' | 'setRepos' | 'setPrDetails' | 'setPrThreads'>;
-  git: Pick<GitView, 'setState' | 'setCommit' | 'setDiff' | 'setResult' | 'setBranches' | 'setChecks' | 'setCompare' | 'refresh'>;
+  git: Pick<GitView, 'setState' | 'setCommit' | 'setDiff' | 'setFile' | 'setResult' | 'setBranches' | 'setChecks' | 'setCompare' | 'refresh'>;
+  files: Pick<FileTree, 'setTree' | 'setChanged'>;
   settings: Pick<
     SettingsView,
     'setTimeline' | 'setUpdates' | 'setSystem' | 'setResult' | 'setConfigEdit' | 'setConfigSaved' | 'setLog' | 'download' | 'warningCount' | 'setupRemaining'
@@ -37,7 +39,7 @@ export interface MessageHandlerOptions {
 
 /** Routes each message from the helper's control connection to the view it is for, and keeps the state current. */
 export function createMessageHandler({ state, views, session, tiling, showNotice, render }: MessageHandlerOptions): (message: ControlToClient) => void {
-  const { creator, git, settings, activity, workspaceList, loopsView } = views;
+  const { creator, git, files, settings, activity, workspaceList, loopsView } = views;
 
   return (message) => {
     if (message.type === 'prompts') {
@@ -86,7 +88,12 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
       session.detach();
       render();
     }
-    if (message.type === 'git') git.setState(message);
+    if (message.type === 'git') {
+      git.setState(message);
+      files.setChanged(message.state?.files ?? []);
+    }
+    if (message.type === 'fileTree') files.setTree(message);
+    if (message.type === 'fileRead') git.setFile(message);
     if (message.type === 'gitCommit') git.setCommit(message);
     if (message.type === 'gitDiff') git.setDiff(message);
     if (message.type === 'gitResult') git.setResult(message);

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { GitBranch, GitCommit, GitCommitFile, GitCompare, GitFile, GitState } from '../../../shared/protocol/git';
@@ -9,6 +10,8 @@ const execFileAsync = promisify(execFile);
 
 const LOG_LIMIT = 80;
 const DIFF_LIMIT = 400_000;
+// A file larger than this is cut for the viewer; the panel says so.
+const FILE_LIMIT = 512_000;
 const TIMEOUT_MS = 15_000;
 
 export interface GitService {
@@ -19,6 +22,10 @@ export interface GitService {
   commitFiles(cwd: string, sha: string): Promise<GitCommitFile[]>;
   /** A file's diff against HEAD, or its change in commit `sha`. */
   diff(cwd: string, path: string, sha: string | null, base?: boolean): Promise<{ diff: string; truncated: boolean }>;
+  /** Every file of the repository: tracked, and untracked but not ignored, as paths from the root, sorted. */
+  listFiles(cwd: string): Promise<string[]>;
+  /** A file's text, read from the working tree; `binary` for a file that is not text, and cut at a size limit. */
+  readFile(cwd: string, path: string): Promise<{ content: string; truncated: boolean; binary: boolean }>;
   /** Stages or unstages the paths, or everything when there are none. */
   stage(cwd: string, paths: string[], stage: boolean): Promise<string>;
   /** Discards working-tree changes: tracked files are restored, untracked ones deleted. */
@@ -151,6 +158,20 @@ function isRepoPath(path: string): boolean {
 
 const SHA = /^[0-9a-f]{7,40}$/;
 
+/** The real path of `path` when it is inside the repository that `cwd` is in, symlinks resolved; rejects when it is not. */
+async function insideRepository(cwd: string, path: string): Promise<string> {
+  const { root } = await locate(cwd);
+  let real: string;
+  try {
+    real = realpathSync(resolve(root, path));
+  } catch {
+    throw new Error('not a path in the repository');
+  }
+  const top = realpathSync(root);
+  if (real !== top && !real.startsWith(`${top}/`)) throw new Error('not a path in the repository');
+  return real;
+}
+
 function cap(text: string): { diff: string; truncated: boolean } {
   return text.length > DIFF_LIMIT ? { diff: text.slice(0, DIFF_LIMIT), truncated: true } : { diff: text, truncated: false };
 }
@@ -269,17 +290,27 @@ export function createGitService(): GitService {
         return cap((await run(cwd, ['diff', '--no-color', '--cached', '--', path])).stdout);
       }
       // Untracked: shown whole, as an addition. A symlink in the repository could point anywhere, and `--no-index` would follow it out.
-      const { root } = await locate(cwd);
-      let real: string;
-      try {
-        real = realpathSync(resolve(cwd, path));
-      } catch {
-        throw new Error('not a path in the repository');
-      }
-      const top = realpathSync(root);
-      if (real !== top && !real.startsWith(`${top}/`)) throw new Error('not a path in the repository');
+      await insideRepository(cwd, path);
       // Exit code 1 only means the files differ.
       return cap((await run(cwd, ['diff', '--no-color', '--no-index', '--', '/dev/null', path], [0, 1])).stdout);
+    },
+
+    async listFiles(cwd) {
+      // Tracked files and untracked ones that are not ignored, from the root whatever directory asks.
+      const { root } = await locate(cwd);
+      const { stdout } = await run(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']);
+      return [...new Set(stdout.split('\0').filter(Boolean))].sort();
+    },
+
+    async readFile(cwd, path) {
+      if (!isRepoPath(path)) throw new Error('not a path in the repository');
+      const file = await insideRepository(cwd, path);
+      if (!(await stat(file)).isFile()) throw new Error('not a file');
+      const buffer = await readFile(file);
+      // Text never has a NUL; a file with one near the start is an image, an archive or the like.
+      if (buffer.subarray(0, 8192).includes(0)) return { content: '', truncated: false, binary: true };
+      const truncated = buffer.length > FILE_LIMIT;
+      return { content: buffer.subarray(0, truncated ? FILE_LIMIT : buffer.length).toString('utf8'), truncated, binary: false };
     },
 
     async stage(cwd, paths, stage) {

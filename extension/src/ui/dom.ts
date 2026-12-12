@@ -39,6 +39,14 @@ export function icon(name: string): SVGSVGElement {
   return svg;
 }
 
+/** A file or folder's icon from `shared/lib/file-icon.ts`, tinted by its tone through `data-tone`. */
+export function fileIconEl(fileIcon: { icon: string; tone: string }): SVGSVGElement {
+  const svg = icon(fileIcon.icon);
+  svg.classList.add('file-icon');
+  svg.dataset.tone = fileIcon.tone;
+  return svg;
+}
+
 /**
  * Text shown at once while `node` is hovered, where a native tooltip waits about a second. Needs `installHoverTips`.
  * `target` is a selector for a descendant to sit the tip against instead of `node` itself, such as the filled part of a bar.

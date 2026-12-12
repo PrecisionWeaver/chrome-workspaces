@@ -927,8 +927,11 @@ describe('the other views', () => {
     expect($('settings-open').title).toBe('Settings · 2 to look at');
   });
 
-  it('asks for system status when it starts, and every 15 seconds while settings is closed', async () => {
+  it('asks for system status once connected, and every 15 seconds while settings is closed', async () => {
     await boot();
+    // Before the socket opens there is nobody to ask; the connect handler asks as soon as there is.
+    expect(sentOfType('system')).toHaveLength(0);
+    onConnected(true);
     expect(sentOfType('system')).toHaveLength(1);
     vi.advanceTimersByTime(15_000);
     expect(sentOfType('system')).toHaveLength(2);
@@ -948,6 +951,16 @@ describe('connection', () => {
     expect($('notice').textContent).toContain('Helper not running.');
     onConnected(true);
     expect($('notice').hidden).toBe(true);
+  });
+
+  it('asks for the system snapshot on every connect, so the usage in the header shows without opening Settings', async () => {
+    await boot();
+    sent.length = 0;
+    onConnected(true);
+    expect(sent.filter((message) => message.type === 'system')).toHaveLength(1);
+    onConnected(false);
+    onConnected(true);
+    expect(sent.filter((message) => message.type === 'system')).toHaveLength(2);
   });
 });
 

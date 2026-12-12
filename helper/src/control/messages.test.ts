@@ -132,6 +132,10 @@ describe('isControlToHelper', () => {
     ok({ type: 'gitDiff', id: 'ws1', path: 'src/a.ts', sha: 'abcdef1', base: true });
     bad({ type: 'gitDiff', id: 'ws1', path: '' });
     bad({ type: 'gitDiff', id: 'ws1', path: 'src/a.ts', sha: 'main' });
+    ok({ type: 'fileTree', id: 'ws1' });
+    ok({ type: 'fileRead', id: 'ws1', path: 'src/a.ts' });
+    bad({ type: 'fileRead', id: 'ws1', path: '' });
+    bad({ type: 'fileRead', id: 'ws1', path: 'x'.repeat(1025) });
     ok({ type: 'gitStage', id: 'ws1', stage: true, paths: ['a'] });
     bad({ type: 'gitStage', id: 'ws1', stage: 'yes', paths: ['a'] });
     bad({ type: 'gitDiscard', id: 'ws1', paths: [''] });
@@ -265,6 +269,8 @@ const CONTROL_SAMPLES: { [T in ControlToHelper['type']]: Extract<ControlToHelper
   git: { type: 'git', id: WS },
   gitCommit: { type: 'gitCommit', id: WS, sha: 'abc1234' },
   gitDiff: { type: 'gitDiff', id: WS, path: 'a.txt', sha: 'abc1234', base: false },
+  fileTree: { type: 'fileTree', id: WS },
+  fileRead: { type: 'fileRead', id: WS, path: 'a.txt' },
   gitStage: { type: 'gitStage', id: WS, paths: ['a.txt'], stage: true },
   gitDiscard: { type: 'gitDiscard', id: WS, paths: ['a.txt'] },
   gitSave: { type: 'gitSave', id: WS, message: 'fix' },

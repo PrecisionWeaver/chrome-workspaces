@@ -515,9 +515,13 @@
   padding: 4px 0;
 }
 
+/* The icon sits centred on the row's first line of text. */
 .setup-mark {
   flex: none;
+  display: flex;
+  align-items: center;
   width: 14px;
+  height: 18px;
   color: var(--wait);
 }
 
@@ -548,6 +552,7 @@
 
 .warning-mark {
   flex: none;
+  display: flex;
   color: var(--wait);
 }
 

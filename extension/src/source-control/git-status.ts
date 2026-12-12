@@ -1,5 +1,5 @@
 import { describeWaiting, statusLabel } from '../../../shared/workspaces/attention';
-import { caret, confirmButton, el } from '../ui/dom';
+import { caret, confirmButton, el, icon } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
 import { openBranchMenu } from './git-commits';
 import { openCompare } from './git-diff';
@@ -52,18 +52,20 @@ function drawStatus(ctx: GitViewContext): void {
       const { checks } = pr;
       const summary =
         !checks || checks.passed + checks.failed + checks.pending === 0
-          ? ['no checks', '']
+          ? ['no checks', '', '']
           : checks.failed
-            ? [`✗ ${checks.failed} failing`, 'bad']
+            ? [`${checks.failed} failing`, 'bad', 'x']
             : checks.pending
-              ? [`● ${checks.pending} running`, 'wait']
-              : [`✓ ${checks.passed} passing`, 'good'];
+              ? [`${checks.pending} running`, 'wait', 'clock']
+              : [`${checks.passed} passing`, 'good', 'check'];
       const merged = pr.pr.state === 'MERGED';
-      const chip = el(
-        'button',
-        merged ? `#${pr.pr.number} · merged` : `#${pr.pr.number}${pr.pr.isDraft ? ' draft' : ''} · ${summary[0]}`,
-        `git-chip-btn ci ${merged ? 'merged' : summary[1]}`,
-      );
+      const chip = el('button', '', `git-chip-btn ci ${merged ? 'merged' : summary[1]}`);
+      if (merged) chip.append(`#${pr.pr.number} · merged`);
+      else {
+        chip.append(`#${pr.pr.number}${pr.pr.isDraft ? ' draft' : ''} · `);
+        if (summary[2]) chip.append(icon(summary[2]));
+        chip.append(summary[0]);
+      }
       chip.type = 'button';
       chip.title = `${pr.pr.title}${checks?.failing.length ? `\nFailing: ${checks.failing.join(', ')}` : ''}\nOpen on GitHub`;
       chip.addEventListener('click', () => openLink(pr.pr.url));

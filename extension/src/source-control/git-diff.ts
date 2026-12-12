@@ -1,12 +1,16 @@
+import { parseDiff } from '../../../shared/lib/diff-lines';
+import { fileIcon } from '../../../shared/lib/file-icon';
+import { languageFor } from '../../../shared/lib/language';
 import type { GitCommit, GitCommitFile } from '../../../shared/protocol/git';
-import { el } from '../ui/dom';
+import { el, fileIconEl } from '../ui/dom';
+import { highlightCode } from './highlight';
 import type { GitViewContext } from './git-view';
 
 const MAX_DIFF_LINES = 4000;
 
 export const LETTER_TONE: Record<string, string> = { M: 'mod', A: 'add', U: 'add', D: 'del', R: 'ren', C: 'ren', T: 'mod' };
 
-/** A file in a list: name, folder and status letter, with optional actions that show on hover. */
+/** A file in a list, as an editor's source control shows one: its icon, name and folder, and the status letter, with optional actions that show on hover. */
 export function fileRow(
   letter: string,
   path: string,
@@ -16,21 +20,22 @@ export function fileRow(
   actions: HTMLElement[] = [],
   onPin?: () => void,
 ): HTMLElement {
-  const row = el('div', '', `git-file${fresh ? ' fresh' : ''}`);
+  const tone = LETTER_TONE[letter];
+  const row = el('div', '', `git-file${tone ? ` ${tone}` : ''}${fresh ? ' fresh' : ''}`);
   row.tabIndex = 0;
   row.setAttribute('role', 'button');
   const slash = path.lastIndexOf('/');
   const name = el('span', path.slice(slash + 1), 'git-file-name');
   const dir = el('span', slash === -1 ? '' : path.slice(0, slash), 'git-file-dir');
   row.title = from ? `${from} → ${path}` : path;
-  row.append(name, dir);
+  row.append(fileIconEl(fileIcon(path)), name, dir);
   if (actions.length) {
     const box = el('span', '', 'git-file-actions');
     box.append(...actions);
     box.addEventListener('click', (event) => event.stopPropagation());
     row.append(box);
   }
-  row.append(el('span', letter, `git-letter ${LETTER_TONE[letter] ?? ''}`));
+  row.append(el('span', letter, `git-letter ${tone ?? ''}`));
   row.addEventListener('click', onClick);
   if (onPin) row.addEventListener('dblclick', onPin);
   row.addEventListener('keydown', (event) => {
@@ -40,9 +45,10 @@ export function fileRow(
 }
 
 /** Opens the diff section with a title and a loading body, telling the panel if it was closed. */
-function showDiffView(ctx: GitViewContext, title: string, meta: string): void {
+export function showDiffView(ctx: GitViewContext, title: string, meta: string): void {
   ctx.diffTitle.textContent = title;
   ctx.diffMeta.textContent = meta;
+  ctx.diffMeta.title = meta;
   ctx.diffFiles.replaceChildren();
   ctx.diffFiles.hidden = true;
   // Only a working-tree file has tabs; opening one draws the strip again.
@@ -60,6 +66,7 @@ export function openWorking(ctx: GitViewContext, path: string): void {
   ctx.comparing = false;
   ctx.openSha = null;
   ctx.openPath = path;
+  ctx.openKind = 'diff';
   showDiffView(ctx, path, 'Working tree against HEAD');
   ctx.send({ type: 'gitDiff', id: ctx.workspaceId, path });
 }
@@ -70,6 +77,7 @@ export function openCommit(ctx: GitViewContext, commit: GitCommit): void {
   ctx.comparing = false;
   ctx.openSha = commit.sha;
   ctx.openPath = null;
+  ctx.openKind = 'diff';
   showDiffView(ctx, commit.subject, `${commit.short} · ${commit.author} · ${new Date(commit.date).toLocaleString()}`);
   ctx.send({ type: 'gitCommit', id: ctx.workspaceId, sha: commit.sha });
 }
@@ -79,6 +87,7 @@ export function openCompare(ctx: GitViewContext): void {
   if (!ctx.workspaceId) return;
   ctx.openSha = null;
   ctx.openPath = null;
+  ctx.openKind = 'diff';
   showDiffView(ctx, `${ctx.state?.branch ?? 'This branch'} vs main`, 'Everything this branch changes since it forked');
   ctx.comparing = true;
   ctx.send({ type: 'gitCompare', id: ctx.workspaceId });
@@ -113,15 +122,23 @@ export function renderDiff(ctx: GitViewContext, diff: string, truncated: boolean
     ctx.diffBody.replaceChildren(el('div', 'No textual changes (binary file, mode change or empty).', 'git-empty'));
     return;
   }
-  const lines = diff.split('\n');
-  const shown = lines.slice(0, MAX_DIFF_LINES);
+  const rows = parseDiff(diff);
+  const shown = rows.slice(0, MAX_DIFF_LINES);
+  // The gutter is as wide as the largest line number.
+  const widest = shown.reduce((max, row) => Math.max(max, row.number ?? 0), 0);
+  ctx.diffBody.style.setProperty('--diff-gutter', `${Math.max(2, String(widest).length)}ch`);
+  // Each line is coloured on its own, as a diff has no whole file to parse; a comment or string that spans lines may lose its colour.
+  const language = ctx.openPath ? languageFor(ctx.openPath) : null;
   const fragment = document.createDocumentFragment();
-  for (const line of shown) {
-    const meta = /^(diff --git|index |--- |\+\+\+ |new file|deleted file|similarity|rename |old mode|new mode|Binary)/.test(line);
-    const kind = meta ? 'meta' : line.startsWith('@@') ? 'hunk' : line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : 'ctx';
-    fragment.append(el('div', line || ' ', `diff-line ${kind}`));
+  for (const row of shown) {
+    const line = el('div', '', `diff-line ${row.kind}`);
+    const text = el('span', '', 'diff-text');
+    if (row.kind === 'hunk' || row.kind === 'meta' || !row.text) text.textContent = row.text || ' ';
+    else text.innerHTML = highlightCode(row.text, language);
+    line.append(el('span', row.number === null ? '' : String(row.number), 'diff-num'), text);
+    fragment.append(line);
   }
-  if (truncated || lines.length > shown.length) fragment.append(el('div', 'Diff truncated.', 'git-empty'));
+  if (truncated || rows.length > shown.length) fragment.append(el('div', 'Diff truncated.', 'git-empty'));
   ctx.diffBody.replaceChildren(fragment);
 }
 

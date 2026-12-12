@@ -1,7 +1,7 @@
 import type { SystemSnapshot } from '../../../shared/protocol/system';
 import { warningKey } from '../../../shared/usage/guardrails';
 import { buildChecklist, remaining, type SetupItem } from '../../../shared/workspaces/onboarding';
-import { el } from '../ui/dom';
+import { el, icon } from '../ui/dom';
 import { actions, card, guarded, plain, type PrefsHandle, type SettingsContext } from './settings-parts';
 
 /** What setup still needs, from the snapshot and the shortcut Chrome has bound. */
@@ -27,7 +27,9 @@ export function setupCard(ctx: SettingsContext, prefs: PrefsHandle, switchShortc
   if (open === 0 || prefs.get().setupDismissed) return null;
   const rows = items.map((item) => {
     const line = el('div', '', `setup-row${item.ok ? ' done' : ''}`);
-    line.append(el('span', item.ok ? '✓' : '○', 'setup-mark'));
+    const mark = el('span', '', 'setup-mark');
+    mark.append(icon(item.ok ? 'check' : 'circle'));
+    line.append(mark);
     const text = el('span', '', 'setup-text');
     text.append(el('span', item.label, 'setup-label'));
     if (!item.ok) text.append(el('span', `${item.detail} ${item.fix ?? ''}`.trim(), 'setup-detail'));
@@ -54,7 +56,9 @@ export function warningsCard(ctx: SettingsContext, prefs: PrefsHandle, s: System
   if (warnings.length === 0) return null;
   const rows = warnings.map((warning) => {
     const line = el('div', '', 'warning-row');
-    line.append(el('span', '⚠', 'warning-mark'), el('span', warning.message, 'warning-text'));
+    const mark = el('span', '', 'warning-mark');
+    mark.append(icon('alert'));
+    line.append(mark, el('span', warning.message, 'warning-text'));
     // A forgotten server can be stopped from here, with the same confirm as in the process list.
     if (warning.kind === 'idle-server' && warning.pid !== undefined) {
       const pid = warning.pid;

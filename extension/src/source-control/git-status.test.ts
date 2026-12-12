@@ -121,9 +121,9 @@ describe('the branch line', () => {
       h.view.setChecks({ type: 'gitChecks', id: 'ws-a', pr: prValue, checks: checksValue, error: null });
 
     it.each([
-      [checks(5, 0, 0), '#12 · ✓ 5 passing', 'good'],
-      [checks(3, 0, 2), '#12 · ● 2 running', 'wait'],
-      [checks(3, 1, 2, ['lint']), '#12 · ✗ 1 failing', 'bad'],
+      [checks(5, 0, 0), '#12 · 5 passing', 'good'],
+      [checks(3, 0, 2), '#12 · 2 running', 'wait'],
+      [checks(3, 1, 2, ['lint']), '#12 · 1 failing', 'bad'],
       [checks(0, 0, 0), '#12 · no checks', ''],
       [null, '#12 · no checks', ''],
     ])('summarises %j as %s', async (summary, label, tone) => {
@@ -136,7 +136,7 @@ describe('the branch line', () => {
     it('marks a draft, names the failing checks on hover, and opens the PR on click', async () => {
       await h.ready();
       answer({ ...pr, isDraft: true }, checks(0, 2, 0, ['lint', 'build']));
-      expect(chip()!.textContent).toBe('#12 draft · ✗ 2 failing');
+      expect(chip()!.textContent).toBe('#12 draft · 2 failing');
       expect(chip()!.title).toBe('Add the thing\nFailing: lint, build\nOpen on GitHub');
       chip()!.click();
       expect(h.fake.mock.tabs.create).toHaveBeenCalledWith({ url: pr.url });

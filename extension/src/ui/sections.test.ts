@@ -20,10 +20,12 @@ beforeEach(() => {
   document.body.innerHTML = `
     <div id="list"></div>
     <section id="git"><div class="v-resizer" data-resize="git"></div></section>
+    <section id="files"><div class="v-resizer" data-resize="files"></div></section>
     <section id="reviews"><div class="v-resizer" data-resize="reviews"></div></section>
     <section id="activity"><div class="v-resizer" data-resize="activity"></div></section>`;
   sized('list', 600);
   sized('git', 200);
+  sized('files', 0);
   sized('reviews', 100);
   sized('activity', 50);
   // Pointer capture is a browser feature; track it per handle.

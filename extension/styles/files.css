@@ -1,0 +1,244 @@
+/* Files: the repository's tree in the list, and a file shown in the diff view's place. */
+
+#files {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 45%;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+/* The header's actions show while it is hovered or holds focus, as an editor's explorer shows its own. */
+#files-header .hover-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  visibility: hidden;
+}
+
+#files-header:hover .hover-actions,
+#files-header:focus-within .hover-actions {
+  visibility: visible;
+}
+
+#files.collapsed #files-search,
+#files.collapsed #files-body {
+  display: none;
+}
+
+#files-search {
+  box-sizing: border-box;
+  margin: 0 8px 6px;
+  padding: 4px 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  outline: none;
+}
+
+#files-search:focus {
+  border-color: var(--accent);
+}
+
+#files-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 6px 8px;
+}
+
+/* A row of the tree, indented by its depth; a file sits where a folder's caret would, so names line up within a folder. */
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px calc(4px + var(--depth, 0) * 12px);
+  border-radius: 4px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tree-row.file {
+  padding-left: calc(20px + var(--depth, 0) * 12px);
+}
+
+.tree-row.dir {
+  color: var(--text);
+}
+
+.tree-row:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.tree-row .caret {
+  color: var(--muted);
+}
+
+/* A file open in a tab reads as text; the one showing is highlighted like the current workspace. */
+.tree-row.open,
+#files-body .git-file.open {
+  color: var(--text);
+}
+
+.tree-row.selected,
+#files-body .git-file.selected {
+  background: var(--active);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* File-type icons: one glyph per kind of file, tinted by language with the group colours. */
+.file-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.5;
+}
+
+.file-icon[data-tone='muted'] {
+  color: var(--muted);
+}
+
+.file-icon[data-tone='blue'] {
+  color: var(--g-blue);
+}
+
+.file-icon[data-tone='yellow'] {
+  color: var(--g-yellow);
+}
+
+.file-icon[data-tone='orange'] {
+  color: var(--g-orange);
+}
+
+.file-icon[data-tone='purple'] {
+  color: var(--g-purple);
+}
+
+.file-icon[data-tone='pink'] {
+  color: var(--g-pink);
+}
+
+.file-icon[data-tone='cyan'] {
+  color: var(--g-cyan);
+}
+
+.file-icon[data-tone='green'] {
+  color: var(--g-green);
+}
+
+.file-icon[data-tone='red'] {
+  color: var(--g-red);
+}
+
+.tree-row .tree-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-row.changed {
+  color: var(--text);
+}
+
+/* Code view: a line-number gutter beside the file, in the diff's type and gutter width. */
+.code-view {
+  display: flex;
+  min-width: max-content;
+}
+
+.code-gutter {
+  flex: none;
+  width: calc(var(--diff-gutter) + 16px);
+  padding-right: 8px;
+  box-sizing: border-box;
+  border-right: 1px solid var(--border);
+  color: var(--faint);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.code-pre {
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+}
+
+/* Syntax colours from the palette, so the light theme and the group colours it already has carry over. */
+.hljs-comment,
+.hljs-quote {
+  color: var(--faint);
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag,
+.hljs-meta .hljs-keyword {
+  color: var(--g-purple);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-template-tag,
+.hljs-meta .hljs-string {
+  color: var(--g-green);
+}
+
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-link {
+  color: var(--g-orange);
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: var(--g-blue);
+}
+
+.hljs-title.class_,
+.hljs-type,
+.hljs-built_in {
+  color: var(--g-yellow);
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-property,
+.hljs-params {
+  color: var(--g-cyan);
+}
+
+.hljs-name,
+.hljs-tag,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-selector-attr,
+.hljs-selector-pseudo,
+.hljs-deletion {
+  color: var(--g-red);
+}
+
+.hljs-meta,
+.hljs-punctuation {
+  color: var(--muted);
+}
+
+.hljs-emphasis {
+  font-style: normal;
+}
+
+.hljs-strong {
+  font-weight: 500;
+}

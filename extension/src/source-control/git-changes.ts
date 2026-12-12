@@ -2,6 +2,7 @@ import type { GitFile, GitState } from '../../../shared/protocol/git';
 import { confirmButton, el } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
 import { fileRow } from './git-diff';
+import { type GitGroup, groupHeading, matchesFilter } from './git-groups';
 import { openTab } from './git-tabs';
 import type { GitViewContext } from './git-view';
 
@@ -34,16 +35,19 @@ function drawChanges(ctx: GitViewContext): void {
   if (!state) return;
   const staged = stagedFiles(state);
   const unstaged = state.files.filter((f) => f.worktree !== ' ' || f.index === '?');
-  const group = (title: string, files: GitFile[], letterOf: (f: GitFile) => string, all: HTMLElement[], each: (f: GitFile) => HTMLElement[]) => {
+  let shownTotal = 0;
+  const group = (key: GitGroup, title: string, files: GitFile[], letterOf: (f: GitFile) => string, all: HTMLElement[], each: (f: GitFile) => HTMLElement[]) => {
     if (files.length === 0) return;
-    const heading = el('h3', title);
-    heading.append(el('span', String(files.length), 'count'));
+    const shown = files.filter((f) => matchesFilter(ctx, f.path));
+    shownTotal += shown.length;
+    const heading = groupHeading(ctx, key, title, shown.length, files.length);
     const bulk = el('span', '', 'git-bulk');
     bulk.append(...all);
     heading.append(bulk);
+    changesEl.append(heading);
+    if (ctx.folded.has(key)) return;
     changesEl.append(
-      heading,
-      ...files.map((f) =>
+      ...shown.map((f) =>
         fileRow(
           letterOf(f),
           f.path,
@@ -72,6 +76,7 @@ function drawChanges(ctx: GitViewContext): void {
     );
   };
   group(
+    'staged',
     'Staged changes',
     staged,
     (f) => f.index,
@@ -79,6 +84,7 @@ function drawChanges(ctx: GitViewContext): void {
     (f) => [iconButton('−', 'Unstage', () => stage([f.path], false))],
   );
   group(
+    'changes',
     'Changes',
     unstaged,
     (f) => (f.index === '?' ? 'U' : f.worktree),
@@ -86,6 +92,7 @@ function drawChanges(ctx: GitViewContext): void {
     (f) => [discard(f), iconButton('+', 'Stage', () => stage([f.path], true))],
   );
   if (state.files.length === 0) changesEl.append(el('div', 'Working tree clean', 'git-empty'));
+  else if (ctx.filter && shownTotal === 0) changesEl.append(el('div', 'No files match.', 'git-empty'));
   renderSave(ctx, staged.length);
 }
 

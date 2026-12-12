@@ -2,10 +2,10 @@ const MIN_HEIGHT = 80;
 // Room kept for the workspace list above the sections.
 const MIN_LIST_HEIGHT = 120;
 
-const SECTIONS = ['git', 'reviews', 'activity'] as const;
+const SECTIONS = ['git', 'files', 'reviews', 'activity'] as const;
 type Section = (typeof SECTIONS)[number];
 
-/** Lets the Source control, Review requests and Activity sections be dragged taller or shorter by their top edge. */
+/** Lets the Source control, Files, Review requests and Activity sections be dragged taller or shorter by their top edge. */
 export function makeSectionsResizable(fitTerminal: () => void): void {
   const heights: Partial<Record<Section, number>> = {};
 
@@ -41,7 +41,7 @@ export function makeSectionsResizable(fitTerminal: () => void): void {
       if (!handle.hasPointerCapture(event.pointerId)) return;
       // The other sections keep their height; the workspace list gives way first.
       const list = document.getElementById('list') as HTMLElement;
-      const others = SECTIONS.filter((name) => name !== section).map((name) => document.getElementById(name) as HTMLElement);
+      const others = SECTIONS.filter((name) => name !== section).flatMap((name) => document.getElementById(name) ?? []);
       const room = list.getBoundingClientRect().height - MIN_LIST_HEIGHT - others.reduce((sum, node) => sum + node.getBoundingClientRect().height, 0);
       const next = Math.round(Math.min(Math.max(startHeight + (startY - event.clientY), MIN_HEIGHT), Math.max(room, MIN_HEIGHT)));
       heights[section] = next;

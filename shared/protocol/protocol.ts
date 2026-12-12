@@ -138,6 +138,10 @@ export type ControlToClient =
   | { type: 'git'; id: string; state: GitState | null; error: string | null }
   | { type: 'gitCommit'; id: string; sha: string; files: GitCommitFile[]; error: string | null }
   | { type: 'gitDiff'; id: string; path: string; sha: string | null; diff: string; truncated: boolean; error: string | null }
+  /** Every file git knows in the workspace's repository (tracked, and untracked but not ignored), as paths from its root. */
+  | { type: 'fileTree'; id: string; paths: string[]; error: string | null }
+  /** A file's text; `binary` when it is not text, `truncated` when it was cut at the size limit. */
+  | { type: 'fileRead'; id: string; path: string; content: string; truncated: boolean; binary: boolean; error: string | null }
   /** Reply to a staging, discard, commit or branch-switch request. */
   /** `url` comes with a pull request just made, for the panel to open. */
   | { type: 'gitResult'; id: string; action: GitResultAction; ok: boolean; message: string; url?: string }
@@ -260,6 +264,10 @@ export type ControlToHelper =
       /** The file's change since the branch forked from its base. */
       base?: boolean;
     }
+  /** The paths of every file in the workspace's repository, for the Files tree. */
+  | { type: 'fileTree'; id: string }
+  /** A file of the workspace's repository, to read. */
+  | { type: 'fileRead'; id: string; path: string }
   /** Stages or unstages `paths`; with no paths, everything. */
   | { type: 'gitStage'; id: string; paths: string[]; stage: boolean }
   /** Throws away the working-tree changes of `paths`, deleting untracked ones. */
