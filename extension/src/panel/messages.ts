@@ -24,7 +24,7 @@ export interface MessageViews {
   >;
   activity: Pick<ActivitySection, 'setActivity'>;
   workspaceList: Pick<WorkspaceList, 'render' | 'showSessions'>;
-  loopsView: Pick<LoopsView, 'setEdit' | 'setResult' | 'setRuns'>;
+  loopsView: Pick<LoopsView, 'setEdit' | 'setResult' | 'setRuns' | 'setCommands'>;
 }
 
 export interface MessageHandlerOptions {
@@ -52,6 +52,7 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
       creator.setLoops(message.loops, message.error);
     }
     if (message.type === 'loopsEdit') loopsView.setEdit(message);
+    if (message.type === 'commandsIn') loopsView.setCommands(message);
     if (message.type === 'loopsResult') loopsView.setResult(message);
     if (message.type === 'loopRuns') {
       state.loopRuns = message.runs;

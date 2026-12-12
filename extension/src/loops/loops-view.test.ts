@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { LoopsEdit } from '../../../shared/workspaces/loop-draft';
 import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
+import type { Prompt } from '../../../shared/protocol/workspace';
 import { loadPanelHtml } from '../../testing/fixtures';
 import { createLoopsView, type LoopsView, seenKeyOf } from './loops-view';
 
@@ -28,6 +29,7 @@ const edit = (over: Partial<LoopsEdit> = {}): LoopsEdit => ({
 
 let view: LoopsView;
 let sent: ControlToHelper[];
+let prompts: Prompt[];
 let runs: Record<string, LoopRun>;
 let opened: string[];
 const body = () => document.getElementById('loops-body') as HTMLDivElement;
@@ -59,6 +61,7 @@ function open(current: LoopsEdit = edit()): void {
 beforeEach(() => {
   loadPanelHtml();
   sent = [];
+  prompts = [];
   runs = {};
   opened = [];
   view = createLoopsView({
@@ -67,6 +70,7 @@ beforeEach(() => {
     runs: () => runs,
     workspaceName: (id) => (id === 'ws-1' ? 'pec-platform#4260' : null),
     open: (id) => void opened.push(id),
+    prompts: () => prompts,
   });
 });
 
@@ -188,6 +192,7 @@ describe('the loop form', () => {
   it('makes a loop: Save stays off while something is missing, and sends the entry the file gets', () => {
     open();
     click('New loop');
+    click('Advanced');
     expect(problems()).toEqual(['Give the loop a name.', 'Step 1 is empty.']);
     expect(saveButton().disabled).toBe(true);
     type(body().querySelector('.config-field input') as HTMLInputElement, 'Ship');
@@ -254,6 +259,83 @@ describe('the loop form', () => {
     click('Cancel');
     expect(card('Review')).not.toBeNull();
     expect(sent.some((m) => m.type === 'saveLoop')).toBe(false);
+  });
+});
+
+describe('picking steps', () => {
+  const commands = [
+    { name: 'acme-kit:ship', kind: 'command' as const, description: 'Ship it.', argumentHint: '' },
+    { name: 'triage', kind: 'skill' as const, description: '', argumentHint: '' },
+  ];
+  const cards = () => [...body().querySelectorAll('.loops-step-card')].map((card) => card.querySelector('.loops-step-label')!.textContent);
+  const rows = () => [...body().querySelectorAll('.loops-picker-row')].map((row) => row.querySelector('.loops-picker-label')!.textContent);
+  const search = () => body().querySelector('.loops-picker input') as HTMLInputElement;
+  const modeButton = (label: string) => buttons().find((b) => b.textContent === label && b.parentElement?.classList.contains('loops-mode'))!;
+
+  it('opens a new loop in Simple, asks for the default folder’s commands, and lists prompts and commands in the picker', () => {
+    prompts = [{ section: 'Reviews', text: '/code-review PR-URL' }];
+    open();
+    click('New loop');
+    expect(modeButton('Simple').classList.contains('active')).toBe(true);
+    expect(sent.at(-1)).toEqual({ type: 'listCommandsIn', cwd: '' });
+    view.setCommands({ type: 'commandsIn', cwd: '', commands, error: null });
+    expect(cards()).toEqual(['Empty step']);
+    click('Add step');
+    expect(rows()).toEqual(['/code-review PR-URL', '/acme-kit:ship', '/triage', 'Custom text']);
+    type(search(), 'ship');
+    expect(rows()).toEqual(['/acme-kit:ship', 'Custom text']);
+    search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(cards()).toEqual(['Empty step', '/acme-kit:ship']);
+    expect(body().querySelector('.loops-picker')).toBeNull();
+    (body().querySelectorAll('.loops-step button')[2] as HTMLButtonElement).click();
+    expect(cards()).toEqual(['/acme-kit:ship']);
+  });
+
+  it('moves through the picker with the arrow keys, and Custom text switches to Advanced with an empty step to type', () => {
+    prompts = [{ section: 'Follow-ups', text: 'yes, continue' }];
+    open();
+    click('New loop');
+    click('Add step');
+    search().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect([...body().querySelectorAll('.loops-picker-row')].map((row) => row.classList.contains('active'))).toEqual([false, true]);
+    search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(modeButton('Advanced').classList.contains('active')).toBe(true);
+    expect([...body().querySelectorAll('textarea')].map((t) => t.value)).toEqual(['', '']);
+    click('Simple');
+    expect(cards()).toEqual(['Empty step', 'Empty step']);
+    click('Add step');
+    search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(body().querySelector('.loops-picker')).toBeNull();
+  });
+
+  it('opens a loop of typed steps in Advanced, shows them as custom cards in Simple with a way back, and keeps the text', () => {
+    open();
+    click('Edit', card('Review'));
+    expect(modeButton('Advanced').classList.contains('active')).toBe(true);
+    click('Simple');
+    expect(cards()).toEqual(['/code-review PR-URL', 'post it']);
+    expect([...body().querySelectorAll('.loops-step-hint')].map((h) => h.textContent)).toEqual(['Custom', 'Custom']);
+    click('Edit in Advanced');
+    expect([...body().querySelectorAll('textarea')].map((t) => t.value)).toEqual(['/code-review PR-URL', 'post it']);
+  });
+
+  it('opens a loop of known steps in Simple, and asks again for commands when the folder changes', () => {
+    prompts = [{ section: 'Deploys', text: 'check the deploy' }];
+    open();
+    click('Edit', card('Deploy check'));
+    expect(modeButton('Simple').classList.contains('active')).toBe(true);
+    expect(cards()).toEqual(['check the deploy']);
+    const folder = [...body().querySelectorAll<HTMLInputElement>('.config-field input')].find((i) => i.placeholder === 'the default directory')!;
+    type(folder, '~/code/app');
+    expect(sent.filter((m) => m.type === 'listCommandsIn')).toHaveLength(1);
+    folder.dispatchEvent(new Event('change'));
+    expect(sent.at(-1)).toEqual({ type: 'listCommandsIn', cwd: '~/code/app' });
+    // An answer for another folder is not this form's.
+    view.setCommands({ type: 'commandsIn', cwd: '', commands, error: null });
+    click('Add step');
+    expect(rows()).toEqual(['check the deploy', 'Custom text']);
+    view.setCommands({ type: 'commandsIn', cwd: '~/code/app', commands, error: null });
+    expect(rows()).toEqual(['check the deploy', '/acme-kit:ship', '/triage', 'Custom text']);
   });
 });
 

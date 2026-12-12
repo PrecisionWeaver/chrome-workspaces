@@ -373,6 +373,24 @@ describe('control channel', () => {
     ws.close();
   });
 
+  it('answers listCommandsIn for a folder, the default folder when none is given, and says when there is no such folder', async () => {
+    const ship = { name: 'acme-kit:ship', kind: 'command' as const, description: 'Ship it.', argumentHint: '' };
+    h.slashCommands[h.defaultCwd] = [ship];
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    const replies = () => messages.filter((m) => m.type === 'commandsIn');
+    ws.send(JSON.stringify({ type: 'listCommandsIn', cwd: h.defaultCwd }));
+    ws.send(JSON.stringify({ type: 'listCommandsIn', cwd: '' }));
+    ws.send(JSON.stringify({ type: 'listCommandsIn', cwd: join(h.defaultCwd, 'nowhere') }));
+    await waitFor(() => replies().length === 3);
+    expect(replies()).toEqual([
+      { type: 'commandsIn', cwd: h.defaultCwd, commands: [ship], error: null },
+      { type: 'commandsIn', cwd: '', commands: [ship], error: null },
+      { type: 'commandsIn', cwd: join(h.defaultCwd, 'nowhere'), commands: [], error: 'No such folder.' },
+    ]);
+    ws.close();
+  });
+
   it('answers listPrompts to the asking client only, reporting read errors', async () => {
     h.prompts.push({ section: 'Reviews', text: '/code-review PR-URL' });
     const asker = connectControl(h);

@@ -5,6 +5,7 @@ import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/
 import type { PastSession, Prompt, Repo, SlashCommand, WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { ReviewsState } from '../../../shared/protocol/pull-requests';
 import type { ConfigEdit, ConfigEditValues } from '../../../shared/protocol/system';
+import { expandHome, isDirectory } from '../platform/config';
 import type { SaveResult } from '../platform/config-edit';
 import { isControlToHelper } from './messages';
 import type { AdminService } from '../admin/admin';
@@ -333,6 +334,22 @@ export class ControlHub implements HubContext {
             },
             [],
             (commands, error) => ({ type: 'commands', id, commands, error }),
+          ),
+        );
+        break;
+      }
+      case 'listCommandsIn': {
+        const { cwd } = message;
+        this.sendTo(
+          ws,
+          this.listing(
+            () => {
+              const dir = cwd.trim() ? expandHome(cwd.trim()) : this.options.defaultCwd;
+              if (!isDirectory(dir)) throw new Error('No such folder.');
+              return this.options.slashCommands(dir);
+            },
+            [],
+            (commands, error) => ({ type: 'commandsIn', cwd, commands, error }),
           ),
         );
         break;

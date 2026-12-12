@@ -182,6 +182,8 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
       return typeof m.id === 'string' && typeof m.branch === 'string' && m.branch.length > 0 && m.branch.length <= 255;
     case 'listCommands':
       return typeof m.id === 'string';
+    case 'listCommandsIn':
+      return typeof m.cwd === 'string' && m.cwd.length <= 1024;
     case 'startLoop':
       return typeof m.id === 'string' && isLoopName(m.name);
     case 'stopLoop':

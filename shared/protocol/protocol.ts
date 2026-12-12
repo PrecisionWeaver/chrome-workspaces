@@ -97,6 +97,8 @@ export type ControlToClient =
   | { type: 'prompts'; prompts: Prompt[]; error: string | null }
   /** Reply to `listCommands`, sent only to the client that asked. */
   | { type: 'commands'; id: string; commands: SlashCommand[]; error: string | null }
+  /** Reply to `listCommandsIn`, sent only to the client that asked; `cwd` as it was asked. */
+  | { type: 'commandsIn'; cwd: string; commands: SlashCommand[]; error: string | null }
   /** The team's templates from `templatesFile`, read-only in the panel. */
   | { type: 'templates'; templates: Template[]; error: string | null }
   /** Reply to `listLoops`, sent only to the client that asked. */
@@ -235,6 +237,8 @@ export type ControlToHelper =
   | { type: 'writeWatcherSettings'; cwd: string; key: string; loops: string[]; prLoops: string[] }
   /** The slash commands and skills claude offers in the workspace's directory. */
   | { type: 'listCommands'; id: string }
+  /** The slash commands and skills claude offers in a folder (`~` allowed; the default folder when empty), for the loop form. */
+  | { type: 'listCommandsIn'; cwd: string }
   | { type: 'listTemplates' }
   | { type: 'listRepos' }
   /** A snapshot of the helper, the workspaces' sessions and their processes. */
