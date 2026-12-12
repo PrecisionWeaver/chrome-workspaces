@@ -10,7 +10,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--ui);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 body {
@@ -34,7 +34,7 @@ body {
 }
 
 #add {
-  padding: 3px 10px;
+  padding: 4px 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg);

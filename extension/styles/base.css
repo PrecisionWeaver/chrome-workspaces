@@ -87,8 +87,8 @@
 
 /* Compact density: tighter rows and headers, for a long list. */
 :root[data-density='compact'] .ws {
-  padding-top: 3px;
-  padding-bottom: 3px;
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 
 :root[data-density='compact'] .section-header {
@@ -205,14 +205,12 @@ code {
   outline-offset: 1px;
 }
 
-/* Small uppercase labels shared by every section heading. */
+/* Small muted labels shared by every section heading. */
 .section-header,
 .prompt-group h3,
 #create-details h3 {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -227,15 +225,14 @@ code {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 14px 20px 20px;
+  padding: 16px 20px 20px;
 }
 
 /* The page's title, in its bar beside Back. */
 .view-title {
   margin: 0;
   font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 500;
 }
 
 /* The bar itself: Back first, then the page's own title and buttons. */
@@ -243,7 +240,7 @@ code {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 /* The buttons in the top bar of every view (Back, ticket, GitHub, refresh) and the change-repo button. */
@@ -254,7 +251,7 @@ code {
   justify-content: center;
   gap: 6px;
   min-height: 30px;
-  padding: 6px 14px;
+  padding: 6px 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -299,7 +296,7 @@ code {
   position: fixed;
   z-index: 1000;
   max-width: calc(100vw - 8px);
-  padding: 5px 8px;
+  padding: 4px 8px;
   background: var(--raised);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
