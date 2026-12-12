@@ -309,6 +309,14 @@ button.git-branch-name:hover {
   color: var(--text);
 }
 
+/* The check-run icon sits in the chip's text line, before its count. */
+.git-chip-btn .icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
 .git-chip-btn.ci.good {
   color: var(--good);
 }

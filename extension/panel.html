@@ -42,6 +42,17 @@
         <line x1="18" y1="6" x2="6" y2="18" />
         <line x1="6" y1="6" x2="18" y2="18" />
       </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></symbol>
+      <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <polyline points="12 6 12 12 16 14" />
+      </symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+      </symbol>
       <symbol id="i-external" viewBox="0 0 24 24">
         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
         <polyline points="15 3 21 3 21 9" />
@@ -317,7 +328,7 @@
       <div id="tiles" class="tiles" hidden></div>
       <div id="palette" hidden>
         <div id="palette-box" role="dialog" aria-label="Command palette">
-          <input id="palette-input" role="combobox" aria-expanded="true" aria-controls="palette-results" aria-autocomplete="list" aria-label="Search workspaces, reviews and commands" placeholder="Jump to a workspace or review, or run a command…" autocomplete="off" spellcheck="false" />
+          <input id="palette-input" role="combobox" aria-expanded="true" aria-controls="palette-results" aria-autocomplete="list" aria-label="Search workspaces, reviews and commands" placeholder="Search workspaces, reviews and commands" autocomplete="off" spellcheck="false" />
           <!-- biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the palette is an ARIA listbox -->
           <ul id="palette-results" role="listbox"></ul>
           <div id="palette-foot">↑↓ to move · Enter to choose · Esc to close</div>

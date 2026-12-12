@@ -94,7 +94,8 @@ describe('switching branch', () => {
     click('.git-branch-name');
     h.view.setBranches({ type: 'gitBranches', id: 'ws-a', branches, error: null });
     const items = [...menu()!.querySelectorAll<HTMLButtonElement>('button')];
-    expect(items.map((item) => item.textContent)).toEqual(['✓ main', 'feature/x']);
+    expect(items.map((item) => item.textContent)).toEqual(['main', 'feature/x']);
+    expect(items.map((item) => item.classList.contains('checked'))).toEqual([true, false]);
     expect(items.map((item) => item.disabled)).toEqual([true, false]);
     expect(items.map((item) => item.title)).toEqual(['main\ntracks origin/main', 'feature/x\nlocal only']);
     items[1]!.click();

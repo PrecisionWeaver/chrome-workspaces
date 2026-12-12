@@ -17,7 +17,10 @@ describe('menuItem', () => {
 
   it('shows a check, a title and a disabled state when asked', () => {
     const button = menuItem('Compact', () => {}, { checked: true, title: 'Denser rows', disabled: true });
-    expect(button.textContent).toBe('✓ Compact');
+    expect(button.textContent).toBe('Compact');
+    expect(button.classList.contains('checked')).toBe(true);
+    expect(button.querySelector('.menu-tick')).not.toBeNull();
+    expect(menuItem('Plain', () => {}).querySelector('.menu-tick')).toBeNull();
     expect(button.title).toBe('Denser rows');
     expect(button.disabled).toBe(true);
     expect(menuItem('Plain', () => {}).disabled).toBe(false);

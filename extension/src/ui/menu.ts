@@ -13,12 +13,30 @@ export function closeMenu(): void {
 
 const enabledItems = (menu: HTMLElement): HTMLButtonElement[] => [...menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
 
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** The tick before a checked item, drawn here rather than from the panel's sprite, because the grid window has no sprite. */
+function tick(): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', 'menu-tick');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const line = document.createElementNS(SVG, 'polyline');
+  line.setAttribute('points', '20 6 9 17 4 12');
+  svg.append(line);
+  return svg;
+}
+
 /** A button for a menu: one line of text that closes the menu and then does its thing. */
 export function menuItem(label: string, run: () => void, options: { title?: string; checked?: boolean; disabled?: boolean } = {}): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.setAttribute('role', 'menuitem');
-  button.textContent = options.checked ? `✓ ${label}` : label;
+  if (options.checked) {
+    button.classList.add('checked');
+    button.append(tick());
+  }
+  button.append(label);
   if (options.title) button.title = options.title;
   button.disabled = options.disabled === true;
   button.addEventListener('click', () => {
