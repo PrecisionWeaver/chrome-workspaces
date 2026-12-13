@@ -19,9 +19,24 @@
   padding: 10px 8px 6px;
 }
 
-/* A section's header folds it from anywhere on its title, not only the caret. */
+/* A section's header folds it from anywhere on its title, so it reads as a control as a git group's heading does: the
+   whole row lights on hover, with the caret part of it rather than a button of its own. */
 .section .section-header {
+  margin: 0 4px;
+  padding-left: 4px;
+  padding-right: 4px;
+  border-radius: 4px;
   cursor: pointer;
+}
+
+.section .section-header:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.section .section-header:hover .section-toggle {
+  background: none;
+  color: inherit;
 }
 
 .section-title {
