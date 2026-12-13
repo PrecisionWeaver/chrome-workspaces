@@ -28,6 +28,15 @@ export interface Loop {
 }
 
 export const MAX_LOOPS = 30;
+
+const PULL_REQUEST_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
+
+/** Whether `url` is a GitHub pull request link, the only kind a run takes. */
+export const isPullRequestUrl = (url: string): boolean => PULL_REQUEST_URL.test(url);
+
+/** Whether a loop wants a pull request to run: a step uses `PR-URL`, and it has no workspace of its own, which could not take one. */
+export const wantsPullRequest = (loop: Pick<Loop, 'steps' | 'workspace'>): boolean =>
+  !loop.workspace && loop.steps.some((step) => /PR-URL(?![\w-])/.test(step.prompt));
 export const MAX_LOOP_STEPS = 20;
 export const MAX_LOOP_NAME = 60;
 export const MAX_WORKSPACE_NAME = 80;

@@ -14,7 +14,8 @@ export interface LoopsEditor {
   /** Throws when the loops file cannot be read. */
   read(): LoopsEdit;
   save(previous: string | null, entry: LoopEntry | null, version: string): LoopsEditResult;
-  trigger(name: string): LoopsEditResult;
+  /** `pr` starts it for a pull request, in a workspace of its own. */
+  trigger(name: string, pr?: string): LoopsEditResult;
   cancel(name: string): LoopsEditResult;
   forgetSeen(key: string): LoopsEditResult;
   writeWatcherSettings(cwd: string, key: string, loops: string[], prLoops: string[]): LoopsEditResult;
@@ -61,7 +62,7 @@ export function handleLoopEdit(hub: HubContext, message: LoopEditRequest, ws: We
       return;
     }
     case 'triggerLoop':
-      report(editor.trigger(message.name));
+      report(editor.trigger(message.name, message.pr));
       sendEdit();
       return;
     case 'cancelQueuedLoop':

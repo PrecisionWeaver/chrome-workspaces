@@ -501,6 +501,32 @@
   margin-left: auto;
 }
 
+/* Run now asking for a pull request link: the field takes the row, the buttons sit after it. */
+.loop-pr-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.loop-pr-prompt .settings-actions {
+  flex-wrap: nowrap;
+}
+
+.loop-pr-prompt input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+}
+
+.loop-pr-prompt input:focus {
+  border-color: var(--accent);
+}
+
 .loop-card-head .loop-toggle {
   margin-left: auto;
 }

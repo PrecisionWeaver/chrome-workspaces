@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityItem, ActivityTurn } from '../sessions/activity';
 import {
+  isPullRequestUrl,
+  wantsPullRequest,
   delivered,
   describeRun,
   describeRunWait,
@@ -39,6 +41,22 @@ const turn = (prompt: string, startedAt: string): ActivityTurn => ({
   tools: [],
   calls: [],
   active: null,
+});
+
+describe('wantsPullRequest and isPullRequestUrl', () => {
+  it('wants one when a step uses PR-URL and the loop has no workspace of its own', () => {
+    const steps = [{ prompt: '/code-review PR-URL', gate: false }];
+    expect(wantsPullRequest({ steps })).toBe(true);
+    expect(wantsPullRequest({ steps, workspace: 'Reviews' })).toBe(false);
+    expect(wantsPullRequest({ steps: [{ prompt: 'PR-URLS are fine', gate: false }] })).toBe(false);
+    expect(wantsPullRequest({ steps: [{ prompt: 'check the deploy', gate: false }] })).toBe(false);
+  });
+
+  it('takes only a GitHub pull request link', () => {
+    expect(isPullRequestUrl('https://github.com/acme/app/pull/12')).toBe(true);
+    expect(isPullRequestUrl('https://github.com/acme/app/pull/12/files')).toBe(false);
+    expect(isPullRequestUrl('https://example.com/acme/app/pull/12')).toBe(false);
+  });
 });
 
 describe('parseLoops', () => {

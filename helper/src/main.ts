@@ -250,9 +250,9 @@ const control = new ControlHub({
   loopsEditor: {
     read: () => ({ path: config.loopsFile, ...readLoopsState(config.loopsFile), next: scheduler.upcoming(), queued: scheduler.queued() }),
     save: (previous, entry, version) => saveLoopEntry(config.loopsFile, previous, entry, version),
-    trigger: (name) => {
+    trigger: (name, pr) => {
       try {
-        return describeTrigger(name, scheduler.trigger(name, BY_HAND));
+        return describeTrigger(name, scheduler.trigger(name, BY_HAND, pr ?? null));
       } catch (error) {
         return { ok: false, message: errorMessage(error) };
       }

@@ -4,9 +4,7 @@ import type { NewWorkspace } from '../store/workspace-store';
 
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 
-export function isPullRequestUrl(url: string): boolean {
-  return PR_URL.test(url);
-}
+export { isPullRequestUrl } from '../../../shared/workspaces/loops';
 
 export interface PrWorkspaceOptions {
   reviews: readonly ReviewRequest[];

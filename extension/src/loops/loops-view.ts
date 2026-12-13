@@ -13,7 +13,7 @@ import {
   type LoopDraft,
   type LoopsEdit,
 } from '../../../shared/workspaces/loop-draft';
-import { describeRun, type Loop, type LoopRun, loopOutline, MAX_LOOP_STEPS } from '../../../shared/workspaces/loops';
+import { describeRun, isPullRequestUrl, type Loop, type LoopRun, loopOutline, MAX_LOOP_STEPS, wantsPullRequest } from '../../../shared/workspaces/loops';
 import { describeStep, rankChoices, type StepChoice, stepChoices } from '../../../shared/workspaces/step-picker';
 import { ruleLoops, watcherKey, watcherLoop, watcherPermissions, watcherProblems, type WatcherDraft } from '../../../shared/workspaces/teams-watcher';
 import { $, confirmButton, createArming, el, wireBack } from '../ui/dom';
@@ -125,6 +125,8 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
   let commands: SlashCommand[] = [];
   let commandsFor: string | null = null;
   let pickerQuery = '';
+  // The loop whose Run now is asking for a pull request link, and what is typed in it so far.
+  let askingPr: { name: string; link: string } | null = null;
   // The folder permissions to write once the watcher they are for has been saved.
   let pendingSettings: { cwd: string; key: string; loops: string[]; prLoops: string[] } | null = null;
   // What the watcher's save said, shown again beside what writing its folder's permissions says.
@@ -198,7 +200,12 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     }
     const actions = el('div', '', 'settings-actions');
     actions.append(
-      button('Run now', () => send({ type: 'triggerLoop', name: loop.name })),
+      button('Run now', () => {
+        // A loop whose steps use PR-URL needs a pull request to fill it; Run now asks for the link instead of sending the placeholder.
+        if (!wantsPullRequest(loop)) return send({ type: 'triggerLoop', name: loop.name });
+        askingPr = { name: loop.name, link: '' };
+        render();
+      }),
       button('Edit', () => openLoop(loop.name, draftFromLoop(loop))),
       button('Duplicate', () => openLoop(null, { ...draftFromLoop(loop), name: copyName(loop.name, names()) })),
     );
@@ -221,8 +228,54 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     card.append(head);
     const live = runsOf(loop.name);
     if (live.length > 0) card.append(runList(live));
-    card.append(steps, facts, actions);
+    card.append(steps, facts);
+    card.append(askingPr?.name === loop.name ? prPrompt(loop) : actions);
     return card;
+  }
+
+  /** The box Run now opens on a loop that needs a pull request: the link, then Start, which starts it as `cw trigger --pr` would. */
+  function prPrompt(loop: Loop): HTMLElement {
+    const asking = askingPr as { name: string; link: string };
+    const box = el('div', '', 'loop-pr-prompt');
+    const input = el('input');
+    input.type = 'url';
+    input.placeholder = 'https://github.com/owner/repo/pull/123';
+    input.setAttribute('aria-label', `Pull request for ${loop.name}`);
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.value = asking.link;
+    const start = button('Start', () => {
+      send({ type: 'triggerLoop', name: loop.name, pr: asking.link.trim() });
+      askingPr = null;
+      render();
+    });
+    const cancel = button('Cancel', () => {
+      askingPr = null;
+      render();
+    });
+    const hint = el('span', '', 'config-hint');
+    const check = () => {
+      const ok = isPullRequestUrl(asking.link.trim());
+      start.disabled = !ok;
+      hint.textContent =
+        asking.link.trim() && !ok
+          ? 'A GitHub pull request link, like the one in your browser'
+          : 'Fills PR-URL; the run gets a workspace named for the pull request, in its repo';
+    };
+    input.addEventListener('input', () => {
+      asking.link = input.value;
+      check();
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !start.disabled) start.click();
+      else if (event.key === 'Escape') cancel.click();
+    });
+    check();
+    const row = el('div', '', 'settings-actions');
+    row.append(input, start, cancel);
+    box.append(el('span', 'Pull request', 'config-label'), row, hint);
+    queueMicrotask(() => input.focus());
+    return box;
   }
 
   function renderList(): void {

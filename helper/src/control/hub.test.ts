@@ -529,6 +529,20 @@ describe('control channel: loops', () => {
     ws.close();
   });
 
+  it('starts a loop from the Loops view for a pull request, and drops a link that is not one unanswered', async () => {
+    h.loopsFile.push({ name: 'Review', steps: [{ prompt: '/code-review PR-URL', gate: false }] });
+    h.repoDirs['acme/app'] = h.defaultCwd;
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'triggerLoop', name: 'Review', pr: 'https://example.com/not-a-pr' }));
+    ws.send(JSON.stringify({ type: 'triggerLoop', name: 'Review', pr: 'https://github.com/acme/app/pull/12' }));
+    await waitFor(() => messages.some((m) => m.type === 'loopsResult'));
+    const results = messages.filter((m) => m.type === 'loopsResult');
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ ok: true, message: expect.stringContaining('app#12') });
+    ws.close();
+  });
+
   it('says why a loop did not start', async () => {
     const made = h.store.create({ name: 'a', cwd: h.defaultCwd });
     const { ws, messages } = connectControl(h);

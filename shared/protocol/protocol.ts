@@ -230,7 +230,8 @@ export type ControlToHelper =
    */
   | { type: 'saveLoop'; previous: string | null; loop: LoopEntry | null; version: string }
   /** Starts a loop where its entry says, as its schedule would. */
-  | { type: 'triggerLoop'; name: string }
+  /** `pr` starts it for a pull request, as `cw trigger --pr` does. */
+  | { type: 'triggerLoop'; name: string; pr?: string }
   /** Takes a loop out of the line for a free slot. */
   | { type: 'cancelQueuedLoop'; name: string }
   /** Forgets the posts a watcher has handled, so it acts on them again. */

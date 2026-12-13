@@ -200,6 +200,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         (m.loop === null || (typeof m.loop === 'object' && !Array.isArray(m.loop) && JSON.stringify(m.loop).length <= 200_000))
       );
     case 'triggerLoop':
+      return isLoopName(m.name) && (m.pr === undefined || (typeof m.pr === 'string' && isPullRequestUrl(m.pr)));
     case 'cancelQueuedLoop':
       return isLoopName(m.name);
     case 'forgetSeen':
