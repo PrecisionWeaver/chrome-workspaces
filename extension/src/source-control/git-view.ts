@@ -245,7 +245,13 @@ export function createGitView(options: GitViewOptions): GitView {
   // ---- accordion ----
 
   refreshButton.addEventListener('click', refresh);
-  collapsible({ section, toggle: $<HTMLButtonElement>('git-toggle'), storageKey: 'gitCollapsed', onChange: () => refresh() });
+  collapsible({
+    section,
+    toggle: $<HTMLButtonElement>('git-toggle'),
+    header: $<HTMLDivElement>('git-header'),
+    storageKey: 'gitCollapsed',
+    onChange: () => refresh(),
+  });
 
   setInterval(() => {
     if (document.visibilityState === 'visible') refresh();

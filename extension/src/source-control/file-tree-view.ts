@@ -153,7 +153,13 @@ export function createFileTree(options: FileTreeOptions): FileTree {
     expanded.clear();
     render();
   });
-  collapsible({ section, toggle: $<HTMLButtonElement>('files-toggle'), storageKey: 'filesCollapsed', onChange: () => refresh() });
+  collapsible({
+    section,
+    toggle: $<HTMLButtonElement>('files-toggle'),
+    header: $<HTMLDivElement>('files-header'),
+    storageKey: 'filesCollapsed',
+    onChange: () => refresh(),
+  });
   render();
 
   return {

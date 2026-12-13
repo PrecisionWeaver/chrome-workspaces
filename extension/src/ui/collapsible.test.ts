@@ -34,6 +34,22 @@ describe('collapsible', () => {
     expect(changes).toEqual([false, true, false]);
   });
 
+  it('folds from a click on the header, but not from a click on one of its own buttons', async () => {
+    const header = document.createElement('div');
+    const title = document.createElement('span');
+    const refresh = document.createElement('button');
+    header.append(title, refresh);
+    document.body.append(header);
+    collapsible({ section, toggle, storageKey: 'activityCollapsed', header });
+    await flush();
+    title.click();
+    expect(section.classList.contains('collapsed')).toBe(true);
+    refresh.click();
+    expect(section.classList.contains('collapsed')).toBe(true);
+    header.click();
+    expect(section.classList.contains('collapsed')).toBe(false);
+  });
+
   it('starts collapsed when it was left that way', async () => {
     await chrome.storage.local.set({ activityCollapsed: true });
     collapsible({ section, toggle, storageKey: 'activityCollapsed' });

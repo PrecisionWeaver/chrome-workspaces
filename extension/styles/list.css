@@ -19,11 +19,27 @@
   padding: 10px 8px 6px;
 }
 
+/* A section's header folds it from anywhere on its title, so it reads as a control as a git group's heading does: the
+   whole row lights on hover, with the caret part of it rather than a button of its own. */
+.section .section-header {
+  cursor: pointer;
+}
+
+.section .section-header:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.section .section-header:hover .section-toggle {
+  background: none;
+  color: inherit;
+}
+
 .section-title {
   flex: 1;
 }
 
-/* A section's actions (refresh, collapse folders) show while its header is hovered or holds focus, as an editor's view headers do. */
+/* A section's actions (refresh, collapse folders) show while it is open, and on a collapsed one while its header is hovered or holds focus. */
 .section-header .hover-actions {
   display: flex;
   gap: 4px;
@@ -31,6 +47,7 @@
   visibility: hidden;
 }
 
+.section:not(.collapsed) .hover-actions,
 .section-header:hover .hover-actions,
 .section-header:focus-within .hover-actions {
   visibility: visible;
