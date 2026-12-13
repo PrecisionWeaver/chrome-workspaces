@@ -263,6 +263,15 @@ export class ControlHub implements HubContext {
       case 'pair':
         if (store.get(message.id)) store.pairWindow(message.id, message.windowId, message.groupId ?? null);
         break;
+      case 'join': {
+        // Only a workspace with no window joins one; the extension then makes its tab group there, as after a restore.
+        const joining = store.get(message.id);
+        if (joining && joining.windowId === null) {
+          store.pairWindow(message.id, message.windowId);
+          this.send({ type: 'group', id: message.id });
+        }
+        break;
+      }
       case 'unpair':
         store.unpairWindow(message.windowId);
         break;
