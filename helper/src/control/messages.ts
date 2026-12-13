@@ -80,6 +80,8 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
   switch (m.type) {
     case 'pair':
       return typeof m.id === 'string' && isWindowId(m.windowId) && (m.groupId === undefined || isWindowId(m.groupId));
+    case 'join':
+      return typeof m.id === 'string' && isWindowId(m.windowId);
     case 'unpair':
       return isWindowId(m.windowId);
     case 'unpairGroup':

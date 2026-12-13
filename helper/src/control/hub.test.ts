@@ -52,6 +52,27 @@ describe('control channel', () => {
     ws.close();
   });
 
+  it('joins a workspace with no window to the window asked for and asks for its tab group there, leaving a paired one alone', async () => {
+    const a = h.store.create({ name: 'a', cwd: h.defaultCwd });
+    const b = h.store.create({ name: 'b', cwd: h.defaultCwd });
+    h.store.pairWindow(b.id, 3);
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+
+    ws.send(JSON.stringify({ type: 'join', id: a.id, windowId: 7 }));
+    await waitFor(() => messages.some((m) => m.type === 'group'));
+    expect(messages.filter((m) => m.type === 'group')).toEqual([{ type: 'group', id: a.id }]);
+    expect(h.store.get(a.id)).toMatchObject({ windowId: 7, groupId: null });
+
+    ws.send(JSON.stringify({ type: 'join', id: b.id, windowId: 7 }));
+    // A request with a reply, so the join before it has been handled by the time the reply lands.
+    ws.send(JSON.stringify({ type: 'listSessions', id: b.id }));
+    await waitFor(() => messages.some((m) => m.type === 'sessions'));
+    expect(h.store.get(b.id)?.windowId).toBe(3);
+    expect(messages.filter((m) => m.type === 'group')).toHaveLength(1);
+    ws.close();
+  });
+
   it('pairs windows and records tabs, broadcasting the new state', async () => {
     const a = h.store.create({ name: 'a', cwd: h.defaultCwd });
     const { ws, messages } = connectControl(h);

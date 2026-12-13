@@ -160,6 +160,8 @@ export type ControlToHelper =
   /** Sent on a timer to keep the connection, and the extension's service worker, alive; it asks for nothing. */
   | { type: 'ping' }
   | { type: 'pair'; id: string; windowId: number; groupId?: number }
+  /** Adds a workspace that has no window to `windowId`, as a tab group with its tabs; one that has a window stays where it is. */
+  | { type: 'join'; id: string; windowId: number }
   | { type: 'unpair'; windowId: number }
   /** The tab group closed; its workspace keeps its window. */
   | { type: 'unpairGroup'; groupId: number }

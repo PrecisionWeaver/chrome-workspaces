@@ -255,6 +255,15 @@ describe('the context menu', () => {
     ]);
   });
 
+  it('offers to open a workspace that has no window in this one, as a tab group', async () => {
+    await openMenu(ws('a', { windowId: null }));
+    expect(menuButtons().map((b) => b.textContent)).toContain('Open in this window');
+    menuButtons()
+      .find((b) => b.textContent === 'Open in this window')!
+      .click();
+    expect(sentOfType('join')).toEqual([{ type: 'join', id: 'a', windowId }]);
+  });
+
   it('duplicates the workspace', async () => {
     await openMenu(ws('a'));
     menuButtons()

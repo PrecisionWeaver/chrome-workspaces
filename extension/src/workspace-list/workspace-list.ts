@@ -353,6 +353,14 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
         menuItem('Archive', () => options.send({ type: 'remove', id: ws.id })),
         menuItem('Archive & close tabs', () => options.send({ type: 'remove', id: ws.id, closeTabs: true })),
         menuItem('Rename', () => rename(ws, nameEl)),
+        // A workspace with no window, one a loop started or whose window was closed, would open a window of its own; this adds it here instead.
+        ...(ws.windowId === null && options.windowId() !== undefined
+          ? [
+              menuItem('Open in this window', () => options.send({ type: 'join', id: ws.id, windowId: options.windowId() as number }), {
+                title: 'Adds its tabs to this window as a tab group, instead of opening a window of its own',
+              }),
+            ]
+          : []),
         menuItem('Open a shell here', () => options.openShell(ws)),
         menuItem('Duplicate', () => options.duplicate(ws), { title: 'A new workspace with the same directory, model and settings, shown beside this one' }),
         ...(options.current() && options.current()?.id !== ws.id
