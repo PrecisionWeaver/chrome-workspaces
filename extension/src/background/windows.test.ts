@@ -223,6 +223,18 @@ describe('switchTo', () => {
     expect(fake.mock.windows.create).not.toHaveBeenCalled();
   });
 
+  it('opens a workspace nobody has opened yet, such as one a loop started, as a group in the focused window', async () => {
+    const { windowId } = fake.addWindow();
+    const b = workspace({ id: 'b', url: 'https://b.example/' });
+
+    const id = await switchTo(b, send, [b]);
+
+    expect(id).toBe(windowId);
+    expect(sent.at(-1)).toMatchObject({ type: 'pair', id: 'b', windowId });
+    expect(sent.at(-1)).toHaveProperty('groupId');
+    expect(fake.mock.windows.create).not.toHaveBeenCalled();
+  });
+
   it('opens a window for a workspace that was not a tab group', async () => {
     fake.addWindow();
     await switchTo(workspace({ id: 'b', lastTabUrls: ['https://b.example/'] }), send, []);
