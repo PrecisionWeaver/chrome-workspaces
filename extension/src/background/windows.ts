@@ -58,8 +58,8 @@ const neverOpened = (workspace: Workspace): boolean => workspace.windowId === nu
 
 /**
  * Brings the workspace's window forward as sized, and its tab group if it has one. One with no window reopens as a
- * window of its own if that is what it was; one that was a tab group, or that has never been opened, joins the window
- * other groups share, else the focused one, as a group. Returns its window id.
+ * window of its own if that is what it was; one that was a tab group joins the window other groups share, else the
+ * focused one; one that has never been opened joins the focused window, the one it was clicked from. Returns its window id.
  */
 export async function switchTo(
   workspace: Workspace,
@@ -73,7 +73,7 @@ export async function switchTo(
     if (all.some((other) => other.id !== workspace.id && other.windowId === workspace.windowId)) await showOnly(workspace.windowId, groupId);
     return workspace.windowId;
   }
-  const host = workspace.grouped || neverOpened(workspace) ? await groupHost(all) : undefined;
+  const host = workspace.grouped ? await groupHost(all) : neverOpened(workspace) ? await focusedWindow() : undefined;
   if (host === undefined) return openWindow(workspace, send);
   send({ type: 'pair', id: workspace.id, windowId: host });
   await createGroup({ ...workspace, windowId: host }, send);
@@ -86,6 +86,11 @@ export async function switchTo(
  */
 async function groupHost(all: readonly Workspace[]): Promise<number | undefined> {
   for (const other of all) if (other.groupId !== null && other.windowId !== null && (await windowExists(other.windowId))) return other.windowId;
+  return focusedWindow();
+}
+
+/** The window in front, where a click in the panel came from. */
+async function focusedWindow(): Promise<number | undefined> {
   try {
     const focused = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
     return focused.id;
