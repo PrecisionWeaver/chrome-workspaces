@@ -217,10 +217,11 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
         () => save(loop.name, null),
       ),
     );
-    card.append(head, facts);
+    // The live runs come right under the title, since they are what there is to act on; then the steps, then the small print.
+    card.append(head);
     const live = runsOf(loop.name);
     if (live.length > 0) card.append(runList(live));
-    card.append(steps, actions);
+    card.append(steps, facts, actions);
     return card;
   }
 

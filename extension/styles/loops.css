@@ -133,10 +133,6 @@
   overflow-y: auto;
 }
 
-#loops-body > * {
-  max-width: 720px;
-}
-
 .loops-top {
   display: flex;
   flex-direction: column;

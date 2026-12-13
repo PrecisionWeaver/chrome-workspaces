@@ -223,6 +223,21 @@ describe('switchTo', () => {
     expect(fake.mock.windows.create).not.toHaveBeenCalled();
   });
 
+  it('opens a workspace nobody has opened yet, such as one a loop started, as a group in the focused window, not the one other groups share', async () => {
+    // The focused window is the first one; the second holds a grouped workspace, which a restore would prefer and this must not.
+    const { windowId } = fake.addWindow();
+    const theirs = fake.addWindow();
+    const a = workspace({ id: 'a', windowId: theirs.windowId, groupId: fake.addGroup([theirs.tab.id]), grouped: true });
+    const b = workspace({ id: 'b', url: 'https://b.example/' });
+
+    const id = await switchTo(b, send, [a, b]);
+
+    expect(id).toBe(windowId);
+    expect(sent.at(-1)).toMatchObject({ type: 'pair', id: 'b', windowId });
+    expect(sent.at(-1)).toHaveProperty('groupId');
+    expect(fake.mock.windows.create).not.toHaveBeenCalled();
+  });
+
   it('opens a window for a workspace that was not a tab group', async () => {
     fake.addWindow();
     await switchTo(workspace({ id: 'b', lastTabUrls: ['https://b.example/'] }), send, []);
