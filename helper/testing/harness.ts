@@ -276,7 +276,7 @@ export async function startHarness(): Promise<Harness> {
         fakes.loopSaves.push([previous, entry]);
         return { ok: true, message: 'Saved.' };
       },
-      trigger: (name) => describeTrigger(name, scheduler.trigger(name, BY_HAND)),
+      trigger: (name, pr) => describeTrigger(name, scheduler.trigger(name, BY_HAND, pr ?? null)),
       cancel: (name) => ({ ok: scheduler.cancel(name), message: name }),
       forgetSeen: () => ({ ok: true, message: 'Forgot.' }),
       writeWatcherSettings: () => ({ ok: true, message: 'Allowed.' }),

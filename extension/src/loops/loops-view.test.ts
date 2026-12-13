@@ -99,10 +99,37 @@ describe('the list of loops', () => {
 
   it('runs a loop now, and lists what waits for a slot with a way to take it out', () => {
     open(edit({ queued: ['Deploy check'] }));
-    click('Run now', card('Review'));
-    expect(sent.at(-1)).toEqual({ type: 'triggerLoop', name: 'Review' });
+    click('Run now', card('Deploy check'));
+    expect(sent.at(-1)).toEqual({ type: 'triggerLoop', name: 'Deploy check' });
     click('Cancel', body().querySelector('.loops-queue') as HTMLElement);
     expect(sent.at(-1)).toEqual({ type: 'cancelQueuedLoop', name: 'Deploy check' });
+  });
+
+  it('asks for a pull request before running a loop whose steps use PR-URL, and starts it for that link', () => {
+    const review: Loop = { name: 'PR review', steps: [{ prompt: '/code-review PR-URL', gate: false }] };
+    open(edit({ loops: [review, DEPLOY] }));
+    const before = sent.length;
+    click('Run now', card('PR review'));
+    expect(sent.length).toBe(before);
+    const input = card('PR review').querySelector('.loop-pr-prompt input') as HTMLInputElement;
+    const start = buttons(card('PR review')).find((b) => b.textContent === 'Start')!;
+    expect(start.disabled).toBe(true);
+    type(input, 'not a link');
+    expect(start.disabled).toBe(true);
+    expect(card('PR review').querySelector('.loop-pr-prompt .config-hint')!.textContent).toContain('GitHub pull request link');
+    type(input, 'https://github.com/acme/app/pull/12');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(sent.at(-1)).toEqual({ type: 'triggerLoop', name: 'PR review', pr: 'https://github.com/acme/app/pull/12' });
+    expect(card('PR review').querySelector('.loop-pr-prompt')).toBeNull();
+    click('Run now', card('PR review'));
+    click('Cancel', card('PR review'));
+    expect(card('PR review').querySelector('.loop-pr-prompt')).toBeNull();
+  });
+
+  it('runs a loop that uses PR-URL straight away when it has a workspace of its own', () => {
+    open(edit({ loops: [{ ...REVIEW, name: 'Pinned review' }] }));
+    click('Run now', card('Pinned review'));
+    expect(sent.at(-1)).toEqual({ type: 'triggerLoop', name: 'Pinned review' });
   });
 
   it('deletes a loop only on a second press', () => {
