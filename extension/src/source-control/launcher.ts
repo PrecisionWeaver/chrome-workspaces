@@ -115,7 +115,12 @@ export function createLauncher({ send, create, closeCreate, selectedUrl, openWor
     renderReviews(lastReviews, lastWorkspaces);
   }
 
-  collapsible({ section: reviewsSection, toggle: $<HTMLButtonElement>('reviews-toggle'), storageKey: 'reviewsCollapsed' });
+  collapsible({
+    section: reviewsSection,
+    toggle: $<HTMLButtonElement>('reviews-toggle'),
+    header: $<HTMLDivElement>('reviews-header'),
+    storageKey: 'reviewsCollapsed',
+  });
 
   void chrome.storage.local.get('reviewsHidden').then(({ reviewsHidden }) => {
     const saved = reviewsHidden as Partial<Record<Facet, string[]>> | undefined;

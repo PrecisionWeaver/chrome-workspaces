@@ -203,7 +203,13 @@ export function createActivitySection({ send }: ActivitySectionOptions): Activit
     render();
   }
 
-  collapsible({ section, toggle: $<HTMLButtonElement>('activity-toggle'), storageKey: 'activityCollapsed', onChange: follow });
+  collapsible({
+    section,
+    toggle: $<HTMLButtonElement>('activity-toggle'),
+    header: $<HTMLDivElement>('activity-header'),
+    storageKey: 'activityCollapsed',
+    onChange: follow,
+  });
 
   render();
 

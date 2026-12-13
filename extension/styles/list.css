@@ -19,6 +19,11 @@
   padding: 10px 8px 6px;
 }
 
+/* A section's header folds it from anywhere on its title, not only the caret. */
+.section .section-header {
+  cursor: pointer;
+}
+
 .section-title {
   flex: 1;
 }
