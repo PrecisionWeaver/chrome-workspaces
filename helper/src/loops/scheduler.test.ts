@@ -90,7 +90,7 @@ describe('LoopScheduler: schedules', () => {
     expect(w.workspaces).toEqual([]);
     w.clock += 1000;
     w.scheduler.tick();
-    expect(w.workspaces).toEqual([{ id: 'ws-00000000', name: 'Sweep 12/10 10:00', cwd: '/home', prompt: 'look at the queue', parent: null }]);
+    expect(w.workspaces).toEqual([{ id: 'ws-00000000', name: 'Sweep 12/10 10:00', cwd: '/home', prompt: 'look at the queue', parent: null, loop: 'Sweep' }]);
     expect(w.launched).toEqual(['ws-00000000']);
     expect(w.runs['ws-00000000']).toMatchObject({ loop: 'Sweep', state: 'running' });
   });
@@ -187,7 +187,7 @@ describe('LoopScheduler: where a run goes', () => {
   it('runs in the workspace the loop names, making it once when none has that name', () => {
     const w = world([{ name: 'Triage', steps: [step('a')], workspace: 'Inbox', cwd: '/code' }]);
     expect(w.scheduler.trigger('triage', 'test')).toMatchObject({ outcome: 'started', created: true, workspace: { name: 'Inbox' } });
-    expect(w.workspaces).toEqual([{ id: 'ws-00000000', name: 'Inbox', cwd: '/code', prompt: 'a', parent: null }]);
+    expect(w.workspaces).toEqual([{ id: 'ws-00000000', name: 'Inbox', cwd: '/code', prompt: 'a', parent: null, loop: 'Triage' }]);
     delete w.runs['ws-00000000'];
     expect(w.scheduler.trigger('Triage', 'test')).toMatchObject({ outcome: 'started', created: false, workspace: { id: 'ws-00000000' } });
     expect(w.workspaces).toHaveLength(1);
@@ -320,7 +320,7 @@ describe('LoopScheduler: a run for a pull request', () => {
     const w = world([{ name: 'Review', steps: [step('/code-review PR-URL')], cwd: '/elsewhere' }]);
     expect(w.scheduler.trigger('review', 'test', PR)).toMatchObject({ outcome: 'started', created: true, workspace: { name: 'shop#12' } });
     expect(w.workspaces).toEqual([
-      { id: 'ws-00000000', name: 'shop#12', cwd: '/src/shop', pr: PR, url: PR, ticket: null, prompt: '/code-review PR-URL', parent: null },
+      { id: 'ws-00000000', name: 'shop#12', cwd: '/src/shop', pr: PR, url: PR, ticket: null, prompt: '/code-review PR-URL', parent: null, loop: 'Review' },
     ]);
     expect(w.launched).toEqual(['ws-00000000']);
     expect(w.runs['ws-00000000']).toMatchObject({ loop: 'Review', state: 'running' });

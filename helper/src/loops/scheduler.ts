@@ -28,6 +28,7 @@ export interface LoopSchedulerOptions {
       url?: string | null;
       ticket?: string | null;
       parent?: string | null;
+      loop?: string | null;
     }): Pick<Workspace, 'id' | 'name'>;
   };
   /** The workspace a run for a pull request gets: named for it, in the folder its repo is checked out in; throws for a repo with no folder. */
@@ -232,7 +233,7 @@ export class LoopScheduler {
     if (pr) {
       const base = this.options.prWorkspace(pr);
       const planned = this.options.engine.prepare(loop.name, { prUrl: base.pr, ticket: base.ticket });
-      const workspace = this.options.workspaces.create({ ...base, prompt: planned.prompt, parent });
+      const workspace = this.options.workspaces.create({ ...base, prompt: planned.prompt, parent, loop: loop.name });
       planned.commit(workspace.id);
       this.options.launch(workspace.id);
       this.log(`${loop.name} started for ${pr} in a new workspace, ${workspace.name} (${by})`);
@@ -255,7 +256,13 @@ export class LoopScheduler {
     const cwd = this.options.folder(loop.cwd ?? this.options.defaultCwd());
     if (!cwd) throw new Error(`${loop.cwd ?? this.options.defaultCwd()} is not a folder, so "${loop.name}" has nowhere to start.`);
     const planned = this.options.engine.prepare(loop.name, { prUrl: null, ticket: null });
-    const workspace = this.options.workspaces.create({ name: loop.workspace ?? `${loop.name} ${when(this.now())}`, cwd, prompt: planned.prompt, parent });
+    const workspace = this.options.workspaces.create({
+      name: loop.workspace ?? `${loop.name} ${when(this.now())}`,
+      cwd,
+      prompt: planned.prompt,
+      parent,
+      loop: loop.name,
+    });
     planned.commit(workspace.id);
     this.options.launch(workspace.id);
     this.log(`${loop.name} started in a new workspace, ${workspace.name} (${by})`);

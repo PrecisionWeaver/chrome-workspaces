@@ -562,6 +562,10 @@
   border-left-color: var(--needs-input);
 }
 
+.loop-run.resting {
+  border-left-color: var(--border);
+}
+
 .loop-run-text {
   flex: 1;
   min-width: 0;

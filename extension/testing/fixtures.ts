@@ -26,6 +26,7 @@ export function makeWorkspace(overrides: Partial<Workspace> = {}): Workspace {
     pr: null,
     prompt: null,
     parent: null,
+    loop: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
   };
