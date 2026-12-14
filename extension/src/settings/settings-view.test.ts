@@ -464,6 +464,7 @@ describe('the cards', () => {
         theme: 'dark',
         density: 'compact',
         notify: true,
+        notifyGates: false,
         setupDismissed: false,
         usageRange: '14d',
         dismissedWarnings: [],

@@ -55,6 +55,23 @@ describe('notifications', () => {
     expect(fake.mock.action.setBadgeText).toHaveBeenLastCalledWith({ text: '1' });
   });
 
+  it('with only loop gates on, tell of a loop waiting at a gate and nothing else', async () => {
+    fake.storage.local.prefs = { notifyGates: true };
+    const gate = { type: 'loop_gate', message: 'Loop "PR review" is at a gate, step 3 of 3: press Enter in the terminal to send "post it".' };
+    await attention.announce({ 'ws-a': 'working', 'ws-b': 'working' }, {});
+    await attention.announce(
+      { 'ws-a': 'idle', 'ws-b': 'needs_input' },
+      { 'ws-b': { type: 'permission_prompt', message: 'Claude needs your permission to use Bash' } },
+    );
+    expect(fake.mock.notifications.create).not.toHaveBeenCalled();
+    await attention.announce({ 'ws-a': 'needs_input', 'ws-b': 'needs_input' }, { 'ws-a': gate });
+    expect(fake.mock.notifications.create).toHaveBeenCalledTimes(1);
+    expect(fake.mock.notifications.create).toHaveBeenCalledWith(
+      'ws-ws-a',
+      expect.objectContaining({ title: 'acme/app needs your input', message: gate.message }),
+    );
+  });
+
   it('skip a workspace that is no longer listed', async () => {
     fake.storage.local.prefs = { notify: true };
     await attention.announce({ 'ws-a': 'working' }, {});
