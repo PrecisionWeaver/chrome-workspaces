@@ -78,25 +78,67 @@
 }
 
 /*
- * The Chrome icon of a workspace that picked Chrome tools. It rests at the row's right edge, in the space the pop-out
- * and archive buttons keep for themselves, and gives way to them when they show.
+ * Marks on a workspace row: the step its loop is on, and the Chrome icon of a workspace that picked Chrome tools. They
+ * rest at the row's right edge, in the space the pop-out and archive buttons keep for themselves, and give way to them
+ * when they show.
  */
-.ws:has(.mode) {
+.ws:has(.marks) {
   position: relative;
 }
 
-.ws .mode {
+.ws .marks {
   position: absolute;
   right: 10px;
   top: 50%;
   transform: translateY(-50%);
   display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ws .mode {
+  display: inline-flex;
   color: var(--muted);
 }
 
-.ws:hover .mode,
-.ws:focus-within .mode,
-.ws:has(.remove.armed) .mode {
+.ws .loop-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ws .loop-dot {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.ws .loop-dot.gate {
+  border-style: dashed;
+  border-color: var(--wait);
+}
+
+.ws .loop-dot.done {
+  background: var(--muted);
+  border-color: var(--muted);
+}
+
+.ws .loop-dot.current {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* At a gate or paused, the run waits on you: the step in hand, or the steps sent before a pause, turn amber. */
+.ws .loop-tag[data-state='gate'] .loop-dot.current,
+.ws .loop-tag[data-state='paused'] .loop-dot.done {
+  background: var(--wait);
+  border-color: var(--wait);
+}
+
+.ws:hover .marks,
+.ws:focus-within .marks,
+.ws:has(.remove.armed) .marks {
   visibility: hidden;
 }
 

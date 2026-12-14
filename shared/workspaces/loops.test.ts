@@ -9,6 +9,7 @@ import {
   findLoop,
   loopOutline,
   stepPlaces,
+  runStep,
   isLoopRun,
   type Loop,
   type LoopRun,
@@ -253,5 +254,14 @@ describe('describing a loop and a run', () => {
     expect(describeRun({ ...base, sent: 3, state: 'gate' })).toBe('Step 3 of 3 is yours to send: press Enter');
     expect(describeRun({ ...base, sent: 1, state: 'paused' })).toBe('Paused after step 1 of 3: you sent a message of your own');
     expect(stepPlaces({ ...base, sent: 1, state: 'paused' })).toEqual(['done', 'pending', 'pending']);
+  });
+
+  it('counts the step a run is on from 1, the next to go while it waits to send', () => {
+    const base = newRun(REVIEW, VALUES, T0, false);
+    expect(runStep(base)).toBe(1);
+    expect(runStep({ ...base, sent: 1, state: 'ready' })).toBe(2);
+    expect(runStep({ ...base, sent: 2, state: 'running' })).toBe(2);
+    expect(runStep({ ...base, sent: 3, state: 'gate' })).toBe(3);
+    expect(runStep({ ...base, sent: 1, state: 'paused' })).toBe(1);
   });
 });

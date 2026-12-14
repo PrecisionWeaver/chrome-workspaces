@@ -176,7 +176,8 @@ async function main(argv: string[]): Promise<void> {
       break;
     }
     case 'trigger': {
-      const result = (await request('POST', '/loops/trigger', { name: parsed.name, pr: parsed.pr })) as
+      // A trigger from a workspace's terminal (a watcher) nests what it starts under that workspace.
+      const result = (await request('POST', '/loops/trigger', { name: parsed.name, pr: parsed.pr, from: process.env.CW_WORKSPACE_ID })) as
         | { outcome: 'started'; workspace: { name: string }; created: boolean }
         | { outcome: 'queued'; position: number }
         | { outcome: 'skipped'; reason: string };

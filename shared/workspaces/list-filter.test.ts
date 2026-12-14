@@ -20,6 +20,7 @@ const ws = (id: string, name: string, extra: Partial<Workspace> = {}): Workspace
   lastTabUrls: [],
   pr: null,
   prompt: null,
+  parent: null,
   createdAt: '2026-01-01T00:00:00Z',
   ...extra,
 });
@@ -57,5 +58,37 @@ describe('filterList', () => {
 
   it("keeps a workspace's number while the filter hides the ones before it", () => {
     expect(filterList(list, {}, 'gamma').map((x) => [x.ws.name, x.number])).toEqual([['Gamma', 3]]);
+  });
+
+  describe('nesting', () => {
+    const family = [
+      ws('w', 'Watch'),
+      ws('a', 'Alpha'),
+      ws('r1', 'shop#1', { parent: 'w' }),
+      ws('r2', 'shop#2', { parent: 'w' }),
+      ws('g', 'shop#3', { parent: 'r1' }),
+      ws('o', 'Orphan', { parent: 'ws-gone' }),
+    ];
+    const shape = (rows: ReturnType<typeof filterList>) => rows.map((x) => [x.ws.name, x.number, x.nested, x.children]);
+
+    it('puts what a workspace started under it, unnumbered, and numbers the rest in order', () => {
+      expect(shape(filterList(family, {}, ''))).toEqual([
+        ['Watch', 1, false, 2],
+        ['shop#1', null, true, 0],
+        ['shop#2', null, true, 0],
+        ['Alpha', 2, false, 0],
+        ['shop#3', 3, false, 0],
+        ['Orphan', 4, false, 0],
+      ]);
+    });
+
+    it('hides the nested ones of a folded parent, unless the filter is in use', () => {
+      expect(shape(filterList(family, {}, '', {}, new Set(['w']))).slice(0, 2)).toEqual([
+        ['Watch', 1, false, 2],
+        ['Alpha', 2, false, 0],
+      ]);
+      expect(shape(filterList(family, {}, 'watch shop', {}, new Set(['w'])))).toEqual([]);
+      expect(shape(filterList(family, {}, 'shop#2', {}, new Set(['w'])))).toEqual([['shop#2', null, false, 0]]);
+    });
   });
 });

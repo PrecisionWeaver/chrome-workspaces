@@ -309,6 +309,16 @@ describe('HTTP API: loops', () => {
     expect(await elsewhere.text()).toContain('other/shop has no folder in repoDirs');
   });
 
+  it('nests a workspace made for a trigger under the workspace that asked, while that workspace is around', async () => {
+    h.repoDirs['acme/shop'] = '/tmp';
+    h.loopsFile.push({ name: 'Review', steps: [{ prompt: '/code-review PR-URL', gate: false }] });
+    const watcher = h.store.create({ name: 'Watch', cwd: '/tmp' });
+    const trigger = async (pr: string, from: string) =>
+      ((await (await call('/loops/trigger', { method: 'POST', body: { name: 'Review', pr, from } })).json()) as { workspace: { id: string } }).workspace.id;
+    expect(h.store.get(await trigger('https://github.com/acme/shop/pull/8', watcher.id))?.parent).toBe(watcher.id);
+    expect(h.store.get(await trigger('https://github.com/acme/shop/pull/9', 'ws-0000dead'))?.parent).toBeNull();
+  });
+
   it('queues a trigger past the cap, skips one already in hand, and refuses a loop that does not exist', async () => {
     h.maxLoopRuns = 1;
     h.loopsFile.push({ name: 'A', steps: [{ prompt: 'a', gate: false }] }, { name: 'B', steps: [{ prompt: 'b', gate: false }] });

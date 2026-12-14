@@ -223,6 +223,11 @@ export function describeRun(run: LoopRun): string {
   }
 }
 
+/** The step a run is on, counting from 1: the one with Claude or at a gate, the next one to go, or the last sent before a pause. */
+export function runStep(run: LoopRun): number {
+  return run.state === 'ready' ? run.sent + 1 : run.sent;
+}
+
 /** Each step's place in a run: behind it, the one in hand, or still to come. */
 export function stepPlaces(run: LoopRun): ('done' | 'current' | 'pending')[] {
   const inHand = run.state === 'running' || run.state === 'gate' ? run.sent - 1 : -1;

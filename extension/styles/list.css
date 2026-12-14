@@ -303,6 +303,54 @@ body.collapsed #new .label {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+/* A workspace another one started, e.g. a review a watcher spawned, sits under it on a tree line, its badge a plain square. */
+.ws.nested {
+  position: relative;
+  padding-left: 26px;
+}
+
+.ws.nested::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 0;
+  bottom: 50%;
+  width: 6px;
+  border-left: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  border-bottom-left-radius: 3px;
+}
+
+.ws.nested .badge {
+  width: 12px;
+  height: 12px;
+}
+
+/* How many it started, and a caret that folds them away. */
+.ws .fold {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--faint);
+  font: 10px var(--mono);
+  cursor: pointer;
+}
+
+.ws .fold:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.ws .fold .caret {
+  width: 10px;
+  height: 10px;
+}
+
 .ws.dragging {
   opacity: 0.4;
 }
@@ -771,7 +819,8 @@ body.collapsed #list-title,
 body.collapsed #list-usage,
 body.collapsed .ws .name,
 body.collapsed .ws .remove,
-body.collapsed .ws .mode,
+body.collapsed .ws .marks,
+body.collapsed .ws .fold,
 body.collapsed .ws .pop-out,
 body.collapsed #git,
 body.collapsed #reviews,
@@ -783,6 +832,15 @@ body.collapsed #list-resizer {
 body.collapsed .ws,
 body.collapsed #list-header {
   justify-content: center;
+}
+
+/* The rail has no room for the tree; a nested workspace keeps only its smaller badge. */
+body.collapsed .ws.nested {
+  padding-left: 8px;
+}
+
+body.collapsed .ws.nested::before {
+  display: none;
 }
 
 /* The expand arrow and + match as two equal square buttons. */

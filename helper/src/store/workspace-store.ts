@@ -14,6 +14,7 @@ export interface NewWorkspace {
   model?: string | null;
   codeMode?: boolean | null;
   remote?: boolean;
+  parent?: string | null;
   color?: WorkspaceColor | null;
   resume?: string | null;
   /** Tabs to open with the workspace; they become its remembered tabs. */
@@ -81,6 +82,7 @@ export class WorkspaceStore {
       lastTabUrls: [...(input.tabs ?? [])],
       pr: input.pr ?? null,
       prompt: input.prompt ?? null,
+      parent: input.parent ?? null,
       createdAt: new Date().toISOString(),
     };
     this.workspaces.push(workspace);
@@ -226,6 +228,7 @@ export class WorkspaceStore {
         model: ws.model ?? null,
         codeMode: ws.codeMode ?? null,
         remote: ws.remote ?? false,
+        parent: ws.parent ?? null,
       }));
     } catch (error) {
       throw new Error(`cannot read ${this.file}: ${errorMessage(error)}`);

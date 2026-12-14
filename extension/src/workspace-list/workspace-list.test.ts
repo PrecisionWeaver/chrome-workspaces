@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { HistoryEntry, WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
+import type { LoopRun } from '../../../shared/workspaces/loops';
 import { installChrome } from '../../testing/chrome-mock';
 import { isolateDocumentListeners, loadPanelHtml, makeHistoryEntry, makeWorkspace } from '../../testing/fixtures';
 import { createWorkspaceList, type WorkspaceList, type WorkspaceListOptions } from './workspace-list';
@@ -17,6 +18,7 @@ let data: {
   statuses: Record<string, WorkspaceStatus>;
   waiting: Record<string, WaitingOn>;
   history: HistoryEntry[];
+  loopRuns: Record<string, LoopRun>;
   codeModeDefault: boolean;
 };
 let currentId: string | null;
@@ -38,7 +40,7 @@ beforeEach(() => {
   windowId = fake.addWindow('https://example.com/start').windowId;
   loadPanelHtml();
   sent = [];
-  data = { workspaces: [], statuses: {}, waiting: {}, history: [], codeModeDefault: false };
+  data = { workspaces: [], statuses: {}, waiting: {}, history: [], loopRuns: {}, codeModeDefault: false };
   currentId = null;
   jiraBase = null;
   actions = vi.fn();
@@ -317,6 +319,57 @@ describe('the context menu', () => {
     const chrome = rows()[1]!.querySelector('.mode')!;
     expect(chrome.querySelector('use')?.getAttribute('href')).toBe('#i-chrome');
     expect(chrome.getAttribute('aria-label')).toBe('Chrome tools');
+  });
+
+  it('tags a row running a loop with the step it is on, beside the Chrome icon, and marks a run waiting on you', async () => {
+    await build();
+    const run = (sent: number, state: LoopRun['state']): LoopRun => ({
+      loop: 'PR review',
+      steps: [
+        { prompt: 'review', gate: false },
+        { prompt: 'draft', gate: false },
+        { prompt: 'post it', gate: true },
+      ],
+      sent,
+      state,
+      sentAt: '2026-01-01T00:00:00.000Z',
+    });
+    data = { ...data, loopRuns: { a: run(2, 'running'), b: run(3, 'gate') } };
+    state([ws('a'), ws('b', { codeMode: false }), ws('c')]);
+    const tags = rows().map((row) => row.querySelector<HTMLElement>('.loop-tag'));
+    const dots = (tag: HTMLElement | null) => (tag ? [...tag.children].map((dot) => dot.className.replace('loop-dot ', '')) : null);
+    expect(tags.map(dots)).toEqual([['done', 'current', 'pending gate'], ['done', 'done', 'current gate'], null]);
+    expect(tags[0]!.textContent).toBe('');
+    expect(tags[0]!.getAttribute('aria-label')).toBe('Loop step 2 of 3');
+    expect(tags[0]!.title).toBe('Loop "PR review": Step 2 of 3 is with Claude');
+    expect(tags.map((tag) => tag?.dataset.state ?? null)).toEqual(['running', 'gate', null]);
+    expect([...rows()[1]!.querySelector('.marks')!.children].map((mark) => mark.className)).toEqual(['loop-tag', 'mode chrome']);
+
+    data = { ...data, loopRuns: {} };
+    list.render();
+    expect(rows()[0]!.querySelector('.marks')).toBeNull();
+  });
+
+  it('nests what a workspace started under it, unnumbered, and folds them away, remembering it', async () => {
+    await build();
+    state([ws('w'), ws('a'), ws('r1', { parent: 'w' }), ws('r2', { parent: 'w' })]);
+    expect(names()).toEqual(['acme/w', 'acme/r1', 'acme/r2', 'acme/a']);
+    expect(rows().map((row) => row.querySelector('.badge')!.textContent)).toEqual(['1', '', '', '2']);
+    expect(rows().map((row) => row.classList.contains('nested'))).toEqual([false, true, true, false]);
+    const fold = rows()[0]!.querySelector<HTMLButtonElement>('.fold')!;
+    expect(fold.textContent).toBe('2');
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    fold.click();
+    expect(actions).not.toHaveBeenCalledWith('open', 'w');
+    expect(names()).toEqual(['acme/w', 'acme/a']);
+    expect(rows()[0]!.querySelector('.fold')!.getAttribute('aria-expanded')).toBe('false');
+    await flush();
+    expect(await chrome.storage.local.get('foldedParents')).toEqual({ foldedParents: ['w'] });
+
+    // A panel opened later starts with them folded.
+    await build();
+    state([ws('w'), ws('a'), ws('r1', { parent: 'w' }), ws('r2', { parent: 'w' })]);
+    expect(names()).toEqual(['acme/w', 'acme/a']);
   });
 
   it('pins and unpins', async () => {
