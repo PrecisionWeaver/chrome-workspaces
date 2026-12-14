@@ -173,7 +173,9 @@
 }
 
 .icon-btn:hover,
-#new:hover {
+#new:hover,
+.icon-btn[aria-pressed='true'],
+#new[aria-pressed='true'] {
   background: var(--raised);
   color: var(--text);
 }
