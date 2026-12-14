@@ -354,7 +354,9 @@ describe('the context menu', () => {
     expect(rows().map((row) => row.querySelector('.badge')!.textContent)).toEqual(['1', '', '', '2']);
     expect(rows().map((row) => row.classList.contains('nested'))).toEqual([false, true, true, false]);
     const fold = rows()[0]!.querySelector<HTMLButtonElement>('.fold')!;
-    expect(fold.textContent).toBe('2');
+    // The caret comes before the name, and the count is only in its tip.
+    expect(fold.nextElementSibling!.classList.contains('name')).toBe(true);
+    expect(fold.title).toBe('Fold away the 2 workspaces it started');
     expect(fold.getAttribute('aria-expanded')).toBe('true');
     fold.click();
     expect(actions).not.toHaveBeenCalledWith('open', 'w');

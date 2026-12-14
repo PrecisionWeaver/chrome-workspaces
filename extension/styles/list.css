@@ -326,18 +326,20 @@ body.collapsed #new .label {
   height: 12px;
 }
 
-/* How many it started, and a caret that folds them away. */
+/* A caret before the name that folds away what it started, pulled into the row's gap so the name moves only a little. */
 .ws .fold {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 0 4px 0 2px;
+  justify-content: center;
+  width: 14px;
+  height: 16px;
+  margin: 0 -4px 0 -2px;
+  padding: 0;
   border: 0;
   border-radius: 4px;
   background: none;
   color: var(--faint);
-  font: 10px var(--mono);
   cursor: pointer;
 }
 
