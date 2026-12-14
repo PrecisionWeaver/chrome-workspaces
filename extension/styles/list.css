@@ -326,19 +326,34 @@ body.collapsed #new .label {
   height: 12px;
 }
 
-/* How many it started, and a caret that folds them away. */
+/* A caret before the name that folds away what it started, pulled into the row's gap so the name moves only a little. */
 .ws .fold {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 0 4px 0 2px;
+  justify-content: center;
+  width: 14px;
+  height: 16px;
+  margin: 0 -4px 0 -2px;
+  padding: 0;
   border: 0;
   border-radius: 4px;
   background: none;
   color: var(--faint);
-  font: 10px var(--mono);
   cursor: pointer;
+}
+
+/* How many it started, right after the name: the name gives up the row's slack to it, which pushes the rest right. */
+.ws .fold + .name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.ws .fold-count {
+  flex: none;
+  margin: 0 auto 0 -4px;
+  color: var(--faint);
+  font: 10px var(--mono);
 }
 
 .ws .fold:hover {
@@ -821,6 +836,7 @@ body.collapsed .ws .name,
 body.collapsed .ws .remove,
 body.collapsed .ws .marks,
 body.collapsed .ws .fold,
+body.collapsed .ws .fold-count,
 body.collapsed .ws .pop-out,
 body.collapsed #git,
 body.collapsed #reviews,

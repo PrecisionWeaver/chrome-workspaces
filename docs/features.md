@@ -159,7 +159,7 @@ Drag the list's right edge to widen it, and the top edge of **Source control**, 
 
 With five or more workspaces a filter box appears (name, ticket, directory, or words like `waiting` and `working`). Right-click a workspace to **pin** it to the top, **archive** it (with or without closing its tabs, see below), rename it, or give it a color. The New workspace view, including from a review request, has a **Color** row too.
 
-A workspace that a `cw trigger` in another workspace's terminal made (a review a watcher started) sits under that workspace on a tree line, with a plain badge and no number of its own. The parent shows how many it started beside a caret that folds them away, which is remembered; the filter still finds a folded one. One level deep: what a nested workspace starts stands on its own, as does a nested workspace whose parent is archived or hidden by the filter.
+A workspace that a `cw trigger` in another workspace's terminal made (a review a watcher started) sits under that workspace on a tree line, with a plain badge and no number of its own. The parent has a caret before its name that folds them away, which is remembered, and how many it started after it; the filter still finds a folded one. One level deep: what a nested workspace starts stands on its own, as does a nested workspace whose parent is archived or hidden by the filter.
 
 ## Reorder
 

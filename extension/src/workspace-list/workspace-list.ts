@@ -285,7 +285,8 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       () => options.send({ type: 'remove', id: ws.id }),
     );
 
-    item.append(badge, name);
+    item.append(badge);
+    // A parent's caret comes before its name, as a tree's does, and how many it started after it.
     if (children) {
       const open = !folded.has(ws.id);
       const fold = el('button', '', 'fold');
@@ -293,13 +294,13 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       fold.title = `${open ? 'Fold away' : 'Show'} the ${children === 1 ? 'workspace' : `${children} workspaces`} it started`;
       fold.setAttribute('aria-expanded', String(open));
       fold.setAttribute('aria-label', fold.title);
-      fold.append(caret(open), String(children));
+      fold.append(caret(open));
       fold.addEventListener('click', (event) => {
         event.stopPropagation();
         toggleFold(ws.id);
       });
-      item.append(fold);
-    }
+      item.append(fold, name, el('span', String(children), 'fold-count'));
+    } else item.append(name);
     // Marks rest at the row's right edge and give way to the hover buttons: where a loop is, and the Chrome icon.
     const marks: HTMLElement[] = [];
     const run = options.state().loopRuns[ws.id];
