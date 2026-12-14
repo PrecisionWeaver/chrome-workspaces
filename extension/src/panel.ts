@@ -221,6 +221,16 @@ function render(): void {
   files.setWorkspace(workspace);
   activity.setWorkspace(workspace);
   const overlay = creator.isOpen || git.isOpen || settings.isOpen || tools.isOpen || loopsView.isOpen;
+  // The button that opened a view stays lit while it is open.
+  for (const [id, open] of [
+    ['new', creator.isOpen],
+    ['shell-open', tools.current === 'shell'],
+    ['monitor-open', tools.current === 'monitor'],
+    ['loops-open', loopsView.isOpen],
+    ['settings-open', settings.isOpen],
+  ] as const) {
+    $<HTMLButtonElement>(id).setAttribute('aria-pressed', String(open));
+  }
   // Closing a view over the terminal hands the keyboard back to claude.
   const closed = overlayShown && !overlay;
   overlayShown = overlay;
@@ -271,7 +281,7 @@ function openWorkspace(ws: Workspace): void {
   void switchTo(ws, send, state.workspaces);
 }
 
-newButton.addEventListener('click', () => creator.show());
+newButton.addEventListener('click', () => (creator.isOpen ? creator.close() : creator.show()));
 
 collapsible({ section: document.body, toggle: $<HTMLButtonElement>('collapse'), storageKey: 'listCollapsed', onChange: session.fit });
 

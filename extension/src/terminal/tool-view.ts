@@ -22,7 +22,7 @@ interface Target {
 }
 
 export interface ToolViewOptions {
-  /** Called after the view opens or closes, so the panel can hide what it covers. */
+  /** Called after the view opens, closes or switches tool, so the panel can hide what it covers and mark the open tool's button. */
   onToggle(): void;
 }
 
@@ -103,12 +103,11 @@ export function createToolView({ onToggle }: ToolViewOptions): ToolView {
 
   function showTarget(target: Target): void {
     if (current?.key === target.key) return;
-    const wasOpen = current !== null;
     detach();
     current = target;
     title.textContent = target.title;
     section.hidden = false;
-    if (!wasOpen) onToggle();
+    onToggle();
     // xterm measures its container, so it is opened once the section is visible.
     if (!opened) {
       terminal.open(holder);

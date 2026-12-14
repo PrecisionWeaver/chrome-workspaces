@@ -179,7 +179,7 @@ describe('showing', () => {
     expect(FakeSocket.instances).toHaveLength(1);
   });
 
-  it('switches to the other tool without telling the panel again, dropping the first connection and clearing the screen', async () => {
+  it('switches to the other tool, telling the panel and dropping the first connection and clearing the screen', async () => {
     const { view, onToggle, term } = await make();
     view.show('monitor');
     await flush();
@@ -189,7 +189,7 @@ describe('showing', () => {
     expect(first.closed).toBe(true);
     expect(socket()).not.toBe(first);
     expect(term.resets).toBe(2);
-    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(onToggle).toHaveBeenCalledTimes(2);
     expect($('tool-title').textContent).toBe('Terminal');
   });
 });

@@ -259,6 +259,8 @@ Settings has **Theme** (system, dark or light), **Density** (comfortable or comp
 
 `‹` shrinks the list to a narrow rail, with the terminal, system monitor, loops and settings buttons moved to its bottom.
 
+The terminal, system monitor, loops, settings and **New workspace** buttons stay highlighted while their view is open, in the list or the rail; clicking one again closes its view.
+
 Activity, Source control, Files and Review requests each fold to their header from the caret or a click anywhere on the header (its own buttons excepted), and stay as you left them.
 
 ## Command line

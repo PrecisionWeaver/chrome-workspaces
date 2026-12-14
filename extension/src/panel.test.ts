@@ -867,6 +867,22 @@ describe('the other views', () => {
     expect(focus).toHaveBeenCalledTimes(1);
   });
 
+  it('lights the button of the open view, and a second click on New workspace goes back to the terminal', async () => {
+    await boot();
+    state([ws('a')]);
+    $('new').click();
+    expect(creatorOpen()).toBe(true);
+    expect($('new').getAttribute('aria-pressed')).toBe('true');
+    $('loops-open').click();
+    expect($('new').getAttribute('aria-pressed')).toBe('false');
+    expect($('loops-open').getAttribute('aria-pressed')).toBe('true');
+    $('new').click();
+    $('new').click();
+    expect(creatorOpen()).toBe(false);
+    expect($('new').getAttribute('aria-pressed')).toBe('false');
+    expect($('terminal').hidden).toBe(false);
+  });
+
   it('switches between the monitor and the shell from their buttons', async () => {
     await boot();
     state([ws('a')]);
