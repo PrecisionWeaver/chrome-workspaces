@@ -246,12 +246,11 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
         () => save(loop.name, null),
       ),
     );
-    // The live runs come right under the title, since they are what there is to act on; then the steps, then the small print.
-    card.append(head);
+    // What the loop is (its steps, then the small print) comes first; its runs and workspaces sit just above the buttons.
+    card.append(head, steps, facts);
     const live = runsOf(loop.name);
     const resting = restingOf(loop, live);
     if (live.length + resting.length > 0) card.append(runList(live, resting));
-    card.append(steps, facts);
     card.append(askingPr?.name === loop.name ? prPrompt(loop) : actions);
     return card;
   }
