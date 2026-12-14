@@ -18,16 +18,42 @@ export function workspaceMatches(ws: Workspace, status: WorkspaceStatus | undefi
 
 export interface ListRow {
   ws: Workspace;
-  /** What the switch shortcuts count the workspace by. */
-  number: number;
+  /** What the list counts the workspace by; null for one nested under its parent. */
+  number: number | null;
+  /** Shown under its parent, the workspace whose trigger made it. */
+  nested: boolean;
+  /** How many workspaces are nested under this one, shown or not. */
+  children: number;
 }
 
-/** The workspaces matching `query`, in order. Numbers count every workspace, whatever the filter, so one keeps its number while searching. */
+/**
+ * The workspaces matching `query`, in order, each followed by those nested under it: a workspace whose parent is in the
+ * list and not nested itself. Numbers count every workspace that is not nested, whatever the filter, so one keeps its
+ * number while searching. A nested workspace whose parent the filter hides stands where it is; one in `folded` is
+ * not shown under its parent unless the filter is in use.
+ */
 export function filterList(
   workspaces: readonly Workspace[],
   statuses: Readonly<Record<string, WorkspaceStatus>>,
   query: string,
   waiting: Readonly<Record<string, WaitingOn>> = {},
+  folded: ReadonlySet<string> = new Set(),
 ): ListRow[] {
-  return workspaces.flatMap((ws, index) => (workspaceMatches(ws, statuses[ws.id], query, waiting[ws.id]) ? [{ ws, number: index + 1 }] : []));
+  const byId = new Map(workspaces.map((ws) => [ws.id, ws]));
+  // A parent is in the list and has no parent there itself, so nesting goes one level deep.
+  const hasParent = (ws: Workspace) => !!ws.parent && ws.parent !== ws.id && byId.has(ws.parent);
+  const nestedUnder = (ws: Workspace) => (hasParent(ws) && !hasParent(byId.get(ws.parent as string) as Workspace) ? ws.parent : null);
+  const numbers = new Map(workspaces.filter((ws) => !nestedUnder(ws)).map((ws, index) => [ws.id, index + 1]));
+  const shown = new Set(workspaces.filter((ws) => workspaceMatches(ws, statuses[ws.id], query, waiting[ws.id])).map((ws) => ws.id));
+  const searching = query.trim() !== '';
+  const kids = (parent: string) => workspaces.filter((ws) => nestedUnder(ws) === parent);
+  const row = (ws: Workspace, nested: boolean): ListRow => ({ ws, number: numbers.get(ws.id) ?? null, nested, children: kids(ws.id).length });
+  return workspaces.flatMap((ws) => {
+    if (!shown.has(ws.id)) return [];
+    const parent = nestedUnder(ws);
+    // Drawn after its parent, below; alone here only when the parent is hidden.
+    if (parent) return shown.has(parent) ? [] : [row(ws, false)];
+    const under = folded.has(ws.id) && !searching ? [] : kids(ws.id).filter((kid) => shown.has(kid.id));
+    return [row(ws, false), ...under.map((kid) => row(kid, true))];
+  });
 }

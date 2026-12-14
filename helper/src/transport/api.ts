@@ -147,10 +147,15 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
 
   if (pathname === '/loops/trigger' && req.method === 'POST') {
     const body = await readJson(req);
-    const { name, pr } = typeof body === 'object' && body !== null ? (body as { name?: unknown; pr?: unknown }) : ({} as { name?: unknown; pr?: unknown });
+    const { name, pr, from } =
+      typeof body === 'object' && body !== null
+        ? (body as { name?: unknown; pr?: unknown; from?: unknown })
+        : ({} as { name?: unknown; pr?: unknown; from?: unknown });
     if (typeof name !== 'string' || !name.trim() || name.length > MAX_LOOP_NAME) throw new HttpError(400, 'name is required: the loop to start');
     if (pr !== undefined && pr !== null && (typeof pr !== 'string' || !isPullRequestUrl(pr))) throw new HttpError(400, 'pr must be a GitHub pull request url');
-    const result = inLoops(() => options.scheduler.trigger(name, 'API', typeof pr === 'string' ? pr : null));
+    // The workspace whose terminal asked, which a workspace made for the run is nested under; one that is gone is no parent.
+    const parent = typeof from === 'string' && store.get(from) ? from : null;
+    const result = inLoops(() => options.scheduler.trigger(name, 'API', typeof pr === 'string' ? pr : null, parent));
     // Skipped is an answer, not a failure: the loop is already in hand.
     return { status: result.outcome === 'started' ? 201 : result.outcome === 'queued' ? 202 : 200, body: result };
   }

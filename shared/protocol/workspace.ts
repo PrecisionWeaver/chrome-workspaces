@@ -63,6 +63,8 @@ export interface Workspace {
   pr: string | null;
   /** First message for claude; cleared once a session has started with it. */
   prompt: string | null;
+  /** The workspace whose `cw trigger` made this one, e.g. a watcher; the list nests it there while that workspace is around. */
+  parent: string | null;
   createdAt: string;
 }
 

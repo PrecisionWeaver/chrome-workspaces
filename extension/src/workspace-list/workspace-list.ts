@@ -1,8 +1,9 @@
 import { describeWaiting, needsInputCount, statusLabel } from '../../../shared/workspaces/attention';
 import { nextIndex } from '../../../shared/lib/keynav';
-import { filterList } from '../../../shared/workspaces/list-filter';
+import { filterList, type ListRow } from '../../../shared/workspaces/list-filter';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
 import { type HistoryEntry, type WaitingOn, type Workspace, type WorkspaceStatus, WORKSPACE_COLORS } from '../../../shared/protocol/workspace';
+import { describeRun, type LoopRun, runStep } from '../../../shared/workspaces/loops';
 import { $, caret, confirmButton, createArming, el, icon } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
 import { closeMenu, menuItem, openMenu } from '../ui/menu';
@@ -11,6 +12,8 @@ import { startRename } from './workspace-rename';
 
 // An archive button asks twice; the first click disarms after this long.
 const ARM_MS = 3000;
+// The workspaces whose nested workspaces are folded away, kept across panel loads.
+const FOLDED_KEY = 'foldedParents';
 
 export interface WorkspaceListOptions {
   send(message: ControlToHelper): void;
@@ -20,6 +23,8 @@ export interface WorkspaceListOptions {
     statuses: Record<string, WorkspaceStatus>;
     waiting: Record<string, WaitingOn>;
     history: HistoryEntry[];
+    /** The loops running, by workspace id. */
+    loopRuns: Record<string, LoopRun>;
     /** Whether a workspace that picks no Code Mode starts in it. */
     codeModeDefault: boolean;
   };
@@ -75,6 +80,21 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
   // Archiving asks twice; the first click stays armed through the state updates that redraw the list.
   const arming = createArming(() => renderList(), ARM_MS);
 
+  // Parents whose nested workspaces are folded away.
+  const folded = new Set<string>();
+  void chrome.storage.local.get(FOLDED_KEY).then((stored) => {
+    const ids = (stored as { [FOLDED_KEY]?: unknown })[FOLDED_KEY];
+    if (Array.isArray(ids)) for (const id of ids) if (typeof id === 'string') folded.add(id);
+    if (folded.size) renderList();
+  });
+  function toggleFold(id: string): void {
+    if (!folded.delete(id)) folded.add(id);
+    // A parent that is gone is not kept.
+    const ids = new Set(options.state().workspaces.map((ws) => ws.id));
+    void chrome.storage.local.set({ [FOLDED_KEY]: [...folded].filter((kept) => ids.has(kept)) });
+    renderList();
+  }
+
   const listSearch = $<HTMLInputElement>('list-search');
   let closedOpen = false;
   listSearch.addEventListener('input', renderList);
@@ -100,7 +120,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     // A filter box earns its room once the list is long enough to need one.
     listSearch.hidden = workspaces.length < 5 && listSearch.value === '';
     const here = options.current();
-    const rows = filterList(workspaces, statuses, listSearch.value, wanted).map(({ ws, number }) => workspaceRow(ws, number, here));
+    const rows = filterList(workspaces, statuses, listSearch.value, wanted, folded).map((row) => workspaceRow(row, here));
     // Archived workspaces, kept so one can be brought back with its conversation.
     const closed = history.filter((entry) => !listSearch.value.trim() || entry.name.toLowerCase().includes(listSearch.value.trim().toLowerCase()));
     if (closed.length) {
@@ -212,9 +232,9 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     return item;
   }
 
-  function workspaceRow(ws: Workspace, number: number | null, here: Workspace | undefined): HTMLLIElement {
+  function workspaceRow({ ws, number, nested, children }: ListRow, here: Workspace | undefined): HTMLLIElement {
     const item = document.createElement('li');
-    item.className = `ws${ws.id === here?.id ? ' current' : ''}`;
+    item.className = `ws${ws.id === here?.id ? ' current' : ''}${nested ? ' nested' : ''}`;
     item.dataset.id = ws.id;
     item.setAttribute('role', 'option');
     item.setAttribute('aria-selected', String(ws.id === here?.id));
@@ -226,7 +246,8 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
 
     const badge = document.createElement('span');
     badge.className = 'badge';
-    badge.textContent = number === null ? '–' : String(number);
+    // A nested workspace goes by its parent, so it has no number of its own.
+    badge.textContent = nested ? '' : number === null ? '–' : String(number);
     const status = statuses[ws.id];
     if (status) badge.dataset.status = status;
     // A workspace in a tab group wears the group's color; otherwise the one it was marked with.
@@ -265,6 +286,30 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     );
 
     item.append(badge, name);
+    if (children) {
+      const open = !folded.has(ws.id);
+      const fold = el('button', '', 'fold');
+      fold.type = 'button';
+      fold.title = `${open ? 'Fold away' : 'Show'} the ${children === 1 ? 'workspace' : `${children} workspaces`} it started`;
+      fold.setAttribute('aria-expanded', String(open));
+      fold.setAttribute('aria-label', fold.title);
+      fold.append(caret(open), String(children));
+      fold.addEventListener('click', (event) => {
+        event.stopPropagation();
+        toggleFold(ws.id);
+      });
+      item.append(fold);
+    }
+    // Marks rest at the row's right edge and give way to the hover buttons: where a loop is, and the Chrome icon.
+    const marks: HTMLElement[] = [];
+    const run = options.state().loopRuns[ws.id];
+    if (run) {
+      const step = el('span', `${runStep(run)}/${run.steps.length}`, 'loop-tag');
+      step.dataset.state = run.state;
+      step.title = `Loop "${run.loop}": ${describeRun(run)}`;
+      step.setAttribute('aria-label', `Loop step ${runStep(run)} of ${run.steps.length}`);
+      marks.push(step);
+    }
     // Only a workspace that picked Chrome tools wears a mark, the browser's; Code Mode shows in the context menu.
     if (ws.codeMode === false) {
       const mode = el('span', '', 'mode chrome');
@@ -272,7 +317,12 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       mode.setAttribute('role', 'img');
       mode.setAttribute('aria-label', 'Chrome tools');
       mode.append(icon('chrome'));
-      item.append(mode);
+      marks.push(mode);
+    }
+    if (marks.length) {
+      const holder = el('span', '', 'marks');
+      holder.append(...marks);
+      item.append(holder);
     }
     if (ws.pinned) {
       const pin = document.createElement('span');
