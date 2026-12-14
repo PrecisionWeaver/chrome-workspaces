@@ -42,10 +42,12 @@ describe('preferencesCard', () => {
     selects[0]!.dispatchEvent(new Event('change'));
     selects[1]!.value = 'compact';
     selects[1]!.dispatchEvent(new Event('change'));
-    const box = card.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    box.checked = true;
-    box.dispatchEvent(new Event('change'));
-    expect(changes).toEqual([{ theme: 'light' }, { density: 'compact' }, { notify: true }]);
+    const [box, gates] = card.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    box!.checked = true;
+    box!.dispatchEvent(new Event('change'));
+    gates!.checked = true;
+    gates!.dispatchEvent(new Event('change'));
+    expect(changes).toEqual([{ theme: 'light' }, { density: 'compact' }, { notify: true }, { notifyGates: true }]);
   });
 
   it('starts each control from the saved value', () => {

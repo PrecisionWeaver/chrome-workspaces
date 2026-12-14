@@ -57,6 +57,12 @@ export function preferencesCard(prefs: PrefsHandle, shortcuts: Readonly<Record<s
       (notify) => prefs.set({ notify }),
       'When a workspace starts waiting for input or finishes. The toolbar icon always shows how many are waiting.',
     ),
+    checkbox(
+      'Notify at loop gates',
+      prefs.get().notifyGates,
+      (notifyGates) => prefs.set({ notifyGates }),
+      'Only when a loop stops at a step that waits for you to press Enter, with the other notifications off.',
+    ),
   );
   // The button sits in the header, to the right of the title, since it is for all four keys below.
   const head = el('div', '', 'settings-card-head');

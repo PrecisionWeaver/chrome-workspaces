@@ -4,6 +4,8 @@ import { DEFAULT_USAGE_RANGE, USAGE_RANGES, type UsageRangeId } from '../../../s
 export interface Prefs {
   /** Desktop notification when a workspace starts waiting for input or finishes. */
   notify: boolean;
+  /** Desktop notification when a loop stops at a gate for you, even with `notify` off. */
+  notifyGates: boolean;
   theme: Theme;
   density: Density;
   /** The setup checklist in Settings was dismissed. */
@@ -16,6 +18,7 @@ export interface Prefs {
 
 const DEFAULTS: Prefs = {
   notify: false,
+  notifyGates: false,
   theme: 'system',
   density: 'comfortable',
   setupDismissed: false,
@@ -28,6 +31,7 @@ export function normalizePrefs(stored: unknown): Prefs {
   const p = (typeof stored === 'object' && stored !== null ? stored : {}) as Partial<Record<keyof Prefs, unknown>>;
   return {
     notify: p.notify === true,
+    notifyGates: p.notifyGates === true,
     theme: THEMES.includes(p.theme as Theme) ? (p.theme as Theme) : DEFAULTS.theme,
     density: DENSITIES.includes(p.density as Density) ? (p.density as Density) : DEFAULTS.density,
     setupDismissed: p.setupDismissed === true,

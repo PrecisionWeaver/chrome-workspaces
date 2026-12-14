@@ -13,9 +13,11 @@ export function installAttention({ workspaces, open }: AttentionDeps) {
   let previous: Record<string, WorkspaceStatus> | null = null;
   const find = (id: string) => workspaces().find((ws) => ws.id === id);
 
-  async function notificationsOn(): Promise<boolean> {
-    const { prefs } = (await chrome.storage.local.get('prefs')) as { prefs?: { notify?: boolean } };
-    return prefs?.notify === true;
+  /** Which notifications are on: every one, or only a loop stopping at a gate. */
+  async function notificationsOn(): Promise<{ all: boolean; gates: boolean }> {
+    const { prefs } = (await chrome.storage.local.get('prefs')) as { prefs?: { notify?: boolean; notifyGates?: boolean } };
+    const all = prefs?.notify === true;
+    return { all, gates: all || prefs?.notifyGates === true };
   }
 
   chrome.notifications.onClicked.addListener((notificationId) => {
@@ -25,7 +27,7 @@ export function installAttention({ workspaces, open }: AttentionDeps) {
   });
 
   return {
-    /** Shows how many workspaces wait on the user, and notifies when one starts waiting or finishes. */
+    /** Shows how many workspaces wait on the user, and notifies when one starts waiting or finishes, or only when a loop reaches a gate. */
     async announce(statuses: Record<string, WorkspaceStatus>, wantedBy: Record<string, WaitingOn>): Promise<void> {
       const waiting = needsInputCount(
         statuses,
@@ -36,10 +38,13 @@ export function installAttention({ workspaces, open }: AttentionDeps) {
       // The first state only sets the baseline, so reopening Chrome with sessions already waiting is quiet.
       const events = previous ? attentionEvents(previous, statuses) : [];
       previous = statuses;
-      if (events.length === 0 || !(await notificationsOn())) return;
+      if (events.length === 0) return;
+      const on = await notificationsOn();
+      if (!on.gates) return;
       for (const event of events) {
         const workspace = find(event.id);
-        if (!workspace) continue;
+        const atGate = event.kind === 'needs_input' && wantedBy[event.id]?.type === 'loop_gate';
+        if (!workspace || !(on.all || atGate)) continue;
         const wanted = describeWaiting(workspace.name, wantedBy[event.id]);
         chrome.notifications.create(`ws-${event.id}`, {
           type: 'basic',

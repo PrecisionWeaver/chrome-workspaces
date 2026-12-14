@@ -37,7 +37,7 @@ A loop is a list of messages to send one after another, each once Claude has ans
 ]
 ```
 
-A step is text, or `{ "prompt": ..., "gate": true }`. A loop that opens on a gate, started with a new workspace, pastes that step once Claude is up, never sends it. `PR-URL` and `PROJ-XXX` are filled in from the workspace's own pull request and ticket when the run starts. A plain step is sent for you. A **gate** is pasted and left: the run stops there, the workspace shows as needing input, and nothing more goes until you press Enter (or change the text first, or send something else). Put a gate before anything you would not want done unread, like posting a review.
+A step is text, or `{ "prompt": ..., "gate": true }`. A loop that opens on a gate, started with a new workspace, pastes that step once Claude is up, never sends it. `PR-URL` and `PROJ-XXX` are filled in from the workspace's own pull request and ticket when the run starts. A plain step is sent for you. A **gate** is pasted and left: the run stops there, the workspace shows as needing input (with a desktop notification if [**Notify at loop gates**](#attention) or **Desktop notifications** is on), and nothing more goes until you press Enter (or change the text first, or send something else). Put a gate before anything you would not want done unread, like posting a review.
 
 Start one from `⌘K` (**Run loop: Review PR**, in the workspace in view), from the New workspace view (**Start with → Loop**, which lists the steps as that workspace will get them), or with `cw loop`. A strip above the terminal shows the steps, which one is in hand, and **Stop**. In the workspace list, its row carries the step it is on (`2/3`), amber at a gate or once paused, until you hover for the row's buttons. The next step waits for Claude to be idle for two seconds, so a turn that ends while a background agent is still to report back is not cut short.
 
@@ -167,7 +167,7 @@ Drag workspaces in the list; the shortcuts follow that order. Workspaces that sh
 
 ## Attention
 
-The toolbar icon shows how many workspaces are waiting for input, and the list header says so too. Turn on **Desktop notifications** in Settings to be told when one starts waiting or finishes; clicking the notification switches to it. A permission prompt raised by a subagent clears when that subagent carries on, not only when Claude itself does. The notification says whether Claude wants your permission (and for what) or an answer, in Claude's own words; the workspace's tooltip and Source control's chip say the same, and `permission` or `question` in the filter box finds the workspaces waiting on one.
+The toolbar icon shows how many workspaces are waiting for input, and the list header says so too. Turn on **Desktop notifications** in Settings to be told when one starts waiting or finishes; clicking the notification switches to it. **Notify at loop gates** alone tells you only when a [loop](#loops) stops at a gate for you to press Enter, not about every step that finishes or every run of a watcher. A permission prompt raised by a subagent clears when that subagent carries on, not only when Claude itself does. The notification says whether Claude wants your permission (and for what) or an answer, in Claude's own words; the workspace's tooltip and Source control's chip say the same, and `permission` or `question` in the filter box finds the workspaces waiting on one.
 
 ## Status
 
