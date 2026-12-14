@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { LoopsEdit } from '../../../shared/workspaces/loop-draft';
 import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
-import type { Prompt } from '../../../shared/protocol/workspace';
-import { loadPanelHtml } from '../../testing/fixtures';
+import type { Prompt, Workspace } from '../../../shared/protocol/workspace';
+import { loadPanelHtml, makeWorkspace } from '../../testing/fixtures';
 import { createLoopsView, type LoopsView, seenKeyOf } from './loops-view';
 
 const REVIEW: Loop = {
@@ -32,6 +32,7 @@ let sent: ControlToHelper[];
 let prompts: Prompt[];
 let runs: Record<string, LoopRun>;
 let opened: string[];
+let workspaces: Workspace[];
 const body = () => document.getElementById('loops-body') as HTMLDivElement;
 const buttons = (root: ParentNode = body()) => [...root.querySelectorAll('button')];
 const click = (label: string, root: ParentNode = body()) => {
@@ -64,11 +65,14 @@ beforeEach(() => {
   prompts = [];
   runs = {};
   opened = [];
+  workspaces = [];
   view = createLoopsView({
     send: (message) => (sent.push(message), true),
     onToggle: vi.fn(),
     runs: () => runs,
     workspaceName: (id) => (id === 'ws-1' ? 'pec-platform#4260' : null),
+    workspaces: () => workspaces,
+    statusOf: (id) => (id === 'ws-9' ? 'needs input' : 'idle'),
     open: (id) => void opened.push(id),
     prompts: () => prompts,
   });
@@ -200,6 +204,28 @@ describe('the runs under way', () => {
     expect(buttons(rows[0]).some((b) => b.textContent === 'Resume')).toBe(false);
     click('Resume', rows[1]);
     expect(sent.at(-1)).toEqual({ type: 'resumeLoop', id: 'ws-2' });
+    expect(card('Deploy check').querySelector('.loop-runs')).toBeNull();
+  });
+
+  it('lists the workspaces a loop runs in between runs, the one it names and those a run made, with Open', () => {
+    workspaces = [
+      makeWorkspace({ id: 'ws-8', name: 'reviews' }),
+      makeWorkspace({ id: 'ws-9', name: 'acme/app#12', loop: 'review' }),
+      makeWorkspace({ id: 'ws-1', name: 'pec-platform#4260', loop: 'Review' }),
+      makeWorkspace({ id: 'ws-7', name: 'acme/api#3' }),
+    ];
+    runs = { 'ws-1': run('gate', 2) };
+    open();
+    const rows = [...card('Review').querySelectorAll('.loop-run')];
+    expect(rows.map((row) => row.querySelector('.loop-run-text')?.textContent)).toEqual([
+      expect.stringMatching(/^pec-platform#4260: /),
+      'reviews: no run under way, idle',
+      'acme/app#12: no run under way, needs input',
+    ]);
+    expect(rows[1]!.classList.contains('resting')).toBe(true);
+    expect(buttons(rows[1]).map((b) => b.textContent)).toEqual(['Open']);
+    click('Open', rows[2]);
+    expect(opened).toEqual(['ws-9']);
     expect(card('Deploy check').querySelector('.loop-runs')).toBeNull();
   });
 

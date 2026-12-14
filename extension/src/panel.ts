@@ -3,6 +3,7 @@ import { onFocusCommand } from './panel/focus-command';
 import { ticketUrl } from '../../shared/lib/jira';
 import type { ControlToClient } from '../../shared/protocol/protocol';
 import type { Workspace } from '../../shared/protocol/workspace';
+import { statusLabel } from '../../shared/workspaces/attention';
 import type { ReviewRequest } from '../../shared/protocol/pull-requests';
 import { createActivitySection } from './activity/activity-section';
 import { followAppearance } from './app/appearance';
@@ -148,6 +149,8 @@ const loopsView = createLoopsView({
   prompts: () => state.prompts,
   runs: () => state.loopRuns,
   workspaceName: (id) => state.workspaces.find((ws) => ws.id === id)?.name ?? null,
+  workspaces: () => state.workspaces,
+  statusOf: (id) => statusLabel(state.statuses[id], state.waiting[id]),
   open: (id) => {
     const ws = state.workspaces.find((other) => other.id === id);
     if (!ws) return;

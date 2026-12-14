@@ -65,6 +65,8 @@ export interface Workspace {
   prompt: string | null;
   /** The workspace whose `cw trigger` made this one, e.g. a watcher; the list nests it there while that workspace is around. */
   parent: string | null;
+  /** The loop a run of which made this workspace; the loop's card in the Loops view lists it. */
+  loop: string | null;
   createdAt: string;
 }
 

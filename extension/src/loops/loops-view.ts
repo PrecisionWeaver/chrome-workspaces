@@ -1,6 +1,6 @@
 import { nextIndex } from '../../../shared/lib/keynav';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
-import type { Prompt, SlashCommand } from '../../../shared/protocol/workspace';
+import type { Prompt, SlashCommand, Workspace } from '../../../shared/protocol/workspace';
 import { oneLine } from '../../../shared/sessions/timeline';
 import {
   copyName,
@@ -24,6 +24,10 @@ export interface LoopsViewOptions {
   runs(): Record<string, LoopRun>;
   /** A workspace's name, by id; null when the panel does not know it. */
   workspaceName(id: string): string | null;
+  /** Every workspace, for the ones a loop's runs go to. */
+  workspaces(): readonly Workspace[];
+  /** A workspace's status in a word or two (`idle`, `needs input`); empty when its claude is not running. */
+  statusOf(id: string): string;
   /** Shows a workspace's terminal, where its run's strip is. */
   open(id: string): void;
   /** Called when the view opens or closes, so the panel can swap it with the terminal. */
@@ -153,8 +157,15 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     return Object.entries(options.runs()).filter(([, run]) => run.loop.toLowerCase() === name.toLowerCase());
   }
 
-  /** Where each run of a loop is, with the way to it: Open shows its workspace, where its strip has the rest. */
-  function runList(live: [string, LoopRun][]): HTMLElement {
+  /** The workspaces a loop's runs went to with no run under way now: the one it names, and any a run of it made. */
+  function restingOf(loop: Loop, live: [string, LoopRun][]): Workspace[] {
+    const name = loop.name.toLowerCase();
+    const named = loop.workspace?.toLowerCase();
+    return options.workspaces().filter((ws) => (ws.loop?.toLowerCase() === name || ws.name.toLowerCase() === named) && !live.some(([id]) => id === ws.id));
+  }
+
+  /** Where each run of a loop is, with the way to it: Open shows its workspace, where its strip has the rest. Then its workspaces between runs. */
+  function runList(live: [string, LoopRun][], resting: Workspace[]): HTMLElement {
     const list = el('ul', '', 'loop-runs');
     for (const [id, run] of live) {
       const row = el('li', '', `loop-run ${run.state}`);
@@ -166,6 +177,17 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
       );
       if (run.state === 'paused') row.append(button('Resume', () => send({ type: 'resumeLoop', id })));
       row.append(button('Stop', () => send({ type: 'stopLoop', id })));
+      list.append(row);
+    }
+    for (const ws of resting) {
+      const row = el('li', '', 'loop-run resting');
+      const where = el('span', '', 'loop-run-text');
+      const status = options.statusOf(ws.id);
+      where.append(el('strong', ws.name), document.createTextNode(`: no run under way${status ? `, ${status}` : ''}`));
+      row.append(
+        where,
+        button('Open', () => options.open(ws.id)),
+      );
       list.append(row);
     }
     return list;
@@ -227,7 +249,8 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     // The live runs come right under the title, since they are what there is to act on; then the steps, then the small print.
     card.append(head);
     const live = runsOf(loop.name);
-    if (live.length > 0) card.append(runList(live));
+    const resting = restingOf(loop, live);
+    if (live.length + resting.length > 0) card.append(runList(live, resting));
     card.append(steps, facts);
     card.append(askingPr?.name === loop.name ? prPrompt(loop) : actions);
     return card;

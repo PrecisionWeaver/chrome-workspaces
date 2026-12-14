@@ -21,6 +21,7 @@ const ws = (id: string, windowId: number | null, groupId: number | null = null):
   pr: null,
   prompt: null,
   parent: null,
+  loop: null,
   createdAt: '2026-01-01T00:00:00Z',
 });
 
