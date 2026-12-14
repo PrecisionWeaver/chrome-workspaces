@@ -286,7 +286,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     );
 
     item.append(badge);
-    // A parent's caret comes before its name, as a tree's does, and how many it started after it.
+    // A parent's caret comes before its name, as a tree's does; how many it started is in its tip.
     if (children) {
       const open = !folded.has(ws.id);
       const fold = el('button', '', 'fold');
@@ -299,7 +299,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
         event.stopPropagation();
         toggleFold(ws.id);
       });
-      item.append(fold, name, el('span', String(children), 'fold-count'));
+      item.append(fold, name);
     } else item.append(name);
     // Marks rest at the row's right edge and give way to the hover buttons: where a loop is, and the Chrome icon.
     const marks: HTMLElement[] = [];

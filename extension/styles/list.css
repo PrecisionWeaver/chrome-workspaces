@@ -343,19 +343,6 @@ body.collapsed #new .label {
   cursor: pointer;
 }
 
-/* How many it started, right after the name: the name gives up the row's slack to it, which pushes the rest right. */
-.ws .fold + .name {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.ws .fold-count {
-  flex: none;
-  margin: 0 auto 0 -4px;
-  color: var(--faint);
-  font: 10px var(--mono);
-}
-
 .ws .fold:hover {
   background: var(--raised);
   color: var(--text);
@@ -836,7 +823,6 @@ body.collapsed .ws .name,
 body.collapsed .ws .remove,
 body.collapsed .ws .marks,
 body.collapsed .ws .fold,
-body.collapsed .ws .fold-count,
 body.collapsed .ws .pop-out,
 body.collapsed #git,
 body.collapsed #reviews,
