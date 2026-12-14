@@ -51,8 +51,14 @@ function segmented<T extends string | number>(
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** A ring's radius in a 36-unit square: its circumference is 100, so a dash length is a percentage. */
+/** A ring's radius about the centre of a 36-unit square: its circumference is 100, so a dash length is a percentage. */
 const RING_R = 50 / Math.PI;
+
+/**
+ * The square a ring is drawn in, a unit wider than 36 on every side: the radius alone leaves under 2 units for the
+ * stroke outside it, and the donut's thicker stroke and the pace tick reach past that.
+ */
+const RING_BOX = '-1 -1 38 38';
 
 function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>): SVGElementTagNameMap[K] {
   const node = document.createElementNS(SVG, tag);
@@ -104,13 +110,13 @@ export function planCard(s: SystemSnapshot): HTMLElement {
     ring.setAttribute('role', 'progressbar');
     ring.setAttribute('aria-label', limit.label);
     ring.setAttribute('aria-valuenow', String(used));
-    const chart = svg('svg', { class: 'plan-ring', viewBox: '0 0 36 36', 'aria-hidden': 'true' });
+    const chart = svg('svg', { class: 'plan-ring', viewBox: RING_BOX, 'aria-hidden': 'true' });
     chart.append(svg('circle', { class: 'plan-meter-track', cx: 18, cy: 18, r: RING_R }), arc('plan-meter-fill', 0, Math.min(100, limit.percent)));
     const pace = planPace(limit, now);
     if (pace) {
       // A short stroke across the ring where an even pace would be by now.
-      const [x1, y1] = around(pace.expectedPercent, RING_R - 3.2);
-      const [x2, y2] = around(pace.expectedPercent, RING_R + 3.2);
+      const [x1, y1] = around(pace.expectedPercent, RING_R - 2.8);
+      const [x2, y2] = around(pace.expectedPercent, RING_R + 2.8);
       const tick = svg('line', { class: 'plan-meter-pace', x1, y1, x2, y2 });
       hoverTip(tick, `Even pace: ${Math.round(pace.expectedPercent)}% by now`);
       chart.append(tick);
@@ -159,7 +165,7 @@ function workspaceSplit(s: SystemSnapshot, days: number): HTMLElement | null {
     const costUsd = rest.reduce((sum, w) => sum + w.costUsd, 0);
     shown.push({ id: '', name: '', label: `${rest.length} more`, slice: 'rest', tokens, costUsd });
   }
-  const chart = svg('svg', { class: 'usage-donut-chart', viewBox: '0 0 36 36', role: 'img', 'aria-label': 'Usage by workspace' });
+  const chart = svg('svg', { class: 'usage-donut-chart', viewBox: RING_BOX, role: 'img', 'aria-label': 'Usage by workspace' });
   const list = el('div', '', 'usage-split');
   list.setAttribute('role', 'list');
   // A small gap between slices, in percent of the way round, so neighbours read as two.
