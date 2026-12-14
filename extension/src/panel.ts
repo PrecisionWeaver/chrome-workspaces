@@ -281,7 +281,7 @@ function openWorkspace(ws: Workspace): void {
   void switchTo(ws, send, state.workspaces);
 }
 
-newButton.addEventListener('click', () => creator.show());
+newButton.addEventListener('click', () => (creator.isOpen ? creator.close() : creator.show()));
 
 collapsible({ section: document.body, toggle: $<HTMLButtonElement>('collapse'), storageKey: 'listCollapsed', onChange: session.fit });
 
