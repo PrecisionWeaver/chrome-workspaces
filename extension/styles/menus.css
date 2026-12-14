@@ -102,38 +102,20 @@
 }
 
 .ws .loop-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
-.ws .loop-dot {
-  width: 6px;
-  height: 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-}
-
-.ws .loop-dot.gate {
-  border-style: dashed;
+/* At a gate or paused, the run waits on you. */
+.ws .loop-tag[data-state='gate'],
+.ws .loop-tag[data-state='paused'] {
   border-color: var(--wait);
-}
-
-.ws .loop-dot.done {
-  background: var(--muted);
-  border-color: var(--muted);
-}
-
-.ws .loop-dot.current {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-/* At a gate or paused, the run waits on you: the step in hand, or the steps sent before a pause, turn amber. */
-.ws .loop-tag[data-state='gate'] .loop-dot.current,
-.ws .loop-tag[data-state='paused'] .loop-dot.done {
-  background: var(--wait);
-  border-color: var(--wait);
+  color: var(--wait);
 }
 
 .ws:hover .marks,

@@ -3,7 +3,7 @@ import { nextIndex } from '../../../shared/lib/keynav';
 import { filterList, type ListRow } from '../../../shared/workspaces/list-filter';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
 import { type HistoryEntry, type WaitingOn, type Workspace, type WorkspaceStatus, WORKSPACE_COLORS } from '../../../shared/protocol/workspace';
-import { describeRun, type LoopRun, runStep, stepPlaces } from '../../../shared/workspaces/loops';
+import { describeRun, type LoopRun, runStep } from '../../../shared/workspaces/loops';
 import { $, caret, confirmButton, createArming, el, icon } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
 import { closeMenu, menuItem, openMenu } from '../ui/menu';
@@ -304,12 +304,8 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     const marks: HTMLElement[] = [];
     const run = options.state().loopRuns[ws.id];
     if (run) {
-      // A dot a step: done, in hand, or to come; a gate's is dashed.
-      const step = el('span', '', 'loop-tag');
+      const step = el('span', `${runStep(run)}/${run.steps.length}`, 'loop-tag');
       step.dataset.state = run.state;
-      const places = stepPlaces(run);
-      step.append(...run.steps.map((s, index) => el('span', '', `loop-dot ${places[index]}${s.gate ? ' gate' : ''}`)));
-      step.setAttribute('role', 'img');
       step.title = `Loop "${run.loop}": ${describeRun(run)}`;
       step.setAttribute('aria-label', `Loop step ${runStep(run)} of ${run.steps.length}`);
       marks.push(step);

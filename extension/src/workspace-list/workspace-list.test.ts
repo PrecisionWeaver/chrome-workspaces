@@ -337,10 +337,7 @@ describe('the context menu', () => {
     data = { ...data, loopRuns: { a: run(2, 'running'), b: run(3, 'gate') } };
     state([ws('a'), ws('b', { codeMode: false }), ws('c')]);
     const tags = rows().map((row) => row.querySelector<HTMLElement>('.loop-tag'));
-    const dots = (tag: HTMLElement | null) => (tag ? [...tag.children].map((dot) => dot.className.replace('loop-dot ', '')) : null);
-    expect(tags.map(dots)).toEqual([['done', 'current', 'pending gate'], ['done', 'done', 'current gate'], null]);
-    expect(tags[0]!.textContent).toBe('');
-    expect(tags[0]!.getAttribute('aria-label')).toBe('Loop step 2 of 3');
+    expect(tags.map((tag) => tag?.textContent ?? null)).toEqual(['2/3', '3/3', null]);
     expect(tags[0]!.title).toBe('Loop "PR review": Step 2 of 3 is with Claude');
     expect(tags.map((tag) => tag?.dataset.state ?? null)).toEqual(['running', 'gate', null]);
     expect([...rows()[1]!.querySelector('.marks')!.children].map((mark) => mark.className)).toEqual(['loop-tag', 'mode chrome']);
