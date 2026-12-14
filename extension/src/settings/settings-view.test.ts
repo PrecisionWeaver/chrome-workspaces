@@ -105,7 +105,7 @@ async function open(snapshot: SystemSnapshot = makeSnapshot()) {
 describe('plan usage card', () => {
   const resets = (minutes: number) => new Date(Date.parse('2026-03-10T12:00:00.000Z') + minutes * 60_000).toISOString();
 
-  it('draws a bar for each limit with how much is used and when it resets, and says how old the figures are', async () => {
+  it('draws a ring for each limit with how much is used and when it resets, and says how old the figures are', async () => {
     await open(
       makeSnapshot({
         plan: {
@@ -122,12 +122,12 @@ describe('plan usage card', () => {
     expect(labels).toEqual(['Current session', 'Current week']);
     expect([...plan.querySelectorAll('.plan-limit-percent')].map((n) => n.textContent)).toEqual(['24% used', '95% used']);
     expect(plan.querySelector('.plan-limit-reset')!.textContent).toBe('Resets in 2h 10m');
-    expect([...plan.querySelectorAll<HTMLElement>('.plan-meter-fill')].map((n) => n.style.width)).toEqual(['23.5%', '95%']);
+    expect([...plan.querySelectorAll('.plan-meter-fill')].map((n) => n.getAttribute('stroke-dasharray'))).toEqual(['23.5 76.5', '95 5']);
     expect([...plan.querySelectorAll('.plan-meter')].map((n) => n.classList.contains('bad'))).toEqual([false, true]);
     expect(plan.textContent).toContain('Reported 5m ago.');
   });
 
-  it('marks an even pace on the bar and warns only when the limit would run out before it resets', async () => {
+  it('marks an even pace on the ring and warns only when the limit would run out before it resets', async () => {
     await open(
       makeSnapshot({
         plan: {
@@ -141,7 +141,15 @@ describe('plan usage card', () => {
       }),
     );
     const lines = [...card('Plan usage').querySelectorAll('.plan-limit')];
-    expect(lines.map((n) => n.querySelector<HTMLElement>('.plan-meter-pace')?.style.left)).toEqual(['50%', `${(4 / 7) * 100}%`, undefined]);
+    expect(lines.map((n) => n.querySelector('.plan-meter-pace')?.getAttribute('data-tip'))).toEqual([
+      'Even pace: 50% by now',
+      'Even pace: 57% by now',
+      undefined,
+    ]);
+    // Half way round a ring is straight down from its centre.
+    const half = lines[0].querySelector('.plan-meter-pace')!;
+    expect(Number(half.getAttribute('x1'))).toBeCloseTo(18);
+    expect(Number(half.getAttribute('y1'))).toBeGreaterThan(18);
     expect(lines.map((n) => n.querySelector('.plan-limit-pace') !== null)).toEqual([false, true, false]);
     expect(lines[1].querySelector('.plan-limit-pace')!.textContent).toMatch(/^At this pace you'll hit the limit .+, before it resets$/);
   });
@@ -154,7 +162,7 @@ describe('plan usage card', () => {
     );
     const plan = card('Plan usage');
     expect(plan.querySelector('.plan-limit-percent')!.textContent).toBe('100% used');
-    expect(plan.querySelector<HTMLElement>('.plan-meter-fill')!.style.width).toBe('100%');
+    expect(plan.querySelector('.plan-meter-fill')!.getAttribute('stroke-dasharray')).toBe('100 0');
     expect(plan.querySelector('.plan-meter')!.classList.contains('bad')).toBe(true);
     expect(plan.querySelector('.plan-meter')!.getAttribute('aria-valuenow')).toBe('100');
   });

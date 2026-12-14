@@ -51,7 +51,7 @@ export function fileIconEl(fileIcon: { icon: string; tone: string }): SVGSVGElem
  * Text shown at once while `node` is hovered, where a native tooltip waits about a second. Needs `installHoverTips`.
  * `target` is a selector for a descendant to sit the tip against instead of `node` itself, such as the filled part of a bar.
  */
-export function hoverTip(node: HTMLElement, text: string, target?: string): void {
+export function hoverTip(node: HTMLElement | SVGElement, text: string, target?: string): void {
   node.dataset.tip = text;
   if (target) node.dataset.tipTarget = target;
 }
