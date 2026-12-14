@@ -223,6 +223,8 @@ describe('the runs under way', () => {
       'acme/app#12: no run under way, needs input',
     ]);
     expect(rows[1]!.classList.contains('resting')).toBe(true);
+    // Below the steps and the small print, just above the buttons.
+    expect([...card('Review').children].map((n) => n.className)).toEqual(['loop-card-head', 'loop-step-list', 'loop-facts', 'loop-runs', 'settings-actions']);
     expect(buttons(rows[1]).map((b) => b.textContent)).toEqual(['Open']);
     click('Open', rows[2]);
     expect(opened).toEqual(['ws-9']);
