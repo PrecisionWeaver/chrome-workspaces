@@ -793,54 +793,94 @@
   font-size: 11px;
 }
 
-.plan-limit {
+.plan-rings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: 12px 16px;
   margin-bottom: 12px;
 }
 
-.plan-limit-head {
+.plan-limit {
   display: flex;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-
-.plan-limit-percent,
-.plan-limit-reset {
-  color: var(--muted);
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  min-width: 96px;
+  max-width: 180px;
+  text-align: center;
 }
 
 .plan-meter {
   position: relative;
-  height: 8px;
-  overflow: hidden;
-  background: var(--raised);
-  border-radius: var(--radius);
+  width: 84px;
+  height: 84px;
+  margin-bottom: 6px;
 }
 
-.plan-meter-pace {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--text);
-  opacity: 0.6;
+.plan-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.plan-limit-pace {
-  color: var(--wait);
+.plan-ring circle {
+  fill: none;
+  stroke-width: 3.2;
+}
+
+.plan-meter-track {
+  stroke: var(--raised);
 }
 
 .plan-meter-fill {
-  display: block;
-  height: 100%;
-  background: var(--accent);
+  stroke: var(--accent);
 }
 
 .plan-meter.warn .plan-meter-fill {
-  background: var(--wait);
+  stroke: var(--wait);
 }
 
 .plan-meter.bad .plan-meter-fill {
-  background: var(--bad);
+  stroke: var(--bad);
+}
+
+.plan-meter-pace {
+  stroke: var(--text);
+  stroke-width: 0.8;
+  opacity: 0.7;
+}
+
+.plan-limit-percent {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  line-height: 1.15;
+  color: var(--muted);
+}
+
+/* The number big, "used" small under it. */
+.plan-limit-percent strong {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.plan-limit-label {
+  font-weight: 600;
+}
+
+.plan-limit-reset {
+  color: var(--muted);
+}
+
+.plan-limit-pace {
+  margin-top: 2px;
+  color: var(--wait);
 }
 
 .usage-split-title {
@@ -848,41 +888,115 @@
   color: var(--muted);
 }
 
+/* The split's colours, checked for colour blindness against the card in each theme; the rest is grey. */
+.usage-donut {
+  --slice-1: #3987e5;
+  --slice-2: #d95926;
+  --slice-3: #199e70;
+  --slice-4: #c98500;
+  --slice-5: #d55181;
+  --slice-rest: var(--faint);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 6px 0 10px;
+}
+
+:root[data-theme='light'] .usage-donut {
+  --slice-1: #2a78d6;
+  --slice-2: #eb6834;
+  --slice-3: #1baf7a;
+  --slice-4: #eda100;
+  --slice-5: #e87ba4;
+  --slice-rest: #b9bec7;
+}
+
+.usage-donut-ring {
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 96px;
+}
+
+.usage-donut-chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.usage-slice {
+  fill: none;
+  stroke-width: 5;
+}
+
+.usage-donut-total {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  pointer-events: none;
+}
+
 .usage-split {
   display: flex;
+  flex: 1 1 160px;
   flex-direction: column;
   gap: 4px;
-  margin-top: 4px;
+  min-width: 0;
 }
 
 .usage-split-row {
   display: grid;
-  grid-template-columns: minmax(0, 7em) 1fr auto;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
+}
+
+.usage-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* Set on a slice and its swatch alike, so the two always match. */
+.usage-donut .s1 {
+  --slice: var(--slice-1);
+}
+
+.usage-donut .s2 {
+  --slice: var(--slice-2);
+}
+
+.usage-donut .s3 {
+  --slice: var(--slice-3);
+}
+
+.usage-donut .s4 {
+  --slice: var(--slice-4);
+}
+
+.usage-donut .s5 {
+  --slice: var(--slice-5);
+}
+
+.usage-donut .rest {
+  --slice: var(--slice-rest);
+}
+
+.usage-swatch {
+  background: var(--slice);
+}
+
+.usage-slice {
+  stroke: var(--slice);
 }
 
 .usage-split-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.usage-split-track {
-  height: 8px;
-  background: var(--bg);
-  border-radius: 3px;
-}
-
-.usage-split-fill {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  border-radius: 3px;
-}
-
-:root[data-theme='light'] .usage-split-track {
-  background: var(--raised);
 }
 
 .usage-split-figure {

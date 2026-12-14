@@ -47,14 +47,15 @@ describe('planCard', () => {
     expect(notes(node)[0]).toContain('No figures yet');
   });
 
-  it('draws each limit as a progress bar the assistive tree can read', () => {
+  it('draws each limit as a ring the assistive tree reads as a progress bar', () => {
     const limits = [{ id: 'five_hour', label: 'Current session', percent: 23.5, resetsAt: resets(130) }];
     const bar = planCard(makeSnapshot({ plan: { limits, updatedAt: '2026-03-10T11:55:00.000Z' } })).querySelector('.plan-meter')!;
     expect(bar.getAttribute('role')).toBe('progressbar');
     expect(bar.getAttribute('aria-label')).toBe('Current session');
     expect(bar.getAttribute('aria-valuenow')).toBe('24');
-    expect(bar.querySelector<HTMLElement>('.plan-meter-fill')!.style.width).toBe('23.5%');
-    expect(bar.querySelector('.plan-meter-pace')!.getAttribute('aria-hidden')).toBe('true');
+    expect(bar.querySelector('.plan-meter-fill')!.getAttribute('stroke-dasharray')).toBe('23.5 76.5');
+    expect(bar.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+    expect(bar.querySelector('.plan-meter-pace')).not.toBeNull();
   });
 
   it('warns in amber from 70% and in red from 90%', () => {
@@ -151,20 +152,27 @@ describe('usageCard', () => {
   describe('the split by workspace', () => {
     const own = (name: string, tokens: number, costUsd: number) => ({ id: name, name, daily: [{ day: '2026-03-10', tokens, costUsd }] });
 
-    it('sizes each bar by cost, and lists each as a tip', () => {
+    it('sizes each slice by cost, with a gap between them, and lists each as a tip', () => {
       const node = card({ workspaces: [own('acme/app', 100, 3), own('acme/api', 100, 1)] }, 'today');
       const rows = [...node.querySelectorAll<HTMLElement>('.usage-split-row')];
       expect(node.querySelector('.usage-split')!.getAttribute('role')).toBe('list');
-      expect(rows.map((r) => r.querySelector<HTMLElement>('.usage-split-fill')!.style.width)).toEqual(['75%', '25%']);
+      const slices = [...node.querySelectorAll('.usage-slice')];
+      expect(slices.map((n) => n.getAttribute('stroke-dasharray'))).toEqual(['74.2 25.8', '24.2 75.8']);
+      expect(slices.map((n) => n.getAttribute('stroke-dashoffset'))).toEqual(['25', '-50']);
+      expect(slices.map((n) => n.getAttribute('class'))).toEqual(['usage-slice s1', 'usage-slice s2']);
+      expect(rows.map((r) => r.querySelector('.usage-swatch')!.className)).toEqual(['usage-swatch s1', 'usage-swatch s2']);
       expect(rows.map((r) => r.querySelector('.usage-split-figure')!.textContent)).toEqual(['~$3.00 · 75%', '~$1.00 · 25%']);
-      expect(rows[0]!.dataset.tip).toBe('acme/app\n100 tokens · ~$3.00');
+      expect(rows[0]!.dataset.tip).toBe('acme/app\n100 tokens · ~$3.00 · 75%');
+      expect(slices[0]!.getAttribute('data-tip')).toBe(rows[0]!.dataset.tip);
+      expect(node.querySelector('.usage-donut-total')!.textContent).toBe('~$4.00');
     });
 
     it('sizes by tokens when nothing is priced, keeping a sliver for a small share', () => {
       const node = card({ workspaces: [own('acme/app', 990, 0), own('acme/api', 10, 0)] }, 'today');
       const rows = [...node.querySelectorAll<HTMLElement>('.usage-split-row')];
       expect(rows.map((r) => r.querySelector('.usage-split-figure')!.textContent)).toEqual(['990 · 99%', '10 · 1%']);
-      expect(rows.map((r) => r.querySelector<HTMLElement>('.usage-split-fill')!.style.width)).toEqual(['99%', '2%']);
+      expect([...node.querySelectorAll('.usage-slice')].map((n) => n.getAttribute('stroke-dasharray'))).toEqual(['98.2 1.8', '1 99']);
+      expect(node.querySelector('.usage-donut-total')!.textContent).toBe('1.0K');
     });
 
     it('is left out for a single workspace', () => {
