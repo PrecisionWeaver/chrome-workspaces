@@ -20,13 +20,13 @@
 }
 
 /* A section's header folds it from anywhere on its title, so it reads as a control as a git group's heading does: the
-   whole row lights on hover, with the caret part of it rather than a button of its own. */
+   title and caret brighten on hover, with the caret part of it rather than a button of its own. No band, which would
+   run into the section's content right under it. */
 .section .section-header {
   cursor: pointer;
 }
 
 .section .section-header:hover {
-  background: var(--surface);
   color: var(--text);
 }
 
