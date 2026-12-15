@@ -31,8 +31,10 @@ describe('preferencesCard', () => {
     expect(card.textContent?.match(/not bound/g)).toHaveLength(4);
     expect(card.querySelectorAll('.kv button')).toHaveLength(0);
     expect(card.querySelectorAll('.settings-actions.end button')).toHaveLength(1);
-    // Under the shortcuts, before the settings that follow.
-    expect(card.querySelector('.settings-actions')?.previousElementSibling?.textContent).toContain('Keys');
+    // The settings come first, then the shortcuts, and the button that changes them ends the card.
+    expect(card.lastElementChild?.matches('.settings-actions.end')).toBe(true);
+    expect(card.lastElementChild?.previousElementSibling?.textContent).toContain('Keys');
+    expect(card.querySelector('select')?.compareDocumentPosition(card.querySelector('.kv-end')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     (card.querySelector('.settings-actions button') as HTMLButtonElement).click();
     expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome://extensions/shortcuts' });
   });

@@ -30,7 +30,7 @@ export const SHORTCUTS = [
   ['prev-workspace', 'Previous workspace'],
 ] as const;
 
-/** Shortcut, theme, density and notifications; each change is saved as it is made. `shortcuts` maps a command name to its bound key. */
+/** Theme, density, notifications and shortcuts; each change is saved as it is made. `shortcuts` maps a command name to its bound key. */
 export function preferencesCard(prefs: PrefsHandle, shortcuts: Readonly<Record<string, string>>): HTMLElement {
   // One link for all four: Chrome binds the keys on its own page, and an extension cannot set them.
   const change = plain('Change', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }), "Chrome's shortcuts page, where the keys are bound");
@@ -43,10 +43,6 @@ export function preferencesCard(prefs: PrefsHandle, shortcuts: Readonly<Record<s
     'Ctrl instead of ⌘ outside macOS. ⌘K opens the command palette, which finds every workspace and action; ⇧⏎ types a new line in claude without sending.';
   return card(
     'Preferences',
-    ...bound,
-    keys,
-    // Under the keys it changes, before the settings that follow.
-    endActions(change),
     choice('Theme', THEMES, prefs.get().theme, (theme) => {
       prefs.set({ theme });
     }),
@@ -65,5 +61,9 @@ export function preferencesCard(prefs: PrefsHandle, shortcuts: Readonly<Record<s
       (notifyGates) => prefs.set({ notifyGates }),
       'Only when a loop stops at a step that waits for you to press Enter, with the other notifications off.',
     ),
+    // The keys after the settings, and the button that changes them last, as Plan usage ends in its link out.
+    ...bound,
+    keys,
+    endActions(change),
   );
 }
