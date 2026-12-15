@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { errorMessage } from '../../../shared/protocol/errors';
-import type { Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
+import type { WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import { findLoop, type Loop, type LoopRun } from '../../../shared/workspaces/loops';
 import { nextAfter } from '../../../shared/workspaces/schedule';
 import type { LoopService } from './engine';
@@ -43,6 +43,8 @@ export interface LoopSchedulerOptions {
   restart: (id: string, prompt: string | null) => void;
   /** The status claude's hooks report for a workspace. */
   status: (id: string) => WorkspaceStatus;
+  /** What a workspace at `needs_input` waits on, from claude's Notification. */
+  waiting: (id: string) => WaitingOn | null;
   now?: () => number;
   /** How often the schedules are looked at. */
   tickMs?: number;
@@ -280,7 +282,9 @@ export class LoopScheduler {
     const run = this.options.engine.runs()[existing.id];
     if (run) return `${existing.name} is still running "${run.loop}".`;
     const status = this.options.status(existing.id);
-    if (loop.fresh && (status === 'working' || status === 'needs_input'))
+    // claude's idle nudge, a minute after a turn ends, asks nothing, so a finished run does not hold the next one back.
+    const asking = status === 'needs_input' && this.options.waiting(existing.id)?.type !== 'idle_prompt';
+    if (loop.fresh && (status === 'working' || asking))
       return `${existing.name} is ${status === 'working' ? 'working' : 'waiting on you'}, so it is not started again.`;
     return null;
   }

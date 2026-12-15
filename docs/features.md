@@ -78,7 +78,7 @@ A loop can also start on its own. Give it a `schedule`, and say where its runs g
 - `schedule` is `{ "every": "30m" }` (`m`, `h` or `d`, at least 5 minutes), or `{ "at": "09:00" }` or `{ "at": ["09:00", "14:30"] }`, in your local time, with an optional `"days"`: `"weekdays"`, `"daily"` (the default), or a list like `["mon", "thu"]`.
 - `workspace` names the workspace a run goes to; the first run makes it if no workspace has that name, and later runs reuse it. Without it, each run gets a new workspace named after the loop and the time.
 - `cwd` is where a workspace made for a run starts; the default directory if left out.
-- `fresh: true` starts each run in `workspace` as a new conversation, so a loop that runs every few minutes does not build one long one. Such a run is skipped while that workspace's Claude is working or waiting on you.
+- `fresh: true` starts each run in `workspace` as a new conversation, so a loop that runs every few minutes does not build one long one. Such a run is skipped while that workspace's Claude is working or waiting on you; one that has only gone quiet after finishing a turn (its idle nudge) is started again.
 - `"enabled": false` turns a loop off: its schedule and `cw trigger` (a watcher included) do not start it, and a start it misses while off is not made up when it is turned on again. You can still start it by hand.
 - `LAST-RUN` in a step is filled with when the loop last started (ISO 8601 time); before its first run, when its schedule was added, or a day back.
 

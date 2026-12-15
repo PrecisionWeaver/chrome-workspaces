@@ -239,6 +239,7 @@ export async function startHarness(): Promise<Harness> {
     launch: (id) => void fakes.launched.push(id),
     restart: (id, prompt) => void fakes.restarted.push([id, prompt]),
     status: (id) => fakes.statuses[id] ?? null,
+    waiting: (id) => fakes.waiting[id] ?? null,
   });
   const control = new ControlHub({
     store,

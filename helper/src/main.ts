@@ -371,6 +371,7 @@ const scheduler = new LoopScheduler({
     control.send({ type: 'sessionReset', id });
   },
   status: hookStatus,
+  waiting: (id) => sessionState.get(id)?.waiting ?? null,
   log: console.log,
 });
 scheduleRuns = scheduler;
