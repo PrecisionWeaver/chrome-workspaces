@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SystemSnapshot, UsageDay } from '../../../shared/protocol/system';
+import { installChrome } from '../../testing/chrome-mock';
 import { makeSnapshot, makeUsageDay, makeUsageHours } from '../../testing/fixtures';
 import { planCard, usageCard } from './settings-usage';
 
@@ -40,6 +41,21 @@ const usage = (overrides: Partial<SystemSnapshot['usage']> = {}): SystemSnapshot
 });
 
 describe('planCard', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens claude.ai's usage page from a button in its header, with or without figures", () => {
+    installChrome();
+    for (const node of [
+      planCard(makeSnapshot()),
+      planCard(makeSnapshot({ plan: { limits: [{ id: 'five_hour', label: 'Current session', percent: 40, resetsAt: resets(90) }], updatedAt: NOW } })),
+    ]) {
+      expect(node.querySelector('.settings-card-head h3')?.textContent).toBe('Plan usage');
+      (node.querySelector('.settings-card-head button') as HTMLButtonElement).click();
+    }
+    expect(chrome.tabs.create).toHaveBeenCalledTimes(2);
+    expect(chrome.tabs.create).toHaveBeenLastCalledWith({ url: 'https://claude.ai/settings/usage' });
+  });
+
   it('keys the card and says what is needed when there are no figures', () => {
     const node = planCard(makeSnapshot());
     expect(node.dataset.key).toBe('Plan usage');

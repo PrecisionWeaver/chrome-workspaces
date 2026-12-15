@@ -1,6 +1,6 @@
 import { DENSITIES, THEMES } from '../../../shared/lib/keynav';
 import { el } from '../ui/dom';
-import { card, plain, type PrefsHandle, row } from './settings-parts';
+import { card, headed, plain, type PrefsHandle, row } from './settings-parts';
 
 function checkbox(label: string, checked: boolean, onChange: (value: boolean) => void, hint = ''): HTMLElement {
   const wrapper = el('label', '', 'pref');
@@ -65,9 +65,5 @@ export function preferencesCard(prefs: PrefsHandle, shortcuts: Readonly<Record<s
     ),
   );
   // The button sits in the header, to the right of the title, since it is for all four keys below.
-  const head = el('div', '', 'settings-card-head');
-  const title = node.querySelector('h3')!;
-  title.replaceWith(head);
-  head.append(title, change);
-  return node;
+  return headed(node, change);
 }
