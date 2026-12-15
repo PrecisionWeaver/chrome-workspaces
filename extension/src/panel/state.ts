@@ -31,6 +31,8 @@ export interface PanelState {
   current(): Workspace | undefined;
   /** A workspace that has just joined this window, by being created or paired here, is the one to show. */
   selectJoiners(next: readonly Workspace[]): void;
+  /** When the workspace in view goes (archived), its parent is the one to show, if it is in this window. */
+  returnToParent(next: readonly Workspace[]): void;
   /** Working in a tab that belongs to a workspace's group switches to that workspace. */
   followActiveTab(): Promise<void>;
 }
@@ -63,6 +65,16 @@ export function createPanelState(): PanelState {
         if (joined) void select(joined);
       }
       previousWindows = new Map(next.map((ws) => [ws.id, ws.windowId]));
+    },
+    returnToParent(next) {
+      const shown = state.current();
+      if (!shown?.parent || next.some((ws) => ws.id === shown.id)) return;
+      const parent = next.find((ws) => ws.id === shown.parent && ws.windowId === state.windowId);
+      if (!parent) return;
+      // Set here as well as stored, so this redraw shows the parent rather than the window's first workspace.
+      state.selection = { ...state.selection, [String(state.windowId)]: parent.id };
+      void select(parent);
+      void showOnly(state.windowId!, parent.groupId);
     },
     async followActiveTab() {
       const { windowId } = state;
