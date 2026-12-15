@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -100,6 +100,19 @@ describe('git service', () => {
     expect((await service.diff(dir, 'a.txt', null)).diff).toContain('+three');
     writeFileSync(join(dir, 'new.txt'), 'brand new\n');
     expect((await service.diff(dir, 'new.txt', null)).diff).toContain('+brand new');
+  });
+
+  it('sends the new side of the file whole with its diff, for lines around a change to be shown', async () => {
+    const dir = repo();
+    const [latest] = (await service.state(dir)).commits;
+    expect((await service.diff(dir, 'a.txt', latest.sha)).context).toBe('one\ntwo\n');
+    writeFileSync(join(dir, 'a.txt'), 'one\ntwo\nthree\n');
+    expect((await service.diff(dir, 'a.txt', null)).context).toBe('one\ntwo\nthree\n');
+    writeFileSync(join(dir, 'new.txt'), 'brand new\n');
+    expect((await service.diff(dir, 'new.txt', null)).context).toBe('brand new\n');
+    // A file deleted from the working tree has no new side to show.
+    rmSync(join(dir, 'a.txt'));
+    expect((await service.diff(dir, 'a.txt', null)).context).toBeNull();
   });
 
   it('does not follow an untracked symlink out of the repository', async () => {
@@ -271,6 +284,7 @@ describe('git service writes', () => {
     expect(result).toMatchObject({ base: 'main', ahead: 2 });
     expect(result.files.map((f) => `${f.status} ${f.path}`).sort()).toEqual(['A more.txt', 'A new.txt', 'M a.txt']);
     expect((await service.diff(dir, 'a.txt', null, true)).diff).toContain('+three');
+    expect((await service.diff(dir, 'a.txt', null, true)).context).toBe('one\ntwo\nthree\n');
     expect((await service.diff(dir, 'new.txt', null, true)).diff).toContain('+brand new');
   });
 

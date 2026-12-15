@@ -20,8 +20,11 @@ export interface GitService {
   /** Rejects when `cwd` is not inside a git repository. */
   state(cwd: string): Promise<GitState>;
   commitFiles(cwd: string, sha: string): Promise<GitCommitFile[]>;
-  /** A file's diff against HEAD, or its change in commit `sha`. */
-  diff(cwd: string, path: string, sha: string | null, base?: boolean): Promise<{ diff: string; truncated: boolean }>;
+  /**
+   * A file's diff against HEAD, or its change in commit `sha`, with `context`, the new side of the file whole, for the
+   * lines around a change to be shown; null when there is none (deleted), it is binary, or it is past the size limit.
+   */
+  diff(cwd: string, path: string, sha: string | null, base?: boolean): Promise<{ diff: string; truncated: boolean; context: string | null }>;
   /** Every file of the repository: tracked, and untracked but not ignored, as paths from the root, sorted. */
   listFiles(cwd: string): Promise<string[]>;
   /** A file's text, read from the working tree; `binary` for a file that is not text, and cut at a size limit. */
@@ -248,6 +251,47 @@ export function createGitService(): GitService {
     return { ...parseStatus(s.stdout), root: where.root, worktree: linked ? basename(where.root) : null, commits: parseLog(l.stdout) };
   }
 
+  /** The unified diff of a file: since the base, in a commit, or in the working tree against HEAD. */
+  async function diffText(cwd: string, path: string, sha: string | null, base: boolean): Promise<{ diff: string; truncated: boolean }> {
+    if (base) {
+      const mergeBase = (await run(cwd, ['merge-base', await findBase(cwd), 'HEAD'])).stdout.trim();
+      return cap((await run(cwd, ['diff', '--no-color', '--find-renames', mergeBase, 'HEAD', '--', path])).stdout);
+    }
+    if (sha !== null) return cap((await run(cwd, ['show', '--no-color', '--format=', '--find-renames', sha, '--', path])).stdout);
+    if (await isTracked(cwd, path)) {
+      // Staged and unstaged together; a repository with no commits has no HEAD to compare to.
+      const head = await run(cwd, ['diff', '--no-color', 'HEAD', '--', path], [0, 128]).catch(() => null);
+      if (head?.stdout) return cap(head.stdout);
+      return cap((await run(cwd, ['diff', '--no-color', '--cached', '--', path])).stdout);
+    }
+    // Untracked: shown whole, as an addition. A symlink in the repository could point anywhere, and `--no-index` would follow it out.
+    await insideRepository(cwd, path);
+    // Exit code 1 only means the files differ.
+    return cap((await run(cwd, ['diff', '--no-color', '--no-index', '--', '/dev/null', path], [0, 1])).stdout);
+  }
+
+  async function readText(cwd: string, path: string): Promise<{ content: string; truncated: boolean; binary: boolean }> {
+    const file = await insideRepository(cwd, path);
+    if (!(await stat(file)).isFile()) throw new Error('not a file');
+    const buffer = await readFile(file);
+    // Text never has a NUL; a file with one near the start is an image, an archive or the like.
+    if (buffer.subarray(0, 8192).includes(0)) return { content: '', truncated: false, binary: true };
+    const truncated = buffer.length > FILE_LIMIT;
+    return { content: buffer.subarray(0, truncated ? FILE_LIMIT : buffer.length).toString('utf8'), truncated, binary: false };
+  }
+
+  /** The file as the diff's new side has it: in HEAD for the base, in the commit, or in the working tree. */
+  async function newSide(cwd: string, path: string, sha: string | null, base: boolean): Promise<string | null> {
+    if (base || sha !== null) {
+      // A file the commit deleted has no new side; git exits 128.
+      const shown = await run(cwd, ['show', `${base ? 'HEAD' : sha}:${path}`], [0, 128]).catch(() => null);
+      if (shown?.code !== 0 || shown.stdout.length > FILE_LIMIT || shown.stdout.slice(0, 8192).includes('\0')) return null;
+      return shown.stdout;
+    }
+    const file = await readText(cwd, path).catch(() => null);
+    return file && !file.binary && !file.truncated ? file.content : null;
+  }
+
   return {
     async sameRepository(a, b) {
       try {
@@ -275,24 +319,10 @@ export function createGitService(): GitService {
 
     async diff(cwd, path, sha, base = false) {
       if (!isRepoPath(path)) throw new Error('not a path in the repository');
-      if (base) {
-        const mergeBase = (await run(cwd, ['merge-base', await findBase(cwd), 'HEAD'])).stdout.trim();
-        return cap((await run(cwd, ['diff', '--no-color', '--find-renames', mergeBase, 'HEAD', '--', path])).stdout);
-      }
-      if (sha !== null) {
-        if (!SHA.test(sha)) throw new Error('not a commit id');
-        return cap((await run(cwd, ['show', '--no-color', '--format=', '--find-renames', sha, '--', path])).stdout);
-      }
-      if (await isTracked(cwd, path)) {
-        // Staged and unstaged together; a repository with no commits has no HEAD to compare to.
-        const head = await run(cwd, ['diff', '--no-color', 'HEAD', '--', path], [0, 128]).catch(() => null);
-        if (head?.stdout) return cap(head.stdout);
-        return cap((await run(cwd, ['diff', '--no-color', '--cached', '--', path])).stdout);
-      }
-      // Untracked: shown whole, as an addition. A symlink in the repository could point anywhere, and `--no-index` would follow it out.
-      await insideRepository(cwd, path);
-      // Exit code 1 only means the files differ.
-      return cap((await run(cwd, ['diff', '--no-color', '--no-index', '--', '/dev/null', path], [0, 1])).stdout);
+      // Before either runs: the commit id becomes part of a `git show` argument.
+      if (sha !== null && !SHA.test(sha)) throw new Error('not a commit id');
+      const [change, context] = await Promise.all([diffText(cwd, path, sha, base), newSide(cwd, path, sha, base)]);
+      return { ...change, context };
     },
 
     async listFiles(cwd) {
@@ -304,13 +334,7 @@ export function createGitService(): GitService {
 
     async readFile(cwd, path) {
       if (!isRepoPath(path)) throw new Error('not a path in the repository');
-      const file = await insideRepository(cwd, path);
-      if (!(await stat(file)).isFile()) throw new Error('not a file');
-      const buffer = await readFile(file);
-      // Text never has a NUL; a file with one near the start is an image, an archive or the like.
-      if (buffer.subarray(0, 8192).includes(0)) return { content: '', truncated: false, binary: true };
-      const truncated = buffer.length > FILE_LIMIT;
-      return { content: buffer.subarray(0, truncated ? FILE_LIMIT : buffer.length).toString('utf8'), truncated, binary: false };
+      return readText(cwd, path);
     },
 
     async stage(cwd, paths, stage) {

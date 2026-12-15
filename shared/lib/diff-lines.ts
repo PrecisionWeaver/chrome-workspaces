@@ -51,3 +51,34 @@ export function parseDiff(text: string): DiffRow[] {
   }
   return rows;
 }
+
+/** A run of the new file's lines that a diff leaves out, `from` to `to` inclusive, shown before row `before` (the end, past the last row). */
+export interface DiffGap {
+  from: number;
+  to: number;
+  before: number;
+}
+
+const NEW_RANGE = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
+
+/**
+ * The lines of the new file, `total` long, that a diff's hunks leave out: before the first, between each two and after
+ * the last. A hunk that only removes lines (`+N,0`) sits after line N, so N is left out before it.
+ */
+export function diffGaps(rows: readonly DiffRow[], total: number): DiffGap[] {
+  const gaps: DiffGap[] = [];
+  let shown = 0;
+  let seen = false;
+  rows.forEach((row, index) => {
+    const range = row.kind === 'hunk' ? NEW_RANGE.exec(row.text) : null;
+    if (!range) return;
+    seen = true;
+    const start = Number(range[1]);
+    const count = range[2] === undefined ? 1 : Number(range[2]);
+    const first = count === 0 ? start + 1 : start;
+    if (first - 1 > shown) gaps.push({ from: shown + 1, to: first - 1, before: index });
+    shown = first + count - 1;
+  });
+  if (seen && total > shown) gaps.push({ from: shown + 1, to: total, before: rows.length });
+  return gaps;
+}

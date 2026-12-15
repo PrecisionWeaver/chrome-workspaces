@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type DiffRow, parseDiff } from './diff-lines';
+import { type DiffRow, diffGaps, parseDiff } from './diff-lines';
 
 const row = (kind: DiffRow['kind'], text: string, number: number | null = null): DiffRow => ({ kind, text, number });
 
@@ -90,5 +90,39 @@ describe('parseDiff', () => {
   it('gives nothing for an empty diff', () => {
     expect(parseDiff('')).toEqual([]);
     expect(parseDiff('\n')).toEqual([]);
+  });
+});
+
+describe('diffGaps', () => {
+  const hunk = (text: string) => row('hunk', text);
+
+  it('finds the lines a diff leaves out before, between and after its hunks, in the new file', () => {
+    const rows = [
+      hunk('@@ -10,3 +10,3 @@'),
+      row('ctx', 'a', 10),
+      row('add', 'b', 11),
+      row('ctx', 'c', 12),
+      hunk('@@ -40,2 +40,2 @@'),
+      row('ctx', 'd', 40),
+      row('ctx', 'e', 41),
+    ];
+    expect(diffGaps(rows, 50)).toEqual([
+      { from: 1, to: 9, before: 0 },
+      { from: 13, to: 39, before: 4 },
+      { from: 42, to: 50, before: 7 },
+    ]);
+  });
+
+  it('counts a hunk that only removes lines as sitting after its start line, and skips empty gaps', () => {
+    const rows = [hunk('@@ -1,2 +1,2 @@'), row('ctx', 'a', 1), row('ctx', 'b', 2), hunk('@@ -5,1 +4,0 @@'), row('del', 'gone', 5)];
+    expect(diffGaps(rows, 6)).toEqual([
+      { from: 3, to: 4, before: 3 },
+      { from: 5, to: 6, before: 5 },
+    ]);
+  });
+
+  it('has nothing to show for a whole new file, or without hunks', () => {
+    expect(diffGaps([hunk('@@ -0,0 +1,2 @@'), row('add', 'a', 1), row('add', 'b', 2)], 2)).toEqual([]);
+    expect(diffGaps([row('meta', 'Binary files differ')], 10)).toEqual([]);
   });
 });

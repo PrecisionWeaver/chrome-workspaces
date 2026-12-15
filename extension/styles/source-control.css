@@ -735,3 +735,38 @@ button.git-branch-name:hover {
 .diff-line.meta .diff-text {
   color: var(--faint);
 }
+
+/* A stretch of the file the diff leaves out, as GitHub shows one: a quiet band with ↓ ↑ ↕ in the gutter to show more of it. */
+.diff-line.expand {
+  background: var(--surface);
+  color: var(--faint);
+}
+
+.diff-line.expand .diff-num {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.diff-expand-btn {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.diff-expand-btn:hover {
+  color: var(--text);
+}
+
+.diff-expand-btn:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* A hunk header whose gap above is all shown goes, as the two hunks read as one. */
+.diff-line[hidden] {
+  display: none;
+}

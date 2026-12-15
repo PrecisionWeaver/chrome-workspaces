@@ -139,7 +139,8 @@ export type ControlToClient =
   /** Reply to `git`, to the client that asked; `state` is null when the workspace is not in a git repository. */
   | { type: 'git'; id: string; state: GitState | null; error: string | null }
   | { type: 'gitCommit'; id: string; sha: string; files: GitCommitFile[]; error: string | null }
-  | { type: 'gitDiff'; id: string; path: string; sha: string | null; diff: string; truncated: boolean; error: string | null }
+  /** A file's diff, with `context`, the new side of the file whole, for showing the lines around a change; null when there is none to show. */
+  | { type: 'gitDiff'; id: string; path: string; sha: string | null; diff: string; truncated: boolean; context: string | null; error: string | null }
   /** Every file git knows in the workspace's repository (tracked, and untracked but not ignored), as paths from its root. */
   | { type: 'fileTree'; id: string; paths: string[]; error: string | null }
   /** A file's text; `binary` when it is not text, `truncated` when it was cut at the size limit. */

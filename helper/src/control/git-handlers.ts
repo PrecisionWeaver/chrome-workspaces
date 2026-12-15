@@ -100,8 +100,8 @@ export function handleGit(hub: HubContext, message: GitRequest, ws: WebSocket): 
       const sha = message.sha ?? null;
       answer(
         (cwd) => git.diff(cwd, path, sha, message.base === true),
-        ({ diff, truncated }) => ({ type: 'gitDiff', id, path, sha, diff, truncated, error: null }),
-        (error) => ({ type: 'gitDiff', id, path, sha, diff: '', truncated: false, error }),
+        ({ diff, truncated, context }) => ({ type: 'gitDiff', id, path, sha, diff, truncated, context, error: null }),
+        (error) => ({ type: 'gitDiff', id, path, sha, diff: '', truncated: false, context: null, error }),
       );
       break;
     }
