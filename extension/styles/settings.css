@@ -798,8 +798,7 @@
   flex-wrap: wrap;
   justify-content: space-around;
   gap: 12px 16px;
-  /* Clear of the header's Open in Claude button. */
-  margin: 16px 0 12px;
+  margin-bottom: 12px;
 }
 
 .plan-limit {

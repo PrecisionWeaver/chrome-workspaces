@@ -14,7 +14,7 @@ import {
 import { el, hoverTip } from '../ui/dom';
 import { formatTokens } from '../ui/format';
 import type { Prefs } from '../app/prefs';
-import { card, headed, plain, row } from './settings-parts';
+import { actions, card, plain, row } from './settings-parts';
 
 type UsageRangeId = Prefs['usageRange'];
 
@@ -88,11 +88,14 @@ function around(percent: number, r: number): [number, number] {
 /** claude.ai's own usage page, with the same limits as `/usage`, counted across every session and device. */
 const CLAUDE_USAGE_URL = 'https://claude.ai/settings/usage';
 
-/** The Plan usage card with a button in its header that opens claude.ai's usage page, for the figures straight from Claude. */
+/** The Plan usage card, ending in a button that opens claude.ai's usage page, for the figures straight from Claude. */
 const planUsageCard = (...children: Node[]): HTMLElement =>
-  headed(
-    card('Plan usage', ...children),
-    plain('Open in Claude', () => void chrome.tabs.create({ url: CLAUDE_USAGE_URL }), "claude.ai's usage page, with the limits counted across every session"),
+  card(
+    'Plan usage',
+    ...children,
+    actions(
+      plain('Open in Claude', () => void chrome.tabs.create({ url: CLAUDE_USAGE_URL }), "claude.ai's usage page, with the limits counted across every session"),
+    ),
   );
 
 const dayFigures = (tokens: number, costUsd: number): string => `${formatTokens(tokens)} tokens${costUsd > 0 ? ` · ~${formatUsd(costUsd)}` : ''}`;

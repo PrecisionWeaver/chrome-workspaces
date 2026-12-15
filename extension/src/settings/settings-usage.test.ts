@@ -43,14 +43,14 @@ const usage = (overrides: Partial<SystemSnapshot['usage']> = {}): SystemSnapshot
 describe('planCard', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("opens claude.ai's usage page from a button in its header, with or without figures", () => {
+  it("opens claude.ai's usage page from a button at the foot of the card, with or without figures", () => {
     installChrome();
     for (const node of [
       planCard(makeSnapshot()),
       planCard(makeSnapshot({ plan: { limits: [{ id: 'five_hour', label: 'Current session', percent: 40, resetsAt: resets(90) }], updatedAt: NOW } })),
     ]) {
-      expect(node.querySelector('.settings-card-head h3')?.textContent).toBe('Plan usage');
-      (node.querySelector('.settings-card-head button') as HTMLButtonElement).click();
+      expect(node.lastElementChild?.matches('.settings-actions')).toBe(true);
+      (node.querySelector('.settings-actions button') as HTMLButtonElement).click();
     }
     expect(chrome.tabs.create).toHaveBeenCalledTimes(2);
     expect(chrome.tabs.create).toHaveBeenLastCalledWith({ url: 'https://claude.ai/settings/usage' });
