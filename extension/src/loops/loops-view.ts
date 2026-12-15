@@ -13,10 +13,12 @@ import {
   type LoopDraft,
   type LoopsEdit,
 } from '../../../shared/workspaces/loop-draft';
+import { type LoopRunRecord, runsOfLoop } from '../../../shared/workspaces/loop-history';
 import { describeRun, isPullRequestUrl, type Loop, type LoopRun, loopOutline, MAX_LOOP_STEPS, wantsPullRequest } from '../../../shared/workspaces/loops';
 import { describeStep, rankChoices, type StepChoice, stepChoices } from '../../../shared/workspaces/step-picker';
 import { ruleLoops, watcherKey, watcherLoop, watcherPermissions, watcherProblems, type WatcherDraft } from '../../../shared/workspaces/teams-watcher';
 import { $, confirmButton, createArming, el, wireBack } from '../ui/dom';
+import { formatDuration } from '../ui/format';
 
 export interface LoopsViewOptions {
   send(message: ControlToHelper): boolean;
@@ -112,6 +114,14 @@ function when(at: string): string {
   return new Date(at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
+/** How a past run ended and how long it took: "finished in 21s". */
+export function describeRecord(record: LoopRunRecord): string {
+  const took = formatDuration(Math.max(0, Math.round((Date.parse(record.endedAt) - Date.parse(record.startedAt)) / 1000)));
+  if (record.outcome === 'finished') return `finished in ${took}`;
+  if (record.outcome === 'stopped') return `stopped after ${took}`;
+  return `workspace removed after ${took}`;
+}
+
 /** The Loops view: every loop in the loops file, made, changed, copied, deleted and started from here. */
 export function createLoopsView(options: LoopsViewOptions): LoopsView {
   const { send, onToggle } = options;
@@ -129,6 +139,8 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
   let commands: SlashCommand[] = [];
   let commandsFor: string | null = null;
   let pickerQuery = '';
+  // The loops whose Recent runs are unfolded, kept across the redraws a poll makes.
+  const expandedHistory = new Set<string>();
   // The loop whose Run now is asking for a pull request link, and what is typed in it so far.
   let askingPr: { name: string; link: string } | null = null;
   // The folder permissions to write once the watcher they are for has been saved.
@@ -193,6 +205,58 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     return list;
   }
 
+  /**
+   * A loop's past runs, folded away: when each started, how it ended, and Claude's last words. Open shows the run's
+   * conversation: the newest in a workspace is the one there now; an older one is resumed in its place, which waits
+   * while a run is under way there.
+   */
+  function historyList(loop: Loop, past: LoopRunRecord[], live: [string, LoopRun][]): HTMLElement {
+    const details = el('details', '', 'loop-history');
+    details.open = expandedHistory.has(loop.name.toLowerCase());
+    details.addEventListener('toggle', () => {
+      if (details.open) expandedHistory.add(loop.name.toLowerCase());
+      else expandedHistory.delete(loop.name.toLowerCase());
+    });
+    details.append(el('summary', `Recent runs (${past.length})`));
+    const list = el('ul', '', 'loop-runs');
+    const known = new Set(options.workspaces().map((ws) => ws.id));
+    const newestIn = new Set<string>();
+    for (const record of past) {
+      const row = el('li', '', `loop-run past ${record.outcome}`);
+      const text = el('div', '', 'loop-run-text');
+      const where = !loop.workspace && record.workspace ? ` · ${record.workspace}` : '';
+      text.append(el('div', `${when(record.startedAt)}${where} · ${describeRecord(record)}`, 'loop-run-when'));
+      if (record.reply) {
+        // Three lines on the card; the whole reply on hover.
+        const reply = el('div', record.reply, 'loop-run-reply');
+        reply.title = record.reply;
+        text.append(reply);
+      }
+      row.append(text);
+      const current = !newestIn.has(record.workspaceId);
+      newestIn.add(record.workspaceId);
+      if (known.has(record.workspaceId) && record.sessionId) {
+        const sessionId = record.sessionId;
+        const id = record.workspaceId;
+        const busy = !current && live.some(([runId]) => runId === id);
+        const openButton = button('Open', () => {
+          if (!current) send({ type: 'resumeSession', id, sessionId });
+          options.open(id);
+        });
+        openButton.disabled = busy;
+        openButton.title = current
+          ? 'Show its workspace'
+          : busy
+            ? 'A run is under way there; open this one once it ends'
+            : 'Resume this conversation in its workspace';
+        row.append(openButton);
+      }
+      list.append(row);
+    }
+    details.append(list);
+    return details;
+  }
+
   function loopCard(loop: Loop, current: LoopsEdit): HTMLElement {
     const on = loop.enabled !== false;
     const card = el('article', '', on ? 'loop-card' : 'loop-card off');
@@ -251,6 +315,8 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     const live = runsOf(loop.name);
     const resting = restingOf(loop, live);
     if (live.length + resting.length > 0) card.append(runList(live, resting));
+    const past = runsOfLoop(current.history ?? {}, loop.name);
+    if (past.length) card.append(historyList(loop, past, live));
     card.append(askingPr?.name === loop.name ? prPrompt(loop) : actions);
     return card;
   }

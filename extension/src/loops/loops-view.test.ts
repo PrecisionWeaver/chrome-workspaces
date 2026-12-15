@@ -2,10 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { LoopsEdit } from '../../../shared/workspaces/loop-draft';
+import type { LoopRunRecord } from '../../../shared/workspaces/loop-history';
 import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
 import type { Prompt, Workspace } from '../../../shared/protocol/workspace';
 import { loadPanelHtml, makeWorkspace } from '../../testing/fixtures';
-import { createLoopsView, type LoopsView, seenKeyOf } from './loops-view';
+import { createLoopsView, describeRecord, type LoopsView, seenKeyOf } from './loops-view';
 
 const REVIEW: Loop = {
   name: 'Review',
@@ -24,6 +25,7 @@ const edit = (over: Partial<LoopsEdit> = {}): LoopsEdit => ({
   skipped: 0,
   next: { Review: '2026-12-10T15:00:00.000Z' },
   queued: [],
+  history: {},
   ...over,
 });
 
@@ -240,6 +242,65 @@ describe('the runs under way', () => {
     runs = {};
     view.setRuns();
     expect(button.classList.contains('running')).toBe(false);
+  });
+});
+
+describe('past runs', () => {
+  const SESSION_OLD = '11111111-2222-3333-4444-555555555555';
+  const SESSION_NEW = '66666666-7777-8888-9999-000000000000';
+  const record = (over: Partial<LoopRunRecord> = {}): LoopRunRecord => ({
+    loop: 'Review',
+    workspaceId: 'ws-1',
+    workspace: 'pec-platform#4260',
+    sessionId: SESSION_NEW,
+    startedAt: '2026-12-10T15:00:00.000Z',
+    endedAt: '2026-12-10T15:00:21.000Z',
+    outcome: 'finished',
+    reply: 'Started nothing.',
+    ...over,
+  });
+  const history = () => card('Review').querySelector('.loop-history') as HTMLDetailsElement;
+  const rows = () => [...history().querySelectorAll('.loop-run')];
+
+  it('says how each run ended and how long it took', () => {
+    expect(describeRecord(record())).toBe('finished in 21s');
+    expect(describeRecord(record({ outcome: 'stopped', endedAt: '2026-12-10T15:02:05.000Z' }))).toBe('stopped after 2m 5s');
+    expect(describeRecord(record({ outcome: 'removed' }))).toBe('workspace removed after 21s');
+  });
+
+  it("lists a loop's past runs, folded away, with Claude's last words, and stays unfolded across a redraw", () => {
+    open(edit({ history: { review: [record(), record({ sessionId: SESSION_OLD, outcome: 'stopped', reply: null })] } }));
+    expect(card('Deploy check').querySelector('.loop-history')).toBeNull();
+    expect(history().open).toBe(false);
+    expect(history().querySelector('summary')?.textContent).toBe('Recent runs (2)');
+    expect(rows()[0].querySelector('.loop-run-reply')?.textContent).toBe('Started nothing.');
+    expect(rows()[0].textContent).toContain('finished in 21s');
+    expect(rows()[1].querySelector('.loop-run-reply')).toBeNull();
+    expect(rows()[1].classList.contains('stopped')).toBe(true);
+    // Just above the buttons.
+    expect([...card('Review').children].map((n) => n.className).slice(-2)).toEqual(['loop-history', 'settings-actions']);
+    history().open = true;
+    history().dispatchEvent(new Event('toggle'));
+    view.setEdit({ type: 'loopsEdit', edit: edit({ history: { review: [record()] } }), error: null });
+    expect(history().open).toBe(true);
+  });
+
+  it('opens the newest run in a workspace as it is, and resumes an older one, but not while a run is under way there', () => {
+    workspaces = [makeWorkspace({ id: 'ws-1', name: 'pec-platform#4260' })];
+    open(edit({ history: { review: [record(), record({ sessionId: SESSION_OLD }), record({ workspaceId: 'ws-gone' })] } }));
+    click('Open', rows()[0]);
+    expect(opened).toEqual(['ws-1']);
+    expect(sent.some((m) => m.type === 'resumeSession')).toBe(false);
+    click('Open', rows()[1]);
+    expect(sent.at(-1)).toEqual({ type: 'resumeSession', id: 'ws-1', sessionId: SESSION_OLD });
+    expect(opened).toEqual(['ws-1', 'ws-1']);
+    // A workspace that has gone has nothing to open.
+    expect(buttons(rows()[2])).toEqual([]);
+
+    runs = { 'ws-1': { loop: 'Review', steps: REVIEW.steps, sent: 1, state: 'running', sentAt: '' } };
+    view.setRuns();
+    expect(buttons(rows()[1])[0].disabled).toBe(true);
+    expect(buttons(rows()[0])[0].disabled).toBe(false);
   });
 });
 

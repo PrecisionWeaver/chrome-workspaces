@@ -30,6 +30,8 @@ interface World {
   workspaces: Set<string>;
   terminal: boolean;
   changes: number;
+  /** Each run that ended: its workspace, when it started and how it ended. */
+  ended: string[];
   clock: number;
   /** Has claude take a prompt and finish answering it. */
   answer(prompt: string): void;
@@ -51,6 +53,7 @@ function world(loops: Loop[] = [REVIEW], file = join(mkdtempSync(join(tmpdir(), 
     workspaces: new Set([WS]),
     terminal: true,
     changes: 0,
+    ended: [],
     clock: Date.parse('2026-01-01T00:00:00.000Z'),
     engine: undefined as unknown as LoopEngine,
     answer(prompt) {
@@ -75,6 +78,7 @@ function world(loops: Loop[] = [REVIEW], file = join(mkdtempSync(join(tmpdir(), 
     activity: () => w.turns,
     terminal: () => (w.terminal ? { write: (data) => void w.written.push(data), exited: false } : undefined),
     onChange: () => void w.changes++,
+    onEnd: (id, run, outcome) => void w.ended.push(`${id} ${run.startedAt} ${outcome}`),
     settleMs: 5,
     submitDelayMs: 0,
     now: () => w.clock,
@@ -196,6 +200,23 @@ describe('LoopEngine', () => {
     w.workspaces.delete(WS);
     w.engine.check();
     expect(w.engine.runs()).toEqual({});
+  });
+
+  it('tells its listener how each run ended, and when it started', () => {
+    const w = world([{ name: 'Check', steps: [{ prompt: 'check', gate: false }] }]);
+    const start = new Date(w.clock).toISOString();
+    w.engine.start(WS, 'Check');
+    w.settle();
+    w.answer('check');
+    w.settle();
+    w.engine.start(WS, 'Check');
+    w.engine.stop(WS);
+    w.engine.start(WS, 'Check');
+    w.workspaces.delete(WS);
+    w.engine.check();
+    expect(w.ended).toHaveLength(3);
+    expect(w.ended[0]).toBe(`${WS} ${start} finished`);
+    expect(w.ended.slice(1).map((line) => line.split(' ')[2])).toEqual(['stopped', 'removed']);
   });
 
   it('tells its listener of every change, and keeps runs across a restart', () => {
