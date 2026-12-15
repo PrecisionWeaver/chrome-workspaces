@@ -40,6 +40,8 @@ export interface ApiOptions {
   loops: LoopService;
   scheduler: Pick<LoopScheduler, 'trigger' | 'upcoming' | 'queued'>;
   seen: Pick<SeenStore, 'mark'>;
+  /** What GitHub says of a pull request: `OPEN`, `MERGED` or `CLOSED`. */
+  prState: (url: string) => Promise<string>;
 }
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void;
@@ -155,6 +157,9 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
     if (pr !== undefined && pr !== null && (typeof pr !== 'string' || !isPullRequestUrl(pr))) throw new HttpError(400, 'pr must be a GitHub pull request url');
     // The workspace whose terminal asked, which a workspace made for the run is nested under; one that is gone is no parent.
     const parent = typeof from === 'string' && store.get(from) ? from : null;
+    // A watcher reading back over old messages finds pull requests that have since merged; one GitHub cannot be asked about goes ahead.
+    const state = typeof pr === 'string' ? await options.prState(pr).catch(() => 'OPEN') : 'OPEN';
+    if (state !== 'OPEN') return { status: 200, body: { outcome: 'skipped', reason: `${pr} is ${state.toLowerCase()}.` } };
     const result = inLoops(() => options.scheduler.trigger(name, 'API', typeof pr === 'string' ? pr : null, parent));
     // Skipped is an answer, not a failure: the loop is already in hand.
     return { status: result.outcome === 'started' ? 201 : result.outcome === 'queued' ? 202 : 200, body: result };

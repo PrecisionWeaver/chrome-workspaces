@@ -400,6 +400,7 @@ const server = await startServer({
     loops,
     scheduler,
     seen,
+    prState: async (url) => (await gh('gh pr view "$CW_PR_URL" --json state --jq .state', { env: { CW_PR_URL: url } })).trim(),
   }),
   onUnknownSession: (id) => startSession(id, sessionDeps()),
 });

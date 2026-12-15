@@ -309,6 +309,17 @@ describe('HTTP API: loops', () => {
     expect(await elsewhere.text()).toContain('other/shop has no folder in repoDirs');
   });
 
+  it('skips a pull request that has merged or closed, as a watcher reading back over old messages finds', async () => {
+    const PR = 'https://github.com/acme/shop/pull/7';
+    h.repoDirs['acme/shop'] = '/tmp';
+    h.loopsFile.push({ name: 'Review', steps: [{ prompt: '/code-review PR-URL', gate: false }] });
+    h.prStates[PR] = 'MERGED';
+    const res = await call('/loops/trigger', { method: 'POST', body: { name: 'Review', pr: PR } });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ outcome: 'skipped', reason: `${PR} is merged.` });
+    expect(h.store.list().some((ws) => ws.pr === PR)).toBe(false);
+  });
+
   it('nests a workspace made for a trigger under the workspace that asked, while that workspace is around', async () => {
     h.repoDirs['acme/shop'] = '/tmp';
     h.loopsFile.push({ name: 'Review', steps: [{ prompt: '/code-review PR-URL', gate: false }] });
