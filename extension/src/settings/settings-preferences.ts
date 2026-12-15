@@ -1,6 +1,6 @@
 import { DENSITIES, THEMES } from '../../../shared/lib/keynav';
 import { el } from '../ui/dom';
-import { card, headed, plain, type PrefsHandle, row } from './settings-parts';
+import { actions, card, plain, type PrefsHandle, row } from './settings-parts';
 
 function checkbox(label: string, checked: boolean, onChange: (value: boolean) => void, hint = ''): HTMLElement {
   const wrapper = el('label', '', 'pref');
@@ -41,10 +41,12 @@ export function preferencesCard(prefs: PrefsHandle, shortcuts: Readonly<Record<s
   keys.classList.add('kv-end');
   keys.title =
     'Ctrl instead of ⌘ outside macOS. ⌘K opens the command palette, which finds every workspace and action; ⇧⏎ types a new line in claude without sending.';
-  const node = card(
+  return card(
     'Preferences',
     ...bound,
     keys,
+    // Under the keys it changes, before the settings that follow.
+    actions(change),
     choice('Theme', THEMES, prefs.get().theme, (theme) => {
       prefs.set({ theme });
     }),
@@ -64,6 +66,4 @@ export function preferencesCard(prefs: PrefsHandle, shortcuts: Readonly<Record<s
       'Only when a loop stops at a step that waits for you to press Enter, with the other notifications off.',
     ),
   );
-  // The button sits in the header, to the right of the title, since it is for all four keys below.
-  return headed(node, change);
 }

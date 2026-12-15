@@ -22,15 +22,6 @@ export const card = (title: string, ...children: Node[]): HTMLElement => {
   return node;
 };
 
-/** Puts `control` in the card's header, to the right of its title, for something that is about the whole card. */
-export function headed(node: HTMLElement, control: HTMLElement): HTMLElement {
-  const head = el('div', '', 'settings-card-head');
-  const title = node.querySelector('h3')!;
-  title.replaceWith(head);
-  head.append(title, control);
-  return node;
-}
-
 export const actions = (...buttons: Node[]): HTMLElement => {
   const node = el('div', '', 'settings-actions');
   node.append(...buttons);
