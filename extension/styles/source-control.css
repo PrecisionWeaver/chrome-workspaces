@@ -151,7 +151,7 @@
   margin: 8px 4px 4px;
 }
 
-/* A group's heading folds it, so it reads as a control: the caret turns, the row lights on hover. */
+/* A group's heading folds it, so it reads as a control: the caret turns, and it brightens on hover, as a section's header does. */
 #git-body h3 {
   padding: 2px 4px;
   margin: 6px 0 2px;
@@ -160,11 +160,15 @@
 }
 
 #git-body h3:hover {
-  background: var(--surface);
+  color: var(--text);
 }
 
 #git-body h3 .caret {
   color: var(--muted);
+}
+
+#git-body h3:hover .caret {
+  color: inherit;
 }
 
 /* The filter over the changes and the commits, styled as the one over the files. */
