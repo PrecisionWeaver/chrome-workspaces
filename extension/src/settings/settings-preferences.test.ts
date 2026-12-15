@@ -30,7 +30,7 @@ describe('preferencesCard', () => {
     const card = preferencesCard(handle, {});
     expect(card.textContent?.match(/not bound/g)).toHaveLength(4);
     expect(card.querySelectorAll('.kv button')).toHaveLength(0);
-    expect(card.querySelectorAll('.settings-actions button')).toHaveLength(1);
+    expect(card.querySelectorAll('.settings-actions.end button')).toHaveLength(1);
     // Under the shortcuts, before the settings that follow.
     expect(card.querySelector('.settings-actions')?.previousElementSibling?.textContent).toContain('Keys');
     (card.querySelector('.settings-actions button') as HTMLButtonElement).click();

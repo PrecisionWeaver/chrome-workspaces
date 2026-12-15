@@ -14,7 +14,7 @@ import {
 import { el, hoverTip } from '../ui/dom';
 import { formatTokens } from '../ui/format';
 import type { Prefs } from '../app/prefs';
-import { actions, card, plain, row } from './settings-parts';
+import { card, endActions, plain, row } from './settings-parts';
 
 type UsageRangeId = Prefs['usageRange'];
 
@@ -93,7 +93,7 @@ const planUsageCard = (...children: Node[]): HTMLElement =>
   card(
     'Plan usage',
     ...children,
-    actions(
+    endActions(
       plain('Open in Claude', () => void chrome.tabs.create({ url: CLAUDE_USAGE_URL }), "claude.ai's usage page, with the limits counted across every session"),
     ),
   );

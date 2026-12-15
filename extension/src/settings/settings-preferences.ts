@@ -1,6 +1,6 @@
 import { DENSITIES, THEMES } from '../../../shared/lib/keynav';
 import { el } from '../ui/dom';
-import { actions, card, plain, type PrefsHandle, row } from './settings-parts';
+import { card, endActions, plain, type PrefsHandle, row } from './settings-parts';
 
 function checkbox(label: string, checked: boolean, onChange: (value: boolean) => void, hint = ''): HTMLElement {
   const wrapper = el('label', '', 'pref');
@@ -46,7 +46,7 @@ export function preferencesCard(prefs: PrefsHandle, shortcuts: Readonly<Record<s
     ...bound,
     keys,
     // Under the keys it changes, before the settings that follow.
-    actions(change),
+    endActions(change),
     choice('Theme', THEMES, prefs.get().theme, (theme) => {
       prefs.set({ theme });
     }),

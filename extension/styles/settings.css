@@ -572,6 +572,10 @@
   margin-top: 10px;
 }
 
+.settings-actions.end {
+  justify-content: flex-end;
+}
+
 .settings-btn {
   padding: 4px 10px;
   background: var(--bg);

@@ -49,7 +49,7 @@ describe('planCard', () => {
       planCard(makeSnapshot()),
       planCard(makeSnapshot({ plan: { limits: [{ id: 'five_hour', label: 'Current session', percent: 40, resetsAt: resets(90) }], updatedAt: NOW } })),
     ]) {
-      expect(node.lastElementChild?.matches('.settings-actions')).toBe(true);
+      expect(node.lastElementChild?.matches('.settings-actions.end')).toBe(true);
       (node.querySelector('.settings-actions button') as HTMLButtonElement).click();
     }
     expect(chrome.tabs.create).toHaveBeenCalledTimes(2);
