@@ -7,7 +7,7 @@ import { configCard, dataCard } from './settings-data';
 import { type ConfigEditor, createConfigEditor } from './settings-config-edit';
 import type { PrefsHandle, SettingsContext } from './settings-parts';
 import { setupCard, setupChecklist, shownWarnings, warningsCard } from './settings-attention';
-import { preferencesCard, SHORTCUTS } from './settings-preferences';
+import { preferencesCard, SHORTCUTS, shortcutsCard } from './settings-preferences';
 import { helperCard, type HelperState, newHelperState } from './settings-helper';
 import { newSessionsState, type SessionsState, workspacesCard } from './settings-sessions';
 import { planCard, usageCard } from './settings-usage';
@@ -114,7 +114,8 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
       planCard(snapshot),
       usageCard(snapshot, prefs.usageRange, setUsageRange),
       workspacesCard(ctx, sessions, snapshot),
-      preferencesCard(prefsHandle, shortcuts),
+      preferencesCard(prefsHandle),
+      shortcutsCard(shortcuts),
       helperCard(ctx, helper, snapshot),
       dataCard(ctx, snapshot),
       configCard(snapshot, () => configEditor.open(snapshot?.helper.configPath ?? '')),

@@ -299,7 +299,16 @@ describe('result banner', () => {
 describe('the cards', () => {
   it('lists them in order, with the setup and warning cards first only when there is something to show', async () => {
     await open();
-    expect(cards().map((node) => node.dataset.key)).toEqual(['Usage', 'Plan usage', 'Workspaces', 'Preferences', 'Helper', 'Data', 'Configuration']);
+    expect(cards().map((node) => node.dataset.key)).toEqual([
+      'Usage',
+      'Plan usage',
+      'Workspaces',
+      'Preferences',
+      'Keyboard shortcuts',
+      'Helper',
+      'Data',
+      'Configuration',
+    ]);
   });
 
   describe('Helper', () => {
@@ -435,14 +444,14 @@ describe('the cards', () => {
 
     it('shows the shortcuts, and opens Chrome’s shortcuts page to change it', async () => {
       await open();
-      expect(kv(card('Preferences'))['Next workspace']).toBe('Ctrl+Shift+Right');
-      expect(kv(card('Preferences'))['Previous workspace']).toBe('Ctrl+Shift+Left');
-      expect(kv(card('Preferences'))['Focus the panel']).toBe('not bound');
-      button('Change', card('Preferences')).click();
+      expect(kv(card('Keyboard shortcuts'))['Next workspace']).toBe('Ctrl+Shift+Right');
+      expect(kv(card('Keyboard shortcuts'))['Previous workspace']).toBe('Ctrl+Shift+Left');
+      expect(kv(card('Keyboard shortcuts'))['Focus the panel']).toBe('not bound');
+      button('Change', card('Keyboard shortcuts')).click();
       expect(fake.mock.tabs.create).toHaveBeenCalledWith({ url: 'chrome://extensions/shortcuts' });
       fake.mock.commands.getAll.mockResolvedValue([]);
       await open();
-      expect(kv(card('Preferences'))['Next workspace']).toBe('not bound');
+      expect(kv(card('Keyboard shortcuts'))['Next workspace']).toBe('not bound');
     });
 
     it('offers each theme and density, capitalised', async () => {
