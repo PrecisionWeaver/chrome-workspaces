@@ -19,15 +19,29 @@
   padding: 10px 8px 6px;
 }
 
-/* A section's header folds it from anywhere on its title, so it reads as a control as a git group's heading does: the
-   title and caret brighten on hover, with the caret part of it rather than a button of its own. No band, which would
-   run into the section's content right under it. */
+/* A section's header folds it from anywhere on its title, so it reads as a control as a git group's heading does: on
+   hover it lights as New workspace does, a rounded background inset from the edges with room around the caret and
+   title, drawn as a layer so the header's size does not change and the band stops short of the content below. */
 .section .section-header {
+  position: relative;
+  z-index: 0;
   cursor: pointer;
+}
+
+.section .section-header::before {
+  content: '';
+  position: absolute;
+  inset: 6px 4px 2px;
+  z-index: -1;
+  border-radius: 4px;
 }
 
 .section .section-header:hover {
   color: var(--text);
+}
+
+.section .section-header:hover::before {
+  background: var(--raised);
 }
 
 .section .section-header:hover .section-toggle {

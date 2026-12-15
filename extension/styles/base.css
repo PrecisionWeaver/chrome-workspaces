@@ -92,6 +92,11 @@
   padding-bottom: 4px;
 }
 
+/* The hover band keeps 2px around the title in the tighter header. */
+:root[data-density='compact'] .section .section-header::before {
+  inset: 4px 4px 2px;
+}
+
 :root[data-density='compact'] .review {
   padding-top: 4px;
   padding-bottom: 4px;
