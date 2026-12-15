@@ -206,6 +206,10 @@
   padding-bottom: 10px;
 }
 
+.section.collapsed .section-header::before {
+  inset: 6px 4px;
+}
+
 /* One icon size for every glyph button, drawn from the sprite in panel.html. */
 .icon {
   width: 14px;
