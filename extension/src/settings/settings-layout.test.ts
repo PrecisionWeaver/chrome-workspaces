@@ -50,6 +50,32 @@ describe('layoutCards', () => {
     expect(columns.flat()).toHaveLength(7);
   });
 
+  it('keeps the keyboard shortcuts directly under Preferences in one, two and three columns, whatever the heights', () => {
+    const names = ['Usage', 'Plan usage', 'Workspaces', 'Preferences', 'Keyboard shortcuts', 'Helper', 'Data', 'Configuration'];
+    const heights: Record<string, number> = {
+      Usage: 900,
+      'Plan usage': 300,
+      Workspaces: 200,
+      Preferences: 150,
+      'Keyboard shortcuts': 900,
+      Helper: 400,
+      Data: 100,
+      Configuration: 250,
+    };
+    for (const count of [1, 2, 3]) {
+      for (const heightOf of [undefined, (c: HTMLElement) => heights[c.dataset.key!]]) {
+        const column = layoutCards(names.map(card), count, heightOf).columns.find((c) => keys(c).includes('Preferences'))!;
+        expect(keys(column)[keys(column).indexOf('Preferences') + 1]).toBe('Keyboard shortcuts');
+      }
+    }
+    // Without Preferences, the shortcuts are dealt as any card is.
+    expect(
+      layoutCards(['Usage', 'Keyboard shortcuts'].map(card), 2)
+        .columns.flat()
+        .map((n) => n.dataset.key),
+    ).toContain('Keyboard shortcuts');
+  });
+
   it('copes with cards being absent', () => {
     const { top, columns } = layoutCards(['Plan usage', 'Preferences'].map(card), 3);
     expect(top).toEqual([]);

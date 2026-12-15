@@ -23,6 +23,9 @@ const LEADING: Record<number, string[][]> = {
   3: [['Usage'], ['Workspaces'], ['Plan usage']],
 };
 
+/** Cards kept directly under another, in whatever column it lands in: the shortcuts were part of Preferences. */
+const FOLLOWS: Record<string, string> = { 'Keyboard shortcuts': 'Preferences' };
+
 export interface CardLayout {
   /** Cards above the columns, across the full width. */
   top: HTMLElement[];
@@ -41,20 +44,25 @@ export function layoutCards(cards: readonly HTMLElement[], count: number, height
   const rest = cards.filter((card) => !FULL_WIDTH.includes(key(card)));
   const lead = (LEADING[Math.min(count, 3)] ?? LEADING[3]).map((names) => names.flatMap((name) => rest.filter((card) => key(card) === name)));
   const led = new Set(lead.flat());
-  const others = rest.filter((card) => !led.has(card));
-  const ordered = [...lead.flat(), ...others];
+  // A card that follows another is dealt with it, as one block, and only when what it follows is there.
+  const leaderOf = (card: HTMLElement) => rest.find((other) => key(other) === FOLLOWS[key(card)]);
+  const followers = rest.filter((card) => !led.has(card) && leaderOf(card));
+  const others = rest.filter((card) => !led.has(card) && !followers.includes(card));
+  const after = (card: HTMLElement) => followers.filter((follower) => leaderOf(follower) === card);
+  const withFollowers = (cards: HTMLElement[]) => cards.flatMap((card) => [card, ...after(card)]);
+  const ordered = withFollowers([...lead.flat(), ...others]);
   // One column is the same order top to bottom, so what leads the columns still leads the page on a narrow panel.
   if (count <= 1) return { top: [], columns: [[...top, ...ordered]] };
 
   // A leading column that has nothing to hold is skipped, so the cards that are there open the first columns.
-  const columns: HTMLElement[][] = lead.filter((column) => column.length > 0);
+  const columns: HTMLElement[][] = lead.filter((column) => column.length > 0).map(withFollowers);
   while (columns.length < count) columns.push([]);
-  const height = (card: HTMLElement) => heightOf?.(card) ?? 0;
+  const height = (card: HTMLElement) => [card, ...after(card)].reduce((sum, c) => sum + (heightOf?.(c) ?? 0), 0);
   const totals = columns.map((column) => column.reduce((sum, card) => sum + height(card), 0));
   const shortest = () => (heightOf ? totals.indexOf(Math.min(...totals)) : columns.findIndex((c) => c.length === Math.min(...columns.map((x) => x.length))));
   for (const card of heightOf ? [...others].sort((a, b) => height(b) - height(a)) : others) {
     const at = shortest();
-    columns[at].push(card);
+    columns[at].push(card, ...after(card));
     totals[at] += height(card);
   }
   for (const column of columns) column.sort((a, b) => ordered.indexOf(a) - ordered.indexOf(b));
