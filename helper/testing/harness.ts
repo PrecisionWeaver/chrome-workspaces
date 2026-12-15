@@ -274,7 +274,15 @@ export async function startHarness(): Promise<Harness> {
     git,
     admin,
     loopsEditor: {
-      read: () => ({ path: '/team/loops.json', loops: fakes.loopsFile, version: 'v1', skipped: 0, next: scheduler.upcoming(), queued: scheduler.queued() }),
+      read: () => ({
+        path: '/team/loops.json',
+        loops: fakes.loopsFile,
+        version: 'v1',
+        skipped: 0,
+        next: scheduler.upcoming(),
+        queued: scheduler.queued(),
+        history: {},
+      }),
       save: (previous, entry, version) => {
         if (version !== 'v1') return { ok: false, message: 'The loops file changed since this was opened.' };
         fakes.loopSaves.push([previous, entry]);

@@ -305,6 +305,33 @@ export function continuedInSession(path: string): string | null {
 }
 
 /**
+ * The text of claude's newest message dated after `since` (an ISO time), its text blocks joined; null when it has
+ * said nothing since. Read once, when a loop run ends, so it is not cached.
+ */
+export function lastReply(path: string, since: string): string | null {
+  const lines = transcriptTail(path);
+  if (!lines) return null;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i].includes('"assistant"')) continue;
+    try {
+      const line = JSON.parse(lines[i]) as { type?: string; timestamp?: string; message?: { content?: unknown } };
+      if (line.type !== 'assistant') continue;
+      if (!line.timestamp || line.timestamp <= since) return null;
+      const content = line.message?.content;
+      const text = Array.isArray(content)
+        ? content
+            .flatMap((block: { type?: string; text?: unknown }) => (block?.type === 'text' && typeof block.text === 'string' ? [block.text] : []))
+            .join('\n')
+        : '';
+      if (text.trim()) return text;
+    } catch {
+      // A line cut off by a write in progress.
+    }
+  }
+  return null;
+}
+
+/**
  * Calls `onChange` (debounced) whenever a session's state file changes. Returns a stop function.
  * Events closer together than `debounceMs` are folded into one call, but never held back longer than `maxWaitMs`: parallel subagents can
  * fire hook events without a pause, and status and activity would otherwise stand still for as long as they keep going.

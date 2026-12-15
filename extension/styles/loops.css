@@ -570,3 +570,42 @@
   flex: 1;
   min-width: 0;
 }
+
+.loop-history > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 2px 0;
+}
+
+.loop-history > summary:hover {
+  color: var(--text);
+}
+
+.loop-history > .loop-runs {
+  margin-top: 6px;
+}
+
+.loop-run.past {
+  align-items: flex-start;
+  border-left-color: var(--good);
+}
+
+.loop-run.past.stopped,
+.loop-run.past.removed {
+  border-left-color: var(--border-strong);
+}
+
+.loop-run-when {
+  color: var(--muted);
+}
+
+.loop-run-reply {
+  display: -webkit-box;
+  margin-top: 2px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

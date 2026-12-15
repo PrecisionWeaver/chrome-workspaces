@@ -131,6 +131,7 @@ describe('newRun', () => {
       sent: 0,
       state: 'ready',
       sentAt: T0,
+      startedAt: T0,
     });
   });
 
@@ -217,6 +218,8 @@ describe('isLoopRun', () => {
   it('accepts a run and rejects anything a file could hold in its place', () => {
     const run = newRun(REVIEW, VALUES, T0, true);
     expect(isLoopRun(run)).toBe(true);
+    // A run saved before runs kept when they started.
+    expect(isLoopRun({ ...run, startedAt: undefined })).toBe(true);
     for (const bad of [
       null,
       {},
@@ -225,6 +228,7 @@ describe('isLoopRun', () => {
       { ...run, steps: [] },
       { ...run, steps: [{ prompt: 'a' }] },
       { ...run, sentAt: 3 },
+      { ...run, startedAt: 3 },
     ])
       expect(isLoopRun(bad)).toBe(false);
   });

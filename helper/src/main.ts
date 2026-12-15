@@ -15,6 +15,7 @@ import { ControlHub } from './control/hub';
 import {
   listWorkspaceSessions,
   readSessionStatus,
+  lastReply,
   lastTranscriptCwd,
   pruneSessions,
   sameStatuses,
@@ -30,6 +31,8 @@ import { readSlashCommands } from './claude/slash-commands';
 import { readTemplatesFile } from './store/templates-file';
 import { readLoopsFile } from './store/loops-file';
 import { LoopEngine } from './loops/engine';
+import { LoopHistoryStore } from './loops/history-store';
+import { trimReply } from '../../shared/workspaces/loop-history';
 import { describeRunWait } from '../../shared/workspaces/loops';
 import { createGitService } from './git/git';
 import { createGh, newPullRequestUrl } from './git/gh';
@@ -107,6 +110,7 @@ function hookStatus(id: string): WorkspaceStatus {
 }
 // Set once the scheduler exists; the engine reports changes to it from then on.
 let scheduleRuns: LoopScheduler | undefined;
+const loopHistory = new LoopHistoryStore(join(DATA_DIR, 'loop-history.json'), console.log);
 const loops = new LoopEngine({
   file: join(DATA_DIR, 'loop-runs.json'),
   loops: () => readLoopsFile(config.loopsFile),
@@ -124,6 +128,20 @@ const loops = new LoopEngine({
   },
   lastRun: (name) => scheduleRuns?.lastRun(name) ?? null,
   onStart: (name, at) => scheduleRuns?.recordStart(name, at),
+  onEnd: (id, run, outcome) => {
+    const startedAt = run.startedAt ?? run.sentAt;
+    const session = sessionState.get(id);
+    loopHistory.add({
+      loop: run.loop,
+      workspaceId: id,
+      workspace: store.get(id)?.name ?? null,
+      sessionId: session?.claudeSessionId ?? null,
+      startedAt,
+      endedAt: new Date().toISOString(),
+      outcome,
+      reply: trimReply(session?.transcriptPath ? lastReply(session.transcriptPath, startedAt) : null),
+    });
+  },
   log: console.log,
 });
 /** What an idle workspace's loop waits on the person for: a gate to send, or a paused run to resume. */
@@ -248,7 +266,13 @@ const control = new ControlHub({
   git,
   admin,
   loopsEditor: {
-    read: () => ({ path: config.loopsFile, ...readLoopsState(config.loopsFile), next: scheduler.upcoming(), queued: scheduler.queued() }),
+    read: () => ({
+      path: config.loopsFile,
+      ...readLoopsState(config.loopsFile),
+      next: scheduler.upcoming(),
+      queued: scheduler.queued(),
+      history: loopHistory.all(),
+    }),
     save: (previous, entry, version) => saveLoopEntry(config.loopsFile, previous, entry, version),
     trigger: (name, pr) => {
       try {

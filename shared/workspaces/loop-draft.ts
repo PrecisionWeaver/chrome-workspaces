@@ -1,5 +1,6 @@
 // Used by the extension bundle — keep this free of Node imports.
 import { MAX_PROMPT_LENGTH } from '../protocol/protocol';
+import type { LoopHistory } from './loop-history';
 import { type Loop, type LoopStep, MAX_CWD, MAX_LOOP_NAME, MAX_LOOP_STEPS, MAX_WORKSPACE_NAME, parseLoops } from './loops';
 import { MAX_EVERY_MINUTES, MAX_TIMES, MIN_EVERY_MINUTES, type LoopSchedule } from './schedule';
 
@@ -42,6 +43,8 @@ export interface LoopsEdit {
   next: Record<string, string>;
   /** Loops waiting for a free slot, first to start first. */
   queued: string[];
+  /** The runs that have ended, newest first, by loop name in lower case. */
+  history: LoopHistory;
 }
 
 export const DAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;

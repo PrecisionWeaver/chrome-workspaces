@@ -2,6 +2,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { errorMessage } from '../../../shared/protocol/errors';
 import type { Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { ActivityItem } from '../../../shared/sessions/activity';
+import type { LoopRunOutcome } from '../../../shared/workspaces/loop-history';
 import { delivered, findLoop, isLoopRun, type Loop, type LoopRun, newRun, nextAction, turnPrompts } from '../../../shared/workspaces/loops';
 import type { PromptValues } from '../../../shared/workspaces/prompts';
 import { asPaste } from '../pty/paste';
@@ -47,6 +48,8 @@ export interface LoopEngineOptions {
   lastRun?: (name: string) => string | null;
   /** Told when a run of a loop starts, so the next one knows. */
   onStart?: (name: string, at: string) => void;
+  /** Told when a run ends, before it is dropped, so it can be kept in the loop's history. */
+  onEnd?: (id: string, run: LoopRun, outcome: LoopRunOutcome) => void;
   /** How long claude must stay idle before the next step goes. */
   settleMs?: number;
   /** How long after pasting a step Enter is pressed. */
@@ -116,14 +119,15 @@ export class LoopEngine implements LoopService {
         // Stamped again, since making the workspace (a worktree, say) can take a while.
         const at = this.stamp();
         this.options.onStart?.(loop.name, at);
-        this.set(id, { ...run, sentAt: at });
+        this.set(id, { ...run, sentAt: at, startedAt: at });
       },
     };
   }
 
   stop(id: string): boolean {
-    if (!this.active.has(id)) return false;
-    this.drop(id);
+    const run = this.active.get(id);
+    if (!run) return false;
+    this.end(id, run, 'stopped');
     return true;
   }
 
@@ -175,7 +179,7 @@ export class LoopEngine implements LoopService {
     if (!run) return;
     // An archived workspace takes its run with it.
     if (!this.options.workspace(id)) {
-      this.drop(id);
+      this.end(id, run, 'removed');
       return;
     }
     if (this.options.status(id) !== 'idle') {
@@ -202,7 +206,7 @@ export class LoopEngine implements LoopService {
         break;
       case 'finish':
         this.log(`${run.loop} finished in ${id}`);
-        this.drop(id);
+        this.end(id, run, 'finished');
         break;
     }
   }
@@ -236,6 +240,16 @@ export class LoopEngine implements LoopService {
   private set(id: string, run: LoopRun): void {
     this.active.set(id, run);
     this.changed();
+  }
+
+  private end(id: string, run: LoopRun, outcome: LoopRunOutcome): void {
+    try {
+      this.options.onEnd?.(id, run, outcome);
+    } catch (error) {
+      // Keeping the run in its history must not keep it running.
+      this.log(`could not keep the run in ${id}: ${errorMessage(error)}`);
+    }
+    this.drop(id);
   }
 
   private drop(id: string): void {

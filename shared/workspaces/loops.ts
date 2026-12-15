@@ -119,6 +119,8 @@ export interface LoopRun {
   state: LoopRunState;
   /** When the last step was handed over (ISO 8601); turns started since are the step's own, or the person's. */
   sentAt: string;
+  /** When the run started (ISO 8601); missing on a run saved before it was kept. */
+  startedAt?: string;
 }
 
 /** Fills a standalone `LAST-RUN` with when the loop last started (ISO 8601), so a step can ask only about what is new since. */
@@ -137,6 +139,7 @@ export function newRun(loop: Loop, values: PromptValues, now: string, firstSent:
     sent: firstSent ? 1 : 0,
     state: firstSent ? 'running' : 'ready',
     sentAt: now,
+    startedAt: now,
   };
 }
 
@@ -147,6 +150,7 @@ export function isLoopRun(value: unknown): value is LoopRun {
   return (
     typeof run.loop === 'string' &&
     typeof run.sentAt === 'string' &&
+    (run.startedAt === undefined || typeof run.startedAt === 'string') &&
     Array.isArray(run.steps) &&
     run.steps.length > 0 &&
     run.steps.length <= MAX_LOOP_STEPS &&

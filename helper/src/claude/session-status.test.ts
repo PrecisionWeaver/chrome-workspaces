@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   continuedInSession,
+  lastReply,
   lastTranscriptCwd,
   listWorkspaceSessions,
   locateTranscript,
@@ -265,6 +266,35 @@ describe('lastTranscriptCwd', () => {
     // Nothing in the last 256 KB but filler without a directory, so the old one is out of reach.
     const bare = JSON.stringify({ pad: 'x'.repeat(2000) });
     expect(lastTranscriptCwd(transcript([JSON.stringify({ cwd: '/old' }), ...Array.from({ length: 300 }, () => bare)]))).toBeNull();
+  });
+});
+
+describe('lastReply', () => {
+  const transcript = (lines: string[]) => {
+    const file = join(mkdtempSync(join(tmpdir(), 'cw-transcript-')), 't.jsonl');
+    writeFileSync(file, lines.join('\n'));
+    return file;
+  };
+  const say = (timestamp: string, content: unknown[]) => JSON.stringify({ type: 'assistant', timestamp, message: { content } });
+
+  it("returns claude's newest words since the run started, past tool calls and a cut-off line", () => {
+    const file = transcript([
+      say('2026-01-01T00:00:05Z', [{ type: 'text', text: 'Looking.' }]),
+      say('2026-01-01T00:00:09Z', [
+        { type: 'text', text: 'Started nothing:' },
+        { type: 'text', text: 'all handled.' },
+      ]),
+      say('2026-01-01T00:00:10Z', [{ type: 'tool_use', name: 'Bash', input: {} }]),
+      JSON.stringify({ type: 'user', timestamp: '2026-01-01T00:00:11Z', message: { content: 'ok' } }),
+      '{"type":"assistant","timest',
+    ]);
+    expect(lastReply(file, '2026-01-01T00:00:00Z')).toBe('Started nothing:\nall handled.');
+  });
+
+  it('is null when claude said nothing after the run started, and for a file that is not there', () => {
+    const file = transcript([say('2026-01-01T00:00:05Z', [{ type: 'text', text: 'From an earlier run.' }])]);
+    expect(lastReply(file, '2026-01-01T00:00:06Z')).toBeNull();
+    expect(lastReply('/no/such/file.jsonl', '2026-01-01T00:00:00Z')).toBeNull();
   });
 });
 
