@@ -93,7 +93,7 @@
   transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .ws .mode {
@@ -102,7 +102,7 @@
 }
 
 .ws .loop-tag {
-  padding: 0 5px;
+  padding: 0 4px;
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--muted);
