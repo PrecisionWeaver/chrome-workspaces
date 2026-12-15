@@ -371,6 +371,7 @@ const scheduler = new LoopScheduler({
     control.send({ type: 'sessionReset', id });
   },
   status: hookStatus,
+  waiting: (id) => sessionState.get(id)?.waiting ?? null,
   log: console.log,
 });
 scheduleRuns = scheduler;
@@ -399,6 +400,7 @@ const server = await startServer({
     loops,
     scheduler,
     seen,
+    prState: async (url) => (await gh('gh pr view "$CW_PR_URL" --json state --jq .state', { env: { CW_PR_URL: url } })).trim(),
   }),
   onUnknownSession: (id) => startSession(id, sessionDeps()),
 });

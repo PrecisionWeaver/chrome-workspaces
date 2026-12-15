@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { WorkspaceStatus } from '../../../shared/protocol/workspace';
+import type { WaitingOn, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
 import { BY_HAND, LoopScheduler } from './scheduler';
 
@@ -19,6 +19,7 @@ interface World {
   launched: string[];
   restarted: [string, string | null][];
   statuses: Record<string, WorkspaceStatus>;
+  waiting: Record<string, WaitingOn>;
   logs: string[];
   clock: number;
   max: number;
@@ -35,6 +36,7 @@ function world(loops: Loop[], file = join(mkdtempSync(join(tmpdir(), 'cw-schedul
     launched: [],
     restarted: [],
     statuses: {},
+    waiting: {},
     logs: [],
     clock: START,
     max: 3,
@@ -72,6 +74,7 @@ function world(loops: Loop[], file = join(mkdtempSync(join(tmpdir(), 'cw-schedul
       launch: (id) => void w.launched.push(id),
       restart: (id, prompt) => void w.restarted.push([id, prompt]),
       status: (id) => w.statuses[id] ?? null,
+      waiting: (id) => w.waiting[id] ?? null,
       now: () => w.clock,
       log: (line) => void w.logs.push(line),
     });
@@ -236,6 +239,15 @@ describe('LoopScheduler: a loop that starts a new conversation each run', () => 
     w.statuses['ws-0000watc'] = 'needs_input';
     expect(w.scheduler.trigger('Watch', 'test')).toEqual({ outcome: 'skipped', reason: 'Watcher is waiting on you, so it is not started again.' });
     expect(w.restarted).toEqual([]);
+  });
+
+  it("starts it again over claude's idle nudge, which follows a finished turn and asks nothing", () => {
+    const w = world([WATCH]);
+    w.workspaces.push({ id: 'ws-0000watc', name: 'Watcher', cwd: '/w', prompt: null });
+    w.statuses['ws-0000watc'] = 'needs_input';
+    w.waiting['ws-0000watc'] = { type: 'idle_prompt', message: 'Claude is waiting for your input' };
+    expect(w.scheduler.trigger('Watch', 'test')).toMatchObject({ outcome: 'started', created: false });
+    expect(w.restarted).toEqual([['ws-0000watc', 'look at what is new since LAST-RUN']]);
   });
 
   it('makes the workspace the first time, as any loop that names one does', () => {

@@ -38,6 +38,8 @@ export interface Harness {
   statuses: Record<string, WorkspaceStatus>;
   /** What each waiting workspace waits on, by id. */
   waiting: Record<string, WaitingOn>;
+  /** What GitHub says of each pull request (`OPEN`, `MERGED`, `CLOSED`), by url; one not listed is open. */
+  prStates: Record<string, string>;
   /** What the fake review poller reports; tests push into it. */
   reviews: ReviewRequest[];
   reviewRefreshes: number;
@@ -110,6 +112,7 @@ export async function startHarness(): Promise<Harness> {
     configProblems: [] as string[],
     statuses: {} as Record<string, WorkspaceStatus>,
     waiting: {} as Record<string, WaitingOn>,
+    prStates: {} as Record<string, string>,
     reviews: [] as ReviewRequest[],
     reviewRefreshes: 0,
     prompts: [] as Prompt[],
@@ -239,6 +242,7 @@ export async function startHarness(): Promise<Harness> {
     launch: (id) => void fakes.launched.push(id),
     restart: (id, prompt) => void fakes.restarted.push([id, prompt]),
     status: (id) => fakes.statuses[id] ?? null,
+    waiting: (id) => fakes.waiting[id] ?? null,
   });
   const control = new ControlHub({
     store,
@@ -318,6 +322,7 @@ export async function startHarness(): Promise<Harness> {
       loops,
       scheduler,
       seen: new SeenStore(join(dir, 'seen.json')),
+      prState: async (url) => fakes.prStates[url] ?? 'OPEN',
     }),
   });
   return Object.assign(fakes, {
