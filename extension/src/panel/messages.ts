@@ -107,6 +107,7 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
     if (message.type === 'sessions') workspaceList.showSessions(message);
     if (message.type !== 'state') return;
     state.selectJoiners(message.workspaces);
+    state.returnToParent(message.workspaces);
     const shown = state.current();
     const wasStatus = shown ? state.statuses[shown.id] : undefined;
     state.workspaces = message.workspaces;

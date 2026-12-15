@@ -70,6 +70,36 @@ describe('selectJoiners', () => {
   });
 });
 
+describe('returnToParent', () => {
+  it('shows the parent of the workspace in view when that one goes, as archiving a review a watcher started does', async () => {
+    const groupId = 7;
+    state.windowId = windowId;
+    state.workspaces = [ws('first'), ws('parent', { groupId }), ws('child', { parent: 'parent' })];
+    state.selection = { [windowId]: 'child' };
+    state.returnToParent([ws('first'), ws('parent', { groupId })]);
+    // At once, so the list is never drawn on the first workspace in between.
+    expect(state.selection).toEqual({ [windowId]: 'parent' });
+    await flush();
+    expect(selected()).toEqual({ [windowId]: 'parent' });
+    expect(showOnly).toHaveBeenCalledWith(windowId, groupId);
+  });
+
+  it('leaves the choice alone when the one in view stays, has no parent, or its parent is gone or in another window', async () => {
+    state.windowId = windowId;
+    state.workspaces = [ws('first'), ws('parent'), ws('child', { parent: 'parent' })];
+    state.selection = { [windowId]: 'child' };
+    state.returnToParent(state.workspaces);
+    state.returnToParent([ws('first')]);
+    state.returnToParent([ws('first'), ws('parent', { windowId: windowId + 1 })]);
+    state.workspaces = [ws('first'), ws('lone')];
+    state.selection = { [windowId]: 'lone' };
+    state.returnToParent([ws('first')]);
+    await flush();
+    expect(selected()).toBeUndefined();
+    expect(showOnly).not.toHaveBeenCalled();
+  });
+});
+
 describe('followActiveTab', () => {
   it('switches to the workspace whose group holds the active tab, and shows only that group', async () => {
     const other = fake.addTab(windowId, 'https://example.com/b', { active: true });
