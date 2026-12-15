@@ -1,4 +1,4 @@
-import { parseDiff } from '../../../shared/lib/diff-lines';
+import { type DiffGap, diffGaps, parseDiff } from '../../../shared/lib/diff-lines';
 import { fileIcon } from '../../../shared/lib/file-icon';
 import { languageFor } from '../../../shared/lib/language';
 import type { GitCommit, GitCommitFile } from '../../../shared/protocol/git';
@@ -7,6 +7,8 @@ import { highlightCode } from './highlight';
 import type { GitViewContext } from './git-view';
 
 const MAX_DIFF_LINES = 4000;
+/** Lines shown per click on a hidden stretch, as GitHub shows them; a stretch this short or shorter opens whole. */
+const EXPAND_STEP = 20;
 
 export const LETTER_TONE: Record<string, string> = { M: 'mod', A: 'add', U: 'add', D: 'del', R: 'ren', C: 'ren', T: 'mod' };
 
@@ -116,8 +118,76 @@ export function listDiffFiles(ctx: GitViewContext, files: GitCommitFile[], whenE
   else ctx.diffBody.replaceChildren(el('div', whenEmpty, 'git-empty'));
 }
 
-/** Draws a unified diff line by line, with headers, hunks, additions and removals told apart; a long one is cut. */
-export function renderDiff(ctx: GitViewContext, diff: string, truncated: boolean): void {
+/** A line of the file the diff left out, drawn as a context line. */
+function contextLine(number: number, code: string, language: string | null): HTMLElement {
+  const line = el('div', '', 'diff-line ctx');
+  const text = el('span', '', 'diff-text');
+  if (code) text.innerHTML = highlightCode(code, language);
+  else text.textContent = ' ';
+  line.append(el('span', String(number), 'diff-num'), text);
+  return line;
+}
+
+/**
+ * A stretch of the file the diff left out, as GitHub shows one: a row to show 20 more lines below the change above it
+ * (↓), above the change below it (↑), or all of a short stretch (↕). Once it is all shown, the hunk header it sat before
+ * goes too, since the two hunks read as one.
+ */
+function gapView(gap: DiffGap, file: readonly string[], language: string | null, edge: 'top' | 'between' | 'bottom', header: HTMLElement | null): HTMLElement {
+  let { from, to } = gap;
+  const view = el('div', '', 'diff-gap');
+  const above = el('div', '', 'diff-gap-lines');
+  const below = el('div', '', 'diff-gap-lines');
+  const expander = el('div', '', 'diff-line expand');
+  const buttons = el('span', '', 'diff-num');
+  const label = el('span', '', 'diff-text');
+  expander.append(buttons, label);
+  view.append(above, expander, below);
+  const lines = (start: number, end: number) => file.slice(start - 1, end).map((code, i) => contextLine(start + i, code, language));
+  const showDown = (count: number) => {
+    above.append(...lines(from, from + count - 1));
+    from += count;
+  };
+  const showUp = (count: number) => {
+    below.prepend(...lines(to - count + 1, to));
+    to -= count;
+  };
+  const button = (glyph: string, title: string, run: () => void) => {
+    const node = el('button', glyph, 'diff-expand-btn');
+    node.type = 'button';
+    node.title = title;
+    node.setAttribute('aria-label', title);
+    node.addEventListener('click', () => {
+      run();
+      draw();
+    });
+    return node;
+  };
+  const draw = () => {
+    const left = to - from + 1;
+    if (left <= 0) {
+      expander.remove();
+      if (header) header.hidden = true;
+      return;
+    }
+    label.textContent = `${left} hidden line${left === 1 ? '' : 's'}`;
+    const step = Math.min(EXPAND_STEP, left);
+    if (left <= EXPAND_STEP) buttons.replaceChildren(button('↕', `Show ${left} line${left === 1 ? '' : 's'}`, () => showDown(left)));
+    else
+      buttons.replaceChildren(
+        ...(edge === 'top' ? [] : [button('↓', `Show ${step} lines below`, () => showDown(step))]),
+        ...(edge === 'bottom' ? [] : [button('↑', `Show ${step} lines above`, () => showUp(step))]),
+      );
+  };
+  draw();
+  return view;
+}
+
+/**
+ * Draws a unified diff line by line, with headers, hunks, additions and removals told apart; a long one is cut. With
+ * `context`, the new side of the file whole, the stretches the diff leaves out can be shown a few lines at a time.
+ */
+export function renderDiff(ctx: GitViewContext, diff: string, truncated: boolean, context: string | null = null): void {
   if (!diff.trim()) {
     ctx.diffBody.replaceChildren(el('div', 'No textual changes (binary file, mode change or empty).', 'git-empty'));
     return;
@@ -130,14 +200,27 @@ export function renderDiff(ctx: GitViewContext, diff: string, truncated: boolean
   // Each line is coloured on its own, as a diff has no whole file to parse; a comment or string that spans lines may lose its colour.
   const language = ctx.openPath ? languageFor(ctx.openPath) : null;
   const fragment = document.createDocumentFragment();
-  for (const row of shown) {
+  // A cut diff does not reach the end of the file, so what lies past it cannot be placed.
+  const file = context !== null && !truncated && rows.length === shown.length ? context.split('\n') : null;
+  // The newline a file ends with is not a line of its own.
+  if (file?.at(-1) === '') file.pop();
+  const gaps = file ? diffGaps(shown, file.length) : [];
+  const gapAt = (index: number, header: HTMLElement | null) => {
+    const gap = gaps.find((g) => g.before === index);
+    if (!gap || !file) return;
+    const edge = index === shown.length ? 'bottom' : shown.slice(0, index).some((row) => row.kind === 'hunk') ? 'between' : 'top';
+    fragment.append(gapView(gap, file, language, edge, header));
+  };
+  shown.forEach((row, index) => {
     const line = el('div', '', `diff-line ${row.kind}`);
     const text = el('span', '', 'diff-text');
     if (row.kind === 'hunk' || row.kind === 'meta' || !row.text) text.textContent = row.text || ' ';
     else text.innerHTML = highlightCode(row.text, language);
     line.append(el('span', row.number === null ? '' : String(row.number), 'diff-num'), text);
+    gapAt(index, line);
     fragment.append(line);
-  }
+  });
+  gapAt(shown.length, null);
   if (truncated || rows.length > shown.length) fragment.append(el('div', 'Diff truncated.', 'git-empty'));
   ctx.diffBody.replaceChildren(fragment);
 }

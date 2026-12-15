@@ -134,7 +134,7 @@ describe('a diff', () => {
     click('.git-file');
   };
   const answer = (diff: string, extra: Partial<Extract<Parameters<GitView['setDiff']>[0], { type: 'gitDiff' }>> = {}) =>
-    h.view.setDiff({ type: 'gitDiff', id: 'ws-a', path: 'a.ts', sha: null, diff, truncated: false, error: null, ...extra });
+    h.view.setDiff({ type: 'gitDiff', id: 'ws-a', path: 'a.ts', sha: null, diff, truncated: false, context: null, error: null, ...extra });
   const lines = () =>
     [...document.querySelectorAll('#diff-body .diff-line')].map((line) => [
       line.className.replace('diff-line ', ''),
@@ -170,6 +170,46 @@ describe('a diff', () => {
       ['add', '121', ' '],
     ]);
     expect($('diff-body').style.getPropertyValue('--diff-gutter')).toBe('3ch');
+  });
+
+  it('shows the lines the diff leaves out, 20 at a time above or below, as GitHub does', async () => {
+    await open();
+    const file = Array.from({ length: 60 }, (_, i) => `line ${i + 1}`);
+    file[2] = 'changed';
+    const diff = ['@@ -2,3 +2,3 @@', ' line 2', '-line 3', '+changed', ' line 4', '@@ -50,1 +50,1 @@', ' line 50', ''].join('\n');
+    answer(diff, { context: `${file.join('\n')}\n` });
+    const expanders = () => [...document.querySelectorAll<HTMLElement>('#diff-body .diff-line.expand')];
+    const labels = () =>
+      expanders().map((row) => [row.querySelector('.diff-text')!.textContent, [...row.querySelectorAll('button')].map((b) => b.textContent)]);
+    expect(labels()).toEqual([
+      ['1 hidden line', ['↕']],
+      ['45 hidden lines', ['↓', '↑']],
+      ['10 hidden lines', ['↕']],
+    ]);
+    // The 45 between the hunks: 20 under the change above, then 20 over the change below, then the last 5 at once.
+    const between = () => expanders().find((row) => row.textContent?.includes('hidden lines') && row.querySelectorAll('button').length > 0)!;
+    (between().querySelector('button[title^="Show 20 lines below"]') as HTMLButtonElement).click();
+    (between().querySelector('button[title^="Show 20 lines above"]') as HTMLButtonElement).click();
+    expect(between().querySelector('.diff-text')!.textContent).toBe('5 hidden lines');
+    const numbers = () =>
+      lines()
+        .filter(([kind]) => kind === 'ctx')
+        .map(([, n]) => Number(n));
+    expect(numbers().slice(0, 23)).toEqual([2, 4, ...Array.from({ length: 20 }, (_, i) => i + 5), 30]);
+    const hunks = () => [...document.querySelectorAll<HTMLElement>('#diff-body .diff-line.hunk')].filter((row) => !row.hidden).length;
+    expect(hunks()).toBe(2);
+    (between().querySelector('button') as HTMLButtonElement).click();
+    // All shown: the second hunk's header goes, as the two read as one.
+    expect(hunks()).toBe(1);
+    expect(numbers().slice(0, 50)).toEqual([2, 4, ...Array.from({ length: 45 }, (_, i) => i + 5), 50].slice(0, 50));
+  });
+
+  it('shows nothing to expand without the file, or when the diff was cut', async () => {
+    await open();
+    answer('@@ -5,1 +5,1 @@\n-a\n+b\n');
+    expect(document.querySelector('#diff-body .diff-line.expand')).toBeNull();
+    answer('@@ -5,1 +5,1 @@\n-a\n+b\n', { context: 'x\n'.repeat(10), truncated: true });
+    expect(document.querySelector('#diff-body .diff-line.expand')).toBeNull();
   });
 
   it('colours the code inside the rows in the file’s language, and leaves hunk rows plain', async () => {
@@ -266,7 +306,7 @@ describe('comparing with main', () => {
     await h.ready();
     click('.git-chip-btn');
     answer(compare);
-    h.view.setDiff({ type: 'gitDiff', id: 'ws-a', path: 'a.ts', sha: null, diff: '+added', truncated: false, error: null });
+    h.view.setDiff({ type: 'gitDiff', id: 'ws-a', path: 'a.ts', sha: null, diff: '+added', truncated: false, context: null, error: null });
     expect(text('#diff-body .diff-text')).toEqual(['added']);
   });
 

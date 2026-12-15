@@ -63,7 +63,7 @@ describe('viewing a file', () => {
     answer('a.ts', '', { error: 'not a file' });
     expect($('diff-body').textContent).toBe('Could not read the file: not a file');
     // A diff answer for the path is not what the file tab asked for.
-    h.view.setDiff({ type: 'gitDiff', id: 'ws-a', path: 'a.ts', sha: null, diff: '+x', truncated: false, error: null });
+    h.view.setDiff({ type: 'gitDiff', id: 'ws-a', path: 'a.ts', sha: null, diff: '+x', truncated: false, context: null, error: null });
     expect($('diff-body').textContent).toBe('Could not read the file: not a file');
   });
 

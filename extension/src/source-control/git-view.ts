@@ -334,7 +334,7 @@ export function createGitView(options: GitViewOptions): GitView {
     setDiff(message) {
       if (message.id !== ctx.workspaceId || ctx.openKind !== 'diff' || message.sha !== ctx.openSha || message.path !== ctx.openPath) return;
       if (message.error) ctx.diffBody.replaceChildren(el('div', `Could not read the diff: ${message.error}`, 'git-empty'));
-      else renderDiff(ctx, message.diff, message.truncated);
+      else renderDiff(ctx, message.diff, message.truncated, message.context);
     },
     setFile(message) {
       if (message.id !== ctx.workspaceId || !ctx.isOpen || ctx.openKind !== 'file' || message.path !== ctx.openPath) return;
