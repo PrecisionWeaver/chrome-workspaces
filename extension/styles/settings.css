@@ -572,11 +572,8 @@
   margin-top: 10px;
 }
 
-/* Spaced as a row of the card, not set apart, since it belongs to the rows above it. */
 .settings-actions.end {
   justify-content: flex-end;
-  margin-top: 0;
-  padding: 2px 0;
 }
 
 .settings-btn {
