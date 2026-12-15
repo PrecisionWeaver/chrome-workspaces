@@ -28,6 +28,13 @@ export const actions = (...buttons: Node[]): HTMLElement => {
   return node;
 };
 
+/** A row of buttons at the right of the card, for a link out that is about what sits above it. */
+export const endActions = (...buttons: Node[]): HTMLElement => {
+  const node = actions(...buttons);
+  node.classList.add('end');
+  return node;
+};
+
 export const mono = (text: string): HTMLElement => el('span', text, 'mono');
 
 /** The saved preferences, as a card sees them: read now, and change (which saves it). */

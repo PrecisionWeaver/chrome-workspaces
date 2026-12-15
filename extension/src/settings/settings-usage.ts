@@ -14,7 +14,7 @@ import {
 import { el, hoverTip } from '../ui/dom';
 import { formatTokens } from '../ui/format';
 import type { Prefs } from '../app/prefs';
-import { card, row } from './settings-parts';
+import { card, endActions, plain, row } from './settings-parts';
 
 type UsageRangeId = Prefs['usageRange'];
 
@@ -85,6 +85,19 @@ function around(percent: number, r: number): [number, number] {
   return [18 + r * Math.sin(angle), 18 - r * Math.cos(angle)];
 }
 
+/** claude.ai's own usage page, with the same limits as `/usage`, counted across every session and device. */
+const CLAUDE_USAGE_URL = 'https://claude.ai/settings/usage';
+
+/** The Plan usage card, ending in a button that opens claude.ai's usage page, for the figures straight from Claude. */
+const planUsageCard = (...children: Node[]): HTMLElement =>
+  card(
+    'Plan usage',
+    ...children,
+    endActions(
+      plain('Open in Claude', () => void chrome.tabs.create({ url: CLAUDE_USAGE_URL }), "claude.ai's usage page, with the limits counted across every session"),
+    ),
+  );
+
 const dayFigures = (tokens: number, costUsd: number): string => `${formatTokens(tokens)} tokens${costUsd > 0 ? ` · ~${formatUsd(costUsd)}` : ''}`;
 
 /** The plan's session and weekly limits, as `/usage` shows them, from what claude last told a workspace's status line. */
@@ -92,8 +105,7 @@ export function planCard(s: SystemSnapshot): HTMLElement {
   const now = Date.parse(s.takenAt);
   const { limits, updatedAt } = s.plan;
   if (!limits.length) {
-    return card(
-      'Plan usage',
+    return planUsageCard(
       el(
         'p',
         'No figures yet. claude reports them to a workspace after its first reply, for Pro and Max plans, so open a workspace and send a message. Sessions started outside this app are not counted.',
@@ -137,8 +149,7 @@ export function planCard(s: SystemSnapshot): HTMLElement {
   const rings = el('div', '', 'plan-rings');
   rings.append(...meters);
   const age = updatedAt ? Math.max(0, Math.round((now - Date.parse(updatedAt)) / 60_000)) : null;
-  return card(
-    'Plan usage',
+  return planUsageCard(
     rings,
     el(
       'p',

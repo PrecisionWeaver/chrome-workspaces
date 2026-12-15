@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installChrome } from '../../testing/chrome-mock';
 import { normalizePrefs, type Prefs } from '../app/prefs';
 import type { PrefsHandle } from './settings-parts';
-import { preferencesCard } from './settings-preferences';
+import { preferencesCard, shortcutsCard } from './settings-preferences';
 
 let prefs: Prefs;
 let changes: Partial<Prefs>[];
@@ -22,21 +22,30 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe('preferencesCard', () => {
-  it('lists each shortcut, or says there is none, with one way to change them', () => {
-    const bound = preferencesCard(handle, { 'next-workspace': '⌘⇧Y', 'focus-panel': '⌘⇧K' });
+describe('shortcutsCard', () => {
+  it('lists each shortcut, or says there is none, ending in one way to change them', () => {
+    const bound = shortcutsCard({ 'next-workspace': '⌘⇧Y', 'focus-panel': '⌘⇧K' });
+    expect(bound.dataset.key).toBe('Keyboard shortcuts');
     expect(bound.textContent).toContain('Next workspace⌘⇧Y');
     expect(bound.textContent).toContain('Focus the panel⌘⇧K');
-    const card = preferencesCard(handle, {});
+    const card = shortcutsCard({});
     expect(card.textContent?.match(/not bound/g)).toHaveLength(4);
     expect(card.querySelectorAll('.kv button')).toHaveLength(0);
-    expect(card.querySelectorAll('.settings-card-head button')).toHaveLength(1);
-    (card.querySelector('.settings-card-head button') as HTMLButtonElement).click();
+    expect(card.lastElementChild?.matches('.settings-actions.end')).toBe(true);
+    (card.querySelector('.settings-actions button') as HTMLButtonElement).click();
     expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome://extensions/shortcuts' });
+  });
+});
+
+describe('preferencesCard', () => {
+  it('keeps to the settings, with the shortcuts on a card of their own', () => {
+    const card = preferencesCard(handle);
+    expect(card.textContent).not.toContain('not bound');
+    expect(card.querySelector('.settings-actions')).toBeNull();
   });
 
   it('saves a theme, a density and the notifications switch as each is changed', () => {
-    const card = preferencesCard(handle, {});
+    const card = preferencesCard(handle);
     const selects = [...card.querySelectorAll<HTMLSelectElement>('select')];
     selects[0]!.value = 'light';
     selects[0]!.dispatchEvent(new Event('change'));
@@ -52,7 +61,7 @@ describe('preferencesCard', () => {
 
   it('starts each control from the saved value', () => {
     prefs = { ...prefs, theme: 'dark', density: 'compact', notify: true };
-    const card = preferencesCard(handle, {});
+    const card = preferencesCard(handle);
     const selects = [...card.querySelectorAll<HTMLSelectElement>('select')];
     expect(selects.map((select) => select.value)).toEqual(['dark', 'compact']);
     expect(card.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
