@@ -57,6 +57,40 @@ describe('ReviewsPoller', () => {
   });
 });
 
+describe('where each PR came from', () => {
+  it('records which searches found each PR and its head commit, for the loop triggers', async () => {
+    const watched = JSON.stringify([pr(1, 'PROJ-10 - Fix it', '2026-10-01T00:00:00Z'), pr(3, 'New one', '2026-10-03T00:00:00Z')]);
+    const poller = new ReviewsPoller(
+      async () => [GH, watched],
+      async () => answer('drew', lookup(URL1, { headRefOid: 'abc123' })),
+      undefined,
+      { sources: ['requested', 'watched'] },
+    );
+    await poller.refresh();
+    const byNumber = Object.fromEntries(poller.state().items.map((item) => [item.number, item]));
+    expect(byNumber[1]).toMatchObject({ found: ['requested', 'watched'], head: 'abc123' });
+    expect(byNumber[2]).toMatchObject({ found: ['requested'], head: '' });
+    expect(byNumber[3]).toMatchObject({ found: ['watched'] });
+  });
+
+  it('keeps the last head commit when a later lookup fails', async () => {
+    let failing = false;
+    const poller = new ReviewsPoller(
+      async () => [GH],
+      async () => {
+        if (failing) throw new Error('timeout');
+        return answer('drew', lookup(URL1, { headRefOid: 'abc123' }));
+      },
+      0,
+      { sources: ['requested'] },
+    );
+    await poller.refresh();
+    failing = true;
+    await poller.refresh();
+    expect(poller.state().items.find((item) => item.url === URL1)?.head).toBe('abc123');
+  });
+});
+
 const URL2 = 'https://github.com/acme/web-app/pull/2';
 const merge = (url: string, mergeStateStatus: string) => ({ pullRequest: { url, mergeStateStatus, reviewDecision: null } });
 

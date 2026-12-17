@@ -88,6 +88,8 @@ export function makeReview(overrides: Partial<ReviewRequest> = {}): ReviewReques
     mergeReason: null,
     myReview: 'none',
     ci: null,
+    found: ['requested'],
+    head: '',
     ...overrides,
   };
 }

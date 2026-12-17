@@ -28,6 +28,8 @@ describe('parseReviewRequests', () => {
         mergeReason: null,
         myReview: 'none',
         ci: null,
+        found: [],
+        head: '',
       },
       {
         repo: 'acme/web-app',
@@ -43,6 +45,8 @@ describe('parseReviewRequests', () => {
         mergeReason: null,
         myReview: 'none',
         ci: null,
+        found: [],
+        head: '',
       },
     ]);
   });

@@ -1,5 +1,5 @@
 import { errorMessage } from '../../../shared/protocol/errors';
-import type { ReviewRequest, ReviewsState } from '../../../shared/protocol/pull-requests';
+import type { ReviewRequest, ReviewSource, ReviewsState } from '../../../shared/protocol/pull-requests';
 import { mergeStatusQuery } from './review-queries';
 import { type Lookup, parseMergeStatuses, parseReviewRequests } from './review-parse';
 
@@ -51,21 +51,23 @@ export class ReviewsPoller {
   /** Set when only the merge lookup was rate-limited, so the list itself is fresh. */
   private limitedNotice: string | null = null;
   private readonly fetchReviewed?: () => Promise<string[]>;
+  private readonly sources: readonly ReviewSource[];
   private readonly now: () => number;
 
   /**
    * `fetchMerge` runs `mergeStatusQuery`'s result; without it, or if it fails, merge states stay unknown.
    * `fetchReviewed` finds PRs you already reviewed; where your review stands is learned from `fetchMerge`, so they are
-   * left out without it.
+   * left out without it. `sources` names what each of `fetchJson`'s results is, in order, for `ReviewRequest.found`.
    */
   constructor(
     private readonly fetchJson: () => Promise<string[]>,
     private readonly fetchMerge?: (query: string) => Promise<string>,
     /** How long to wait before trying a failed search or batch once more. */
     private readonly retryDelayMs = 1500,
-    options: { fetchReviewed?: () => Promise<string[]>; now?: () => number } = {},
+    options: { fetchReviewed?: () => Promise<string[]>; sources?: readonly ReviewSource[]; now?: () => number } = {},
   ) {
     this.fetchReviewed = options.fetchReviewed;
+    this.sources = options.sources ?? [];
     this.now = options.now ?? Date.now;
   }
 
@@ -124,7 +126,7 @@ export class ReviewsPoller {
   private async fetchLists(): Promise<{ items: ReviewRequest[]; reviewedOnly: Set<string> }> {
     const [main, reviewed] = await Promise.all([this.search(this.fetchJson), this.fetchReviewed ? this.search(this.fetchReviewed) : []]);
     const requested = new Set(parseReviewRequests(main).map((item) => item.url));
-    const items = parseReviewRequests([...main, ...reviewed]);
+    const items = parseReviewRequests([...main, ...reviewed], this.sources);
     return { items, reviewedOnly: new Set(items.filter((item) => !requested.has(item.url)).map((item) => item.url)) };
   }
 
@@ -197,8 +199,8 @@ export class ReviewsPoller {
           const last = before.get(item.url);
           // The review and check signals are the lookup's whenever it answered, whatever the merge state says.
           const signals = fresh
-            ? { branch: fresh.branch, myReview: fresh.myReview, ci: fresh.ci }
-            : { branch: last?.branch ?? '', myReview: last?.myReview ?? ('none' as const), ci: last?.ci ?? null };
+            ? { branch: fresh.branch, myReview: fresh.myReview, ci: fresh.ci, head: fresh.head }
+            : { branch: last?.branch ?? '', myReview: last?.myReview ?? ('none' as const), ci: last?.ci ?? null, head: last?.head ?? '' };
           // A draft is a draft whatever else GitHub reports; the search result already says so.
           if (item.isDraft) return { ...item, ...signals };
           if (fresh && fresh.merge !== 'unknown') return { ...item, ...fresh };

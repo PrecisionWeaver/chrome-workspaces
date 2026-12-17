@@ -23,6 +23,9 @@ export type CiState = 'passing' | 'failing' | 'pending';
  */
 export type MyReview = 'none' | 'rereview' | 'new-commits' | 'changes-requested' | 'commented' | 'approved';
 
+/** Which of the poller's searches found a PR: your review requests, a watched repo, or your own PRs. */
+export type ReviewSource = 'requested' | 'watched' | 'own';
+
 /** An open PR that requests the user's review. */
 export interface ReviewRequest {
   /** `owner/name`. */
@@ -42,6 +45,10 @@ export interface ReviewRequest {
   myReview: MyReview;
   /** Null when the PR has no checks, or the lookup that carries them failed. */
   ci: CiState | null;
+  /** The searches that found it; empty for one found only because you reviewed it. */
+  found: ReviewSource[];
+  /** The head commit's id; empty until the merge lookup has answered. */
+  head: string;
 }
 
 export interface ReviewsState {

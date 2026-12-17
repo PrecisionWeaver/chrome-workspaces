@@ -31,6 +31,8 @@ const review: ReviewRequest = {
   mergeReason: null,
   myReview: 'none',
   ci: null,
+  found: ['requested'],
+  head: '',
 };
 
 // Restore and forget are covered with the archive they act on, in store/history.test.ts.
