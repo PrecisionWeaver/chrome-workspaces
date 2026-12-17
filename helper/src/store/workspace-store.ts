@@ -161,9 +161,11 @@ export class WorkspaceStore {
    * Pins or colors a workspace. Pinning moves it to the end of the pinned block at the top
    * of the list, and unpinning to just below it, so the list stays the one order everything follows.
    */
-  mark(id: string, patch: { pinned?: boolean; color?: WorkspaceColor | null }): void {
+  mark(id: string, patch: { pinned?: boolean; color?: WorkspaceColor | null; parent?: null }): void {
     const ws = this.require(id);
     if (patch.color !== undefined) ws.color = patch.color;
+    // Taken out from under the workspace that started it, it stands on its own in the list.
+    if (patch.parent === null) ws.parent = null;
     if (patch.pinned !== undefined && patch.pinned !== ws.pinned) {
       ws.pinned = patch.pinned;
       const rest = this.workspaces.filter((w) => w !== ws);

@@ -371,6 +371,18 @@ describe('the context menu', () => {
     expect(names()).toEqual(['acme/w', 'acme/a']);
   });
 
+  it('moves a nested workspace out from under its parent, and offers it only on a nested one', async () => {
+    await build();
+    state([ws('w', { name: 'Conductor' }), ws('r1', { parent: 'w' })]);
+    rows()[1]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    const item = menuButtons().find((b) => b.textContent === 'Move out of “Conductor”');
+    expect(item).toBeDefined();
+    item!.click();
+    expect(sentOfType('mark')).toEqual([{ type: 'mark', id: 'r1', parent: null }]);
+    rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    expect(menuButtons().some((b) => b.textContent?.startsWith('Move out of'))).toBe(false);
+  });
+
   it('pins and unpins', async () => {
     await openMenu(ws('a'));
     menuButtons()[0]!.click();
