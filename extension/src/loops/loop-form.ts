@@ -451,7 +451,7 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
     wrap.append(
       el(
         'p',
-        `Each run gets a workspace of its own for the PR, with PR-URL filled in, once per PR (once per pushed commit for failing checks). Nothing starts for what is already open when you add one. ${
+        `Each run gets a workspace of its own for the PR, with PR-URL filled in, once per PR (once per pushed commit for failing checks). When you add one, only what changed in the hour before starts; older ones are left. ${
           folders.length ? `Repos with a folder: ${folders.join(', ')}.` : 'Only repos with a folder in repoDirs can be watched.'
         } A new PR is looked for in watchRepos only.`,
         'config-hint',
