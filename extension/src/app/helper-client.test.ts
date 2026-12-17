@@ -107,6 +107,29 @@ describe('connectControl', () => {
     expect(messages).toEqual([{ type: 'focus', id: 'ws-a' }]);
   });
 
+  it('holds what is sent while closed, when asked to, and sends it once a connection opens', async () => {
+    const control = connectControl(() => {}, undefined, { holdMs: 30_000 });
+    await flush();
+    expect(control.send({ type: 'unpair', windowId: 7 })).toBe(false);
+    control.send({ type: 'sendText', id: 'ws-a', text: 'hello' });
+    last().open();
+    expect(last().sent).toEqual(['{"type":"unpair","windowId":7}', '{"type":"sendText","id":"ws-a","text":"hello"}']);
+    last().drop();
+    await vi.advanceTimersByTimeAsync(1000);
+    last().open();
+    expect(last().sent).toEqual([]);
+  });
+
+  it('drops a held message once it is older than the hold, rather than act on it late', async () => {
+    const control = connectControl(() => {}, undefined, { holdMs: 30_000 });
+    await flush();
+    control.send({ type: 'unpair', windowId: 7 });
+    await vi.advanceTimersByTimeAsync(31_000);
+    control.send({ type: 'unpair', windowId: 8 });
+    last().open();
+    expect(last().sent).toEqual(['{"type":"unpair","windowId":8}']);
+  });
+
   it('pings every 20 seconds while open, to keep the service worker alive', async () => {
     connectControl(() => {});
     await flush();
