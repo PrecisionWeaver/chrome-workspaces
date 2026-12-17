@@ -1,0 +1,291 @@
+import type { Workspace } from '../../../shared/protocol/workspace';
+import { oneLine } from '../../../shared/sessions/timeline';
+import { copyName, draftFromLoop, emptyDraft, type LoopDraft, type LoopsEdit } from '../../../shared/workspaces/loop-draft';
+import { type LoopRunRecord, runsOfLoop } from '../../../shared/workspaces/loop-history';
+import { describeRun, isPullRequestUrl, type Loop, type LoopRun, loopOutline, wantsPullRequest } from '../../../shared/workspaces/loops';
+import { confirmButton, el } from '../ui/dom';
+import { button, checkbox } from '../ui/form';
+import { formatDuration } from '../ui/format';
+import type { LoopsContext } from './loops-parts';
+import { newWatcher } from './watcher-form';
+
+/** The `cw seen` key a watcher's step uses, for its Forget button; null for a loop that is not a watcher. */
+export function seenKeyOf(loop: Loop): string | null {
+  for (const step of loop.steps) {
+    const match = /`cw seen ([\w.-]{1,40}) /.exec(step.prompt);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+function when(at: string): string {
+  return new Date(at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+/** How a past run ended and how long it took: "finished in 21s". */
+export function describeRecord(record: LoopRunRecord): string {
+  const took = formatDuration(Math.max(0, Math.round((Date.parse(record.endedAt) - Date.parse(record.startedAt)) / 1000)));
+  if (record.outcome === 'finished') return `finished in ${took}`;
+  if (record.outcome === 'stopped') return `stopped after ${took}`;
+  return `workspace removed after ${took}`;
+}
+
+/** The Loops view's list: a card for every loop in the file, with its runs, its past runs and what can be done with it. */
+export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string | null, draft: LoopDraft) => void): { render(): void } {
+  const { options, body } = ctx;
+  const { send } = options;
+  // The loops whose Recent runs are unfolded, kept across the redraws a poll makes.
+  const expandedHistory = new Set<string>();
+  // The loop whose Run now is asking for a pull request link, and what is typed in it so far.
+  let askingPr: { name: string; link: string } | null = null;
+
+  /** The runs of a loop under way, oldest workspace first. */
+  function runsOf(name: string): [string, LoopRun][] {
+    return Object.entries(options.runs()).filter(([, run]) => run.loop.toLowerCase() === name.toLowerCase());
+  }
+
+  /** The workspaces a loop's runs went to with no run under way now: the one it names, and any a run of it made. */
+  function restingOf(loop: Loop, live: [string, LoopRun][]): Workspace[] {
+    const name = loop.name.toLowerCase();
+    const named = loop.workspace?.toLowerCase();
+    return options.workspaces().filter((ws) => (ws.loop?.toLowerCase() === name || ws.name.toLowerCase() === named) && !live.some(([id]) => id === ws.id));
+  }
+
+  /** Where each run of a loop is, with the way to it: Open shows its workspace, where its strip has the rest. Then its workspaces between runs. */
+  function runList(live: [string, LoopRun][], resting: Workspace[]): HTMLElement {
+    const list = el('ul', '', 'loop-runs');
+    for (const [id, run] of live) {
+      const row = el('li', '', `loop-run ${run.state}`);
+      const where = el('span', '', 'loop-run-text');
+      where.append(el('strong', options.workspaceName(id) ?? id), document.createTextNode(`: ${describeRun(run)}`));
+      row.append(
+        where,
+        button('Open', () => options.open(id)),
+      );
+      if (run.state === 'paused') row.append(button('Resume', () => send({ type: 'resumeLoop', id })));
+      row.append(button('Stop', () => send({ type: 'stopLoop', id })));
+      list.append(row);
+    }
+    for (const ws of resting) {
+      const row = el('li', '', 'loop-run resting');
+      const where = el('span', '', 'loop-run-text');
+      const status = options.statusOf(ws.id);
+      where.append(el('strong', ws.name), document.createTextNode(`: no run under way${status ? `, ${status}` : ''}`));
+      row.append(
+        where,
+        button('Open', () => options.open(ws.id)),
+      );
+      list.append(row);
+    }
+    return list;
+  }
+
+  /**
+   * A loop's past runs, folded away: when each started, how it ended, and Claude's last words. Open shows the run's
+   * conversation: the newest in a workspace is the one there now; an older one is resumed in its place, which waits
+   * while a run is under way there.
+   */
+  function historyList(loop: Loop, past: LoopRunRecord[], live: [string, LoopRun][]): HTMLElement {
+    const details = el('details', '', 'loop-history');
+    details.open = expandedHistory.has(loop.name.toLowerCase());
+    details.addEventListener('toggle', () => {
+      if (details.open) expandedHistory.add(loop.name.toLowerCase());
+      else expandedHistory.delete(loop.name.toLowerCase());
+    });
+    details.append(el('summary', `Recent runs (${past.length})`));
+    const list = el('ul', '', 'loop-runs');
+    const known = new Set(options.workspaces().map((ws) => ws.id));
+    const newestIn = new Set<string>();
+    for (const record of past) {
+      const row = el('li', '', `loop-run past ${record.outcome}`);
+      const text = el('div', '', 'loop-run-text');
+      const where = !loop.workspace && record.workspace ? ` · ${record.workspace}` : '';
+      text.append(el('div', `${when(record.startedAt)}${where} · ${describeRecord(record)}`, 'loop-run-when'));
+      if (record.reply) {
+        // Three lines on the card; the whole reply on hover.
+        const reply = el('div', record.reply, 'loop-run-reply');
+        reply.title = record.reply;
+        text.append(reply);
+      }
+      row.append(text);
+      const current = !newestIn.has(record.workspaceId);
+      newestIn.add(record.workspaceId);
+      if (known.has(record.workspaceId) && record.sessionId) {
+        const sessionId = record.sessionId;
+        const id = record.workspaceId;
+        const busy = !current && live.some(([runId]) => runId === id);
+        const openButton = button('Open', () => {
+          if (!current) send({ type: 'resumeSession', id, sessionId });
+          options.open(id);
+        });
+        openButton.disabled = busy;
+        openButton.title = current
+          ? 'Show its workspace'
+          : busy
+            ? 'A run is under way there; open this one once it ends'
+            : 'Resume this conversation in its workspace';
+        row.append(openButton);
+      }
+      list.append(row);
+    }
+    details.append(list);
+    return details;
+  }
+
+  function loopCard(loop: Loop, current: LoopsEdit): HTMLElement {
+    const on = loop.enabled !== false;
+    const card = el('article', '', on ? 'loop-card' : 'loop-card off');
+    card.dataset.loop = loop.name;
+    const head = el('div', '', 'loop-card-head');
+    const toggle = checkbox('On', on, (checked) => ctx.save(loop.name, { ...draftFromLoop(loop), enabled: checked }));
+    toggle.classList.add('loop-toggle');
+    toggle.title = on ? 'Turn off: its schedule and cw trigger stop starting it; Run now still works' : 'Turn on: its schedule and cw trigger start it again';
+    (toggle.querySelector('input') as HTMLInputElement).disabled = ctx.saving();
+    head.append(el('h3', loop.name), el('span', loopOutline(loop), 'loop-outline'), toggle);
+    const facts = el('ul', '', 'loop-facts');
+    facts.append(
+      el(
+        'li',
+        loop.workspace ? `Runs in "${loop.workspace}"${loop.fresh ? ', a new conversation each run' : ''}` : 'Each run started on its own gets a new workspace',
+      ),
+    );
+    if (loop.cwd) facts.append(el('li', `Starts in ${loop.cwd}`));
+    const next = current.next[loop.name];
+    if (!on) facts.append(el('li', 'Turned off: its schedule and cw trigger do not start it. Run now still does.'));
+    else if (next) facts.append(el('li', `Next start ${when(next)}`));
+    const steps = el('ol', '', 'loop-step-list');
+    for (const step of loop.steps) {
+      const item = el('li', oneLine(step.prompt));
+      if (step.gate) item.append(el('span', 'waits for you', 'loop-gate'));
+      steps.append(item);
+    }
+    const actions = el('div', '', 'settings-actions');
+    actions.append(
+      button('Run now', () => {
+        // A loop whose steps use PR-URL needs a pull request to fill it; Run now asks for the link instead of sending the placeholder.
+        if (!wantsPullRequest(loop)) return send({ type: 'triggerLoop', name: loop.name });
+        askingPr = { name: loop.name, link: '' };
+        ctx.render();
+      }),
+      button('Edit', () => openLoop(loop.name, draftFromLoop(loop))),
+      button('Duplicate', () => openLoop(null, { ...draftFromLoop(loop), name: copyName(loop.name, ctx.names()) })),
+    );
+    const key = seenKeyOf(loop);
+    if (key) actions.append(button('Forget handled posts', () => send({ type: 'forgetSeen', key })));
+    const remove = button('Delete', () => {});
+    actions.append(
+      confirmButton(
+        ctx.arming,
+        `delete:${loop.name}`,
+        remove,
+        (armed) => {
+          remove.textContent = armed ? 'Delete it?' : 'Delete';
+          remove.classList.toggle('danger', armed);
+        },
+        () => ctx.save(loop.name, null),
+      ),
+    );
+    // What the loop is (its steps, then the small print) comes first; its runs and workspaces sit just above the buttons.
+    card.append(head, steps, facts);
+    const live = runsOf(loop.name);
+    const resting = restingOf(loop, live);
+    if (live.length + resting.length > 0) card.append(runList(live, resting));
+    const past = runsOfLoop(current.history ?? {}, loop.name);
+    if (past.length) card.append(historyList(loop, past, live));
+    card.append(askingPr?.name === loop.name ? prPrompt(loop) : actions);
+    return card;
+  }
+
+  /** The box Run now opens on a loop that needs a pull request: the link, then Start, which starts it as `cw trigger --pr` would. */
+  function prPrompt(loop: Loop): HTMLElement {
+    const asking = askingPr as { name: string; link: string };
+    const box = el('div', '', 'loop-pr-prompt');
+    const input = el('input');
+    input.type = 'url';
+    input.placeholder = 'https://github.com/owner/repo/pull/123';
+    input.setAttribute('aria-label', `Pull request for ${loop.name}`);
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.value = asking.link;
+    const start = button('Start', () => {
+      send({ type: 'triggerLoop', name: loop.name, pr: asking.link.trim() });
+      askingPr = null;
+      ctx.render();
+    });
+    const cancel = button('Cancel', () => {
+      askingPr = null;
+      ctx.render();
+    });
+    const hint = el('span', '', 'config-hint');
+    const check = () => {
+      const ok = isPullRequestUrl(asking.link.trim());
+      start.disabled = !ok;
+      hint.textContent =
+        asking.link.trim() && !ok
+          ? 'A GitHub pull request link, like the one in your browser'
+          : 'Fills PR-URL; the run gets a workspace named for the pull request, in its repo';
+    };
+    input.addEventListener('input', () => {
+      asking.link = input.value;
+      check();
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !start.disabled) start.click();
+      else if (event.key === 'Escape') cancel.click();
+    });
+    check();
+    const row = el('div', '', 'settings-actions');
+    row.append(input, start, cancel);
+    box.append(el('span', 'Pull request', 'config-label'), row, hint);
+    queueMicrotask(() => input.focus());
+    return box;
+  }
+
+  function render(): void {
+    const current = ctx.edit();
+    if (!current) {
+      const error = ctx.error();
+      body.replaceChildren(el('p', error ? `Could not read the loops file: ${error}` : 'Loading…', 'settings-note'));
+      return;
+    }
+    const top = el('div', '', 'loops-top');
+    top.append(
+      el('p', `Saved in ${current.path}. Steps marked "waits for you" stop the run until you send them.`, 'settings-note'),
+      (() => {
+        const actions = el('div', '', 'settings-actions');
+        actions.append(
+          button('New loop', () => openLoop(null, emptyDraft())),
+          button('New Teams watcher', () => ctx.setMode({ kind: 'watcher', draft: newWatcher(), allow: true })),
+        );
+        return actions;
+      })(),
+    );
+    const parts: HTMLElement[] = [top];
+    if (current.skipped > 0)
+      parts.push(
+        el(
+          'p',
+          `${current.skipped} ${current.skipped === 1 ? 'entry' : 'entries'} in the file cannot be read, so the helper leaves ${current.skipped === 1 ? 'it' : 'them'} out. Edit the file to fix ${current.skipped === 1 ? 'it' : 'them'}; saving here keeps ${current.skipped === 1 ? 'it' : 'them'} as written.`,
+          'settings-note warn',
+        ),
+      );
+    if (current.queued.length > 0) {
+      const queue = el('div', '', 'loops-queue');
+      queue.append(el('h3', 'Waiting for a free slot'));
+      for (const name of current.queued) {
+        const row = el('div', '', 'loops-queue-row');
+        row.append(
+          el('span', name),
+          button('Cancel', () => send({ type: 'cancelQueuedLoop', name })),
+        );
+        queue.append(row);
+      }
+      parts.push(queue);
+    }
+    if (current.loops.length === 0) parts.push(el('p', 'No loops yet. A loop is a list of messages sent to Claude one after another.', 'settings-empty'));
+    for (const loop of current.loops) parts.push(loopCard(loop, current));
+    body.replaceChildren(...parts);
+  }
+
+  return { render };
+}
