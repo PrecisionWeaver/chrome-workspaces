@@ -19,7 +19,7 @@ npm install
 npm run install-app -- --default-cwd ~/code --repo-root ~/code
 ```
 
-`install-app` runs `setup`, builds the extension and starts the helper, then prints the Chrome steps below. Both flags are optional: `--default-cwd` is where new workspaces start (default `~`), and `--repo-root`, repeatable, is a folder whose repos the **Repo** picker lists. Rerunning it is safe.
+`install-app` runs `setup`, builds the extension and starts the helper, then prints the Chrome steps below. Both flags are optional: `--default-cwd` is where new workspaces start (default `~`), and `--repo-root`, repeatable, is a folder whose repos the **Repo** picker lists. Rerunning it is safe; it restarts a running helper, so it picks up new code and a new Node, and ends every open terminal as any restart does.
 
 `setup` writes `~/.chrome-workspaces/`, Chrome's native-host manifest, and a LaunchAgent. It keeps whatever is already in your config.
 

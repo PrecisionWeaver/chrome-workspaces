@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { startHelper, type Launchctl } from './start-helper';
+import { reloadHelper, startHelper, type Launchctl } from './start-helper';
 
 const LABEL = 'gui/501/com.chrome-workspaces.helper';
 
@@ -45,5 +45,34 @@ describe('startHelper', () => {
     const { calls, launchctl } = recorder(false);
     await expect(startHelper(launchctl, '/nonexistent/agent.plist', 501)).rejects.toThrow('npm run setup');
     expect(calls).toEqual([['print', LABEL]]);
+  });
+});
+
+describe('reloadHelper', () => {
+  it('unloads a loaded agent and loads it again, so new code and a rewritten plist are both picked up', async () => {
+    const plist = plistFile();
+    const { calls, launchctl } = recorder(true);
+    await reloadHelper(launchctl, plist, 501);
+    expect(calls).toEqual([
+      ['print', LABEL],
+      ['bootout', LABEL],
+      ['bootstrap', 'gui/501', plist],
+    ]);
+  });
+
+  it('only loads an agent that is not loaded', async () => {
+    const plist = plistFile();
+    const { calls, launchctl } = recorder(false);
+    await reloadHelper(launchctl, plist, 501);
+    expect(calls).toEqual([
+      ['print', LABEL],
+      ['bootstrap', 'gui/501', plist],
+    ]);
+  });
+
+  it('says to run setup when the agent was never installed, leaving a loaded one alone', async () => {
+    const { calls, launchctl } = recorder(true);
+    await expect(reloadHelper(launchctl, '/nonexistent/agent.plist', 501)).rejects.toThrow('npm run setup');
+    expect(calls).toEqual([]);
   });
 });

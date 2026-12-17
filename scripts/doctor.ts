@@ -92,7 +92,8 @@ const checks: [string, () => Promise<Result> | Result][] = [
         ? pass(recorded[0])
         : fail(
             `${missing[0]} no longer exists, so the helper and the token bridge cannot start.`,
-            'Run npm run setup with the Node you want, then npm run agent:restart.',
+            // launchd keeps the plist it loaded, so a restart would still run the old Node.
+            'Run npm run setup with the Node you want, then npm run agent:stop and npm run agent:start.',
           );
     },
   ],
