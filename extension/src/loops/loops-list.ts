@@ -294,21 +294,22 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
   /** The chips that narrow the list to a kind of loop, each with how many there are, and a box that searches names and steps. */
   function filterBar(counts: Map<LoopKind, number>, total: number): HTMLElement {
     const bar = el('div', '', 'loops-filter');
-    const chips = el('div', '', 'loops-filter-chips');
+    // Tabs like the prompt picker's, a count beside each.
+    const chips = el('div', '', 'segmented loops-filter-tabs');
     chips.setAttribute('role', 'group');
     chips.setAttribute('aria-label', 'Show');
     const chip = (value: LoopKind | 'all', label: string, count: number) => {
       const node = button(
-        '',
+        label,
         () => {
           kind = value;
           ctx.render();
         },
-        value === kind ? 'chip selected' : 'chip',
+        value === kind ? 'active' : '',
       );
       node.setAttribute('aria-pressed', String(value === kind));
       node.dataset.kind = value;
-      node.append(el('span', label), el('span', String(count), 'chip-count'));
+      node.append(el('span', String(count), 'count'));
       return node;
     };
     chips.append(chip('all', 'All', total));
@@ -335,7 +336,7 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
       query = '';
       ctx.render();
     });
-    bar.append(chips, search);
+    bar.append(search, chips);
     return bar;
   }
 
@@ -399,7 +400,11 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
       parts.push(none);
     }
     for (const loop of shown) parts.push(loopCard(loop, current));
+    // The tabs are rebuilt on every redraw, the poll's included, so they keep the place they were scrolled to.
+    const scrolled = body.querySelector('.loops-filter-tabs')?.scrollLeft ?? 0;
     body.replaceChildren(...parts);
+    const tabs = body.querySelector('.loops-filter-tabs');
+    if (tabs) tabs.scrollLeft = scrolled;
   }
 
   return { render };

@@ -139,44 +139,55 @@
   gap: 8px;
 }
 
-/* The chips that narrow the list to a kind of loop, and the search beside them. */
+/* The search and the tabs that narrow the list to a kind of loop: the workspace filter's box, the prompt picker's tabs. */
 .loops-filter {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 6px;
 }
 
-.loops-filter-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.loops-filter .chip-count {
-  color: var(--faint);
-  font: 10px var(--mono);
-}
-
-.loops-filter .chip.selected .chip-count {
-  color: var(--muted);
-}
-
 .loops-search {
-  flex: 1 1 160px;
-  min-width: 0;
   box-sizing: border-box;
-  padding: 3px 8px;
+  width: 100%;
+  padding: 4px 8px;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  font: inherit;
-  font-size: 12px;
   outline: none;
+  font-size: 12.5px;
 }
 
 .loops-search:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.loops-filter-tabs {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.loops-filter-tabs button {
+  flex: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+}
+
+.loops-filter-tabs .count {
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.loops-filter-tabs button.active .count {
+  background: var(--bg);
 }
 
 .loop-card,

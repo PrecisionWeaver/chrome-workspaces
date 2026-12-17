@@ -200,7 +200,7 @@ describe('filtering the list', () => {
 
   it('shows a chip for each kind there is, with its count, and narrows the list to the one picked', () => {
     open(edit({ loops: [REVIEW, DEPLOY, WATCHER, TRIGGERED] }));
-    expect([...body().querySelectorAll('.loops-filter .chip')].map((node) => node.textContent)).toEqual([
+    expect([...body().querySelectorAll('.loops-filter-tabs button')].map((node) => node.textContent)).toEqual([
       'All4',
       'Scheduled2',
       'PR triggers1',
@@ -215,6 +215,13 @@ describe('filtering the list', () => {
     expect(shown()).toEqual(['PR trigger']);
     chip('all')!.click();
     expect(shown()).toEqual(['Review', 'Deploy check', 'Teams watch', 'PR trigger']);
+  });
+
+  it('keeps the tabs where they were scrolled to when the list redraws', () => {
+    open(edit({ loops: [REVIEW, DEPLOY, WATCHER, TRIGGERED] }));
+    (body().querySelector('.loops-filter-tabs') as HTMLElement).scrollLeft = 40;
+    view.setRuns();
+    expect((body().querySelector('.loops-filter-tabs') as HTMLElement).scrollLeft).toBe(40);
   });
 
   it('counts the loops with a run under way, and keeps a picked chip once its kind has none', () => {
