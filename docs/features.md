@@ -12,7 +12,7 @@ Type three characters or more and the palette also searches what was said in eve
 
 ## Switch
 
-`⌃⇧←` / `⌃⇧→` or click a workspace. All workspace windows share the size you last set, so switching swaps content in place.
+`⌃⇧←` / `⌃⇧→` or click a workspace. All workspace windows share the size you last set, so switching swaps content in place. After the shortcut, the keyboard is in the panel, in the terminal of the workspace switched to (in its own window, when it lives in another), so you can type to Claude, or use `⌘K` and the panel's other keys, without a click.
 
 ## Create
 
