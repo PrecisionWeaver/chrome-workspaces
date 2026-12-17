@@ -8,6 +8,14 @@ const matches = (node: HTMLElement, key: string): boolean => node.dataset.focus 
 export function keepFocus(root: HTMLElement, redraw: () => void): void {
   const active = document.activeElement;
   const key = active instanceof HTMLElement && root.contains(active) ? (active.dataset.focus ?? active.dataset.id) : undefined;
+  // A field being typed in keeps its caret, so a redraw mid-word does not move it.
+  const caret = isTextField(active) ? [active.selectionStart, active.selectionEnd] : null;
   redraw();
-  if (key) [...root.querySelectorAll<HTMLElement>('[data-focus], [data-id]')].find((node) => matches(node, key))?.focus();
+  if (!key) return;
+  const next = [...root.querySelectorAll<HTMLElement>('[data-focus], [data-id]')].find((node) => matches(node, key));
+  next?.focus();
+  if (caret && isTextField(next) && caret[0] !== null && caret[1] !== null) next.setSelectionRange(caret[0], caret[1]);
 }
+
+const isTextField = (node: unknown): node is HTMLInputElement | HTMLTextAreaElement =>
+  node instanceof HTMLTextAreaElement || (node instanceof HTMLInputElement && ['text', 'search', 'url', ''].includes(node.type));

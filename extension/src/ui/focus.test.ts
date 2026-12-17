@@ -16,6 +16,23 @@ beforeEach(() => {
 });
 
 describe('keepFocus', () => {
+  it('keeps the caret where it was in a redrawn text field', () => {
+    const field = (value: string) => {
+      const input = document.createElement('input');
+      input.dataset.focus = 'name';
+      input.value = value;
+      return input;
+    };
+    root.append(field('review pr'));
+    const input = root.querySelector('input')!;
+    input.focus();
+    input.setSelectionRange(3, 6);
+    keepFocus(root, () => root.replaceChildren(field('review pr')));
+    const now = document.activeElement as HTMLInputElement;
+    expect(now).not.toBe(input);
+    expect([now.selectionStart, now.selectionEnd]).toEqual([3, 6]);
+  });
+
   it('puts focus back on the redrawn element with the same key', () => {
     root.append(button('a'), button('b'));
     root.querySelectorAll('button')[1].focus();

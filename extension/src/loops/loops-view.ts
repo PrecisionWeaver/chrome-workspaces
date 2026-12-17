@@ -19,6 +19,7 @@ import { describeStep, rankChoices, type StepChoice, stepChoices } from '../../.
 import { ruleLoops, watcherKey, watcherLoop, watcherPermissions, watcherProblems, type WatcherDraft } from '../../../shared/workspaces/teams-watcher';
 import { $, confirmButton, createArming, el, wireBack } from '../ui/dom';
 import { formatDuration } from '../ui/format';
+import { keepFocus } from '../ui/focus';
 
 export interface LoopsViewOptions {
   send(message: ControlToHelper): boolean;
@@ -108,6 +109,23 @@ function checkbox(label: string, checked: boolean, onChange: (checked: boolean) 
   const wrap = el('label', '', 'loops-check');
   wrap.append(input, el('span', label));
   return wrap;
+}
+
+/**
+ * Gives each control that has no `data-focus` one that a redraw gives it again, for `keepFocus`: the loop card it is
+ * in, what it says (its label, placeholder or text) and which of the same it is, counted in order.
+ */
+function tagFocusable(root: HTMLElement): void {
+  const seen = new Map<string, number>();
+  for (const node of root.querySelectorAll<HTMLElement>('button, input, textarea, select')) {
+    if (node.dataset.focus) continue;
+    const scope = node.closest<HTMLElement>('[data-loop]')?.dataset.loop ?? '';
+    const what = node.getAttribute('aria-label') ?? node.getAttribute('placeholder') ?? node.textContent?.trim() ?? '';
+    const base = `${scope}|${node.tagName}|${what}`;
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    node.dataset.focus = `${base}|${n}`;
+  }
 }
 
 function when(at: string): string {
@@ -697,11 +715,9 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
             draft.cwd = value;
             changed();
           });
-          // The folder's commands are asked for once typing is done, not on every keystroke.
-          input.addEventListener('change', () => {
-            requestCommands(draft.cwd);
-            render();
-          });
+          // The folder's commands are asked for once typing is done, not on every keystroke. The reply redraws the
+          // form; redrawing here as well would take focus from the field that Tab is moving to.
+          input.addEventListener('change', () => requestCommands(draft.cwd));
           return input;
         })(),
         'Where a workspace made for a run starts.',
@@ -925,9 +941,13 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
   function render(): void {
     if (!isOpen) return;
     const scroll = body.scrollTop;
-    if (mode.kind === 'list') renderList();
-    else if (mode.kind === 'loop') renderLoopForm(mode);
-    else renderWatcher(mode);
+    // The poll, arming and the folder's commands all redraw; focus (and a field's caret) stays where it was.
+    keepFocus(body, () => {
+      if (mode.kind === 'list') renderList();
+      else if (mode.kind === 'loop') renderLoopForm(mode);
+      else renderWatcher(mode);
+      tagFocusable(body);
+    });
     body.scrollTop = scroll;
   }
 
