@@ -90,6 +90,15 @@ describe('git service', () => {
     expect(state.files.map((f) => `${f.index}${f.worktree} ${f.path}`).sort()).toEqual([' M a.txt', '?? b.txt', '?? sub/c.txt']);
   });
 
+  it('cuts a diff bigger than git’s output buffer short rather than failing', async () => {
+    const dir = repo();
+    // A generated file or a log: over the 8 MB that git's output is read into.
+    writeFileSync(join(dir, 'huge.log'), 'a line of output\n'.repeat(600_000));
+    const { diff, truncated } = await service.diff(dir, 'huge.log', null);
+    expect(truncated).toBe(true);
+    expect(diff).toContain('+a line of output');
+  });
+
   it("lists a commit's files and diffs a file in it, in the working tree, and untracked", async () => {
     const dir = repo();
     const [latest] = (await service.state(dir)).commits;
