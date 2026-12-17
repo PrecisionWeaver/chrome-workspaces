@@ -14,6 +14,7 @@ import { findTab, noteReviewTab, openInWorkspace } from '../background/tabs';
 import { createPromptPicker } from './prompt-picker';
 import { createTemplatePicker } from './template-picker';
 import { openLink } from '../ui/open-link';
+import { toast } from '../ui/toast';
 
 export interface CreateViewOptions {
   send(message: ControlToHelper): boolean;
@@ -401,8 +402,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
     });
     // Nothing was created, so the form stays as it was for another try.
     if (!sent) {
-      errorEl.hidden = false;
-      errorEl.textContent = 'The helper is not connected, so the workspace was not created. Try again once it is.';
+      toast('The helper is not connected, so the workspace was not created. Try again once it is.', { kind: 'bad' });
       return;
     }
     // A window with no workspace is adopted as it is; one that holds a workspace gets the tabs in its new group instead.

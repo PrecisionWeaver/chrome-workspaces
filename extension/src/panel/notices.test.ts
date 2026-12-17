@@ -27,38 +27,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe('a plain notice', () => {
-  it('shows the text, and hides the bar for null', () => {
-    notices.show('Could not add big.bin: too large');
-    expect(notice().hidden).toBe(false);
-    expect(notice().textContent).toBe('Could not add big.bin: too large');
-    notices.show(null);
+describe('clearing the bar', () => {
+  it('hides it and empties it once the helper connects', () => {
+    notices.showOffline();
+    notices.clear();
     expect(notice().hidden).toBe(true);
     expect(notice().textContent).toBe('');
-  });
-});
-
-describe('a message that something failed', () => {
-  afterEach(() => vi.useRealTimers());
-
-  it('goes after ten seconds, and a newer one restarts the wait', () => {
-    vi.useFakeTimers();
-    notices.show('Could not add big.bin');
-    vi.advanceTimersByTime(6000);
-    notices.show('Could not add other.bin');
-    vi.advanceTimersByTime(6000);
-    expect(notice().textContent).toBe('Could not add other.bin');
-    vi.advanceTimersByTime(4000);
-    expect(notice().hidden).toBe(true);
-  });
-
-  it('does not take down the offline notice that replaced it', () => {
-    vi.useFakeTimers();
-    notices.show('Could not add big.bin');
-    notices.showOffline();
-    vi.advanceTimersByTime(20_000);
-    expect(notice().hidden).toBe(false);
-    expect(notice().textContent).toContain('Helper not running.');
   });
 });
 
@@ -95,12 +69,12 @@ describe('the helper offline', () => {
     expect(action().textContent).toBe('Copied');
   });
 
-  it('leaves a notice that has since been replaced alone when the host check comes back', async () => {
+  it('leaves the bar cleared when the helper connected before the host check came back', async () => {
     getHelper.mockRejectedValueOnce(new Error('Specified native messaging host not found.'));
     notices.showOffline();
-    notices.show('Something else');
+    notices.clear();
     await flush();
-    expect(notice().textContent).toBe('Something else');
+    expect(notice().hidden).toBe(true);
   });
 
   it('points to the installer when starting fails because the native host is missing', async () => {

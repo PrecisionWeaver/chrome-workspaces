@@ -106,24 +106,6 @@
 
 /* The Loops view: the loops file as cards, and the forms that change it. */
 
-#loops-result {
-  margin-bottom: 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-#loops-result.ok {
-  border-color: color-mix(in srgb, var(--good) 45%, transparent);
-  color: var(--good);
-}
-
-#loops-result.bad {
-  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
-  color: var(--bad);
-}
-
 #loops-body {
   display: flex;
   flex: 1;

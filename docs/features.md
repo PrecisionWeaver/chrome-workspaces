@@ -195,6 +195,10 @@ Drag workspaces in the list; the shortcuts follow that order. Workspaces that sh
 
 The toolbar icon shows how many workspaces are waiting for input, and the list header says so too. Turn on **Desktop notifications** in Settings to be told when one starts waiting or finishes; clicking the notification switches to it. **Notify at loop gates** alone tells you only when a [loop](#loops) stops at a gate for you to press Enter, not about every step that finishes or every run of a watcher. A permission prompt raised by a subagent clears when that subagent carries on, not only when Claude itself does. The notification says whether Claude wants your permission (and for what) or an answer, in Claude's own words; the workspace's tooltip and Source control's chip say the same, and `permission` or `question` in the filter box finds the workspaces waiting on one.
 
+## Messages
+
+What the panel just did, or could not do, shows as a toast at the foot of the panel, over whichever view is open: a commit, a saved loop or setting, a copied id, a message that was not sent, a workspace or file that could not be made or added. A success goes after 5 seconds and a failure after 10; pointing at one keeps it, and its **×** closes it. At most three show at once. What is true until something changes stays where it applies instead: the bar above the terminal while the helper is not running or not installed, and an error in a section (source control, review requests, the prompts) that could not be read.
+
 ## Status
 
 Red dot: `claude` needs input. Green: working. Reported by hooks the helper adds to each workspace's `claude`, so nothing is installed into your Claude settings. A `claude` you start yourself in a workspace's terminal, after quitting the first, reports the same way (in zsh). A notification that only reports something (a sign-in, a subagent finishing) leaves the status as it was, and so does the idle nudge of a session that has taken no turn yet (a fresh one, or one just emptied with `/clear`). A subagent's own tool calls do not change it either, and a workspace reads as working while a subagent is still running after `claude` has answered.

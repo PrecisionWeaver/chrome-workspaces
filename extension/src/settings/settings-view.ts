@@ -14,6 +14,7 @@ import { planCard, usageCard } from './settings-usage';
 import { warningKey } from '../../../shared/usage/guardrails';
 import { remaining } from '../../../shared/workspaces/onboarding';
 import { loadPrefs, normalizePrefs, savePrefs, type Prefs } from '../app/prefs';
+import { toast } from '../ui/toast';
 
 export interface SettingsViewOptions {
   send(message: ControlToHelper): boolean;
@@ -47,14 +48,12 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
   const section = $<HTMLElement>('settings');
   const body = $<HTMLDivElement>('settings-body');
   const grid = $<HTMLDivElement>('settings-cards');
-  const resultEl = $<HTMLDivElement>('settings-result');
   const updatedEl = $<HTMLSpanElement>('settings-updated');
 
   let isOpen = false;
   let snapshot: SystemSnapshot | null = null;
   let error: string | null = null;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
-  let resultTimer: ReturnType<typeof setTimeout> | undefined;
   let prefs: Prefs = normalizePrefs(undefined);
   // Read once per snapshot; the shortcuts are a browser setting the helper cannot see.
   let shortcuts: Record<string, string> = {};
@@ -157,11 +156,7 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
   }
 
   function showResult({ ok, message }: { ok: boolean; message: string }): void {
-    resultEl.hidden = false;
-    resultEl.className = ok ? 'ok' : 'bad';
-    resultEl.textContent = message;
-    clearTimeout(resultTimer);
-    resultTimer = setTimeout(() => (resultEl.hidden = true), 8000);
+    toast(message, { kind: ok ? 'ok' : 'bad' });
   }
 
   function poll(): void {
@@ -178,7 +173,6 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
     // Heights may have changed while it was closed, so the columns are evened out again.
     placement = null;
     section.hidden = false;
-    resultEl.hidden = true;
     render();
     poll();
     clearInterval(pollTimer);

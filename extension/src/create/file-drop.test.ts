@@ -5,7 +5,7 @@ import { attachFileDrop } from './file-drop';
 
 let target: HTMLElement;
 let send: ReturnType<typeof vi.fn<(name: string, base64: string) => boolean>>;
-let notice: ReturnType<typeof vi.fn<(text: string | null) => void>>;
+let notice: ReturnType<typeof vi.fn<(text: string) => void>>;
 
 beforeEach(() => {
   document.body.innerHTML = '<div id="term"><span id="inner"></span></div>';
@@ -128,30 +128,5 @@ describe('problems', () => {
     dragEvent('drop', { files: [unreadable] });
     await vi.waitFor(() => expect(notice).toHaveBeenCalledWith('Could not read gone.txt.'));
     vi.restoreAllMocks();
-  });
-
-  it('clears the message after five seconds, restarting the wait for each new one', async () => {
-    send.mockReturnValue(false);
-    // happy-dom's reader runs on timers, so a plain one stands in to let the clock be faked.
-    class InstantReader {
-      result = 'data:;base64,eA==';
-      onload: (() => void) | null = null;
-      readAsDataURL() {
-        queueMicrotask(() => this.onload?.());
-      }
-    }
-    vi.stubGlobal('FileReader', InstantReader);
-    vi.useFakeTimers();
-
-    dragEvent('drop', { files: [file('a.txt')] });
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(notice).toHaveBeenCalledTimes(1);
-    dragEvent('drop', { files: [file('b.txt')] });
-    await vi.advanceTimersByTimeAsync(4999);
-    expect(notice).not.toHaveBeenCalledWith(null);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(notice).toHaveBeenLastCalledWith(null);
-    expect(notice.mock.calls.filter(([text]) => text === null)).toHaveLength(1);
-    vi.unstubAllGlobals();
   });
 });

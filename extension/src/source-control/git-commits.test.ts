@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isolateDocumentListeners } from '../../testing/fixtures';
+import { isolateDocumentListeners, lastToast } from '../../testing/fixtures';
 import { GIT_NOW, type GitViewHarness, gitCommit, gitState, mountGitView } from '../../testing/git-fixtures';
 
 isolateDocumentListeners();
@@ -130,8 +130,7 @@ describe('switching branch', () => {
     await h.ready();
     click('.git-branch-name');
     h.view.setBranches({ type: 'gitBranches', id: 'ws-a', branches: [], error: 'no remote' });
-    expect($('git-notice').textContent).toBe('Could not list branches: no remote');
-    expect($('git-notice').className).toBe('bad');
+    expect(lastToast()).toEqual({ text: 'Could not list branches: no remote', kind: 'bad' });
   });
 
   it('does not open a menu nobody asked for, or for another workspace', async () => {

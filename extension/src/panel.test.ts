@@ -4,7 +4,7 @@ import type { ClientMessage, ControlToClient, ControlToHelper } from '../../shar
 import type { HistoryEntry, WaitingOn, Workspace, WorkspaceStatus } from '../../shared/protocol/workspace';
 import type { ReviewsState } from '../../shared/protocol/pull-requests';
 import { installChrome } from '../testing/chrome-mock';
-import { isolateDocumentListeners, loadPanelHtml, makeHistoryEntry, makeReview, makeSnapshot, makeWorkspace } from '../testing/fixtures';
+import { isolateDocumentListeners, loadPanelHtml, makeHistoryEntry, makeReview, makeSnapshot, makeWorkspace, lastToast } from '../testing/fixtures';
 
 isolateDocumentListeners();
 
@@ -194,8 +194,9 @@ describe('the list', () => {
   it('shows why a workspace could not be created', async () => {
     await boot();
     onControlMessage({ type: 'createError', name: 'PROJ-1', message: 'Could not make a worktree for PROJ-1: not a git repository' });
-    expect($('notice').hidden).toBe(false);
-    expect($('notice').textContent).toBe('Could not make a worktree for PROJ-1: not a git repository');
+    expect(lastToast()).toEqual({ text: 'Could not make a worktree for PROJ-1: not a git repository', kind: 'bad' });
+    // The bar above the terminal is for the helper's state, not for this.
+    expect($('notice').hidden).toBe(true);
   });
 
   it('shows the one selected for this window, when it holds several', async () => {
@@ -599,9 +600,9 @@ describe('the terminal', () => {
     socket().receive({ type: 'uploaded', name: 'shot.png', path: '/tmp/up/shot.png' });
     expect(term().pasted).toEqual(['/tmp/up/shot.png ']);
     socket().receive({ type: 'uploaded', name: 'big.bin', path: null, error: 'too large' });
-    expect($('notice').textContent).toBe('Could not add big.bin: too large');
+    expect(lastToast()).toEqual({ text: 'Could not add big.bin: too large', kind: 'bad' });
     socket().receive({ type: 'uploaded', name: 'x', path: null });
-    expect($('notice').textContent).toBe('Could not add x: unknown error');
+    expect(lastToast()?.text).toBe('Could not add x: unknown error');
   });
 
   it('closes the side panel when the shell exits', async () => {
