@@ -22,10 +22,13 @@ const missingRoot = repoRoots.find((root) => !(existsSync(root) && statSync(root
 if (missingRoot) throw new Error(`--repo-root is not a directory: ${missingRoot}`);
 
 mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+// mkdir's mode applies only to a folder it makes; one made before this, or by hand, is closed up too.
+chmodSync(DATA_DIR, 0o700);
 const configFile = join(DATA_DIR, 'config.json');
 const existing = existsSync(configFile) ? (JSON.parse(readFileSync(configFile, 'utf8')) as Record<string, unknown> & { defaultCwd?: string }) : {};
 const defaultCwd = requestedCwd ?? existing.defaultCwd ?? homedir();
-writeFileSync(configFile, mergedConfig(existing, { extensionId, defaultCwd, repoRoots }));
+writeFileSync(configFile, mergedConfig(existing, { extensionId, defaultCwd, repoRoots }), { mode: 0o600 });
+chmodSync(configFile, 0o600);
 
 // A starter prompts note, only if there is none, so From prompt has something to pick on a fresh install.
 const promptsFile = join(DATA_DIR, 'prompts.md');

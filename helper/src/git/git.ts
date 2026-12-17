@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { open, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { GitBranch, GitCommit, GitCommitFile, GitCompare, GitFile, GitState } from '../../../shared/protocol/git';
@@ -55,7 +55,7 @@ interface Ran {
   code: number;
 }
 
-async function run(cwd: string, args: string[], acceptCodes: readonly number[] = [0], timeoutMs = TIMEOUT_MS): Promise<Ran> {
+async function run(cwd: string, args: string[], acceptCodes: readonly number[] = [0], timeoutMs = TIMEOUT_MS, keepOverflow = false): Promise<Ran> {
   try {
     const { stdout } = await execFileAsync('git', args, {
       cwd,
@@ -66,8 +66,10 @@ async function run(cwd: string, args: string[], acceptCodes: readonly number[] =
     });
     return { stdout, code: 0 };
   } catch (error) {
-    const { stdout, stderr, code } = error as { stdout?: string; stderr?: string; code?: number };
+    const { stdout, stderr, code } = error as { stdout?: string; stderr?: string; code?: number | string };
     if (typeof code === 'number' && acceptCodes.includes(code)) return { stdout: stdout ?? '', code };
+    // Output past maxBuffer ends git; for a diff that is about to be cut short anyway, what was read will do.
+    if (keepOverflow && code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return { stdout: stdout ?? '', code: 0 };
     throw new Error((stderr ?? '').trim().split('\n')[0] || errorMessage(error));
   }
 }
@@ -175,6 +177,11 @@ async function insideRepository(cwd: string, path: string): Promise<string> {
   return real;
 }
 
+/** A diff from git, cut to DIFF_LIMIT; one too big for git's output buffer is cut too, not refused. */
+async function diffOf(cwd: string, args: string[], acceptCodes: readonly number[] = [0]): Promise<{ diff: string; truncated: boolean }> {
+  return cap((await run(cwd, args, acceptCodes, TIMEOUT_MS, true)).stdout);
+}
+
 function cap(text: string): { diff: string; truncated: boolean } {
   return text.length > DIFF_LIMIT ? { diff: text.slice(0, DIFF_LIMIT), truncated: true } : { diff: text, truncated: false };
 }
@@ -255,29 +262,31 @@ export function createGitService(): GitService {
   async function diffText(cwd: string, path: string, sha: string | null, base: boolean): Promise<{ diff: string; truncated: boolean }> {
     if (base) {
       const mergeBase = (await run(cwd, ['merge-base', await findBase(cwd), 'HEAD'])).stdout.trim();
-      return cap((await run(cwd, ['diff', '--no-color', '--find-renames', mergeBase, 'HEAD', '--', path])).stdout);
+      return diffOf(cwd, ['diff', '--no-color', '--find-renames', mergeBase, 'HEAD', '--', path]);
     }
-    if (sha !== null) return cap((await run(cwd, ['show', '--no-color', '--format=', '--find-renames', sha, '--', path])).stdout);
+    if (sha !== null) return diffOf(cwd, ['show', '--no-color', '--format=', '--find-renames', sha, '--', path]);
     if (await isTracked(cwd, path)) {
       // Staged and unstaged together; a repository with no commits has no HEAD to compare to.
-      const head = await run(cwd, ['diff', '--no-color', 'HEAD', '--', path], [0, 128]).catch(() => null);
-      if (head?.stdout) return cap(head.stdout);
-      return cap((await run(cwd, ['diff', '--no-color', '--cached', '--', path])).stdout);
+      const head = await diffOf(cwd, ['diff', '--no-color', 'HEAD', '--', path], [0, 128]).catch(() => null);
+      if (head?.diff) return head;
+      return diffOf(cwd, ['diff', '--no-color', '--cached', '--', path]);
     }
     // Untracked: shown whole, as an addition. A symlink in the repository could point anywhere, and `--no-index` would follow it out.
     await insideRepository(cwd, path);
     // Exit code 1 only means the files differ.
-    return cap((await run(cwd, ['diff', '--no-color', '--no-index', '--', '/dev/null', path], [0, 1])).stdout);
+    return diffOf(cwd, ['diff', '--no-color', '--no-index', '--', '/dev/null', path], [0, 1]);
   }
 
   async function readText(cwd: string, path: string): Promise<{ content: string; truncated: boolean; binary: boolean }> {
     const file = await insideRepository(cwd, path);
     if (!(await stat(file)).isFile()) throw new Error('not a file');
-    const buffer = await readFile(file);
+    // One byte past the limit says whether there is more, without reading a large file whole.
+    const handle = await open(file, 'r');
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(FILE_LIMIT + 1), 0, FILE_LIMIT + 1, 0).finally(() => handle.close());
     // Text never has a NUL; a file with one near the start is an image, an archive or the like.
-    if (buffer.subarray(0, 8192).includes(0)) return { content: '', truncated: false, binary: true };
-    const truncated = buffer.length > FILE_LIMIT;
-    return { content: buffer.subarray(0, truncated ? FILE_LIMIT : buffer.length).toString('utf8'), truncated, binary: false };
+    if (buffer.subarray(0, Math.min(8192, bytesRead)).includes(0)) return { content: '', truncated: false, binary: true };
+    const truncated = bytesRead > FILE_LIMIT;
+    return { content: buffer.subarray(0, truncated ? FILE_LIMIT : bytesRead).toString('utf8'), truncated, binary: false };
   }
 
   /** The file as the diff's new side has it: in HEAD for the base, in the commit, or in the working tree. */

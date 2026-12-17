@@ -36,7 +36,7 @@ export function openSocket({ token, port }: HelperAddress, path: string): WebSoc
 }
 
 export interface ControlConnection {
-  /** Returns false when the helper is not connected. */
+  /** Returns false when the helper is not connected (a connection that holds sends it on the next open). */
   send(message: ControlToHelper): boolean;
   readonly connected: boolean;
 }
@@ -45,10 +45,19 @@ export interface ControlConnection {
  * Holds a `/control` connection open, reconnecting with backoff. The periodic ping also keeps
  * an MV3 service worker alive while connected, so it can act on requests from local tools.
  */
-export function connectControl(onMessage: (message: ControlToClient) => void, onConnectedChange?: (connected: boolean) => void): ControlConnection {
+export function connectControl(
+  onMessage: (message: ControlToClient) => void,
+  onConnectedChange?: (connected: boolean) => void,
+  /**
+   * `holdMs` keeps what is sent while closed and sends it on the next open, if no older than that. The service worker
+   * asks for it: an event that wakes it (a window closed, a Send to workspace click) arrives before its socket is up.
+   */
+  { holdMs = 0 }: { holdMs?: number } = {},
+): ControlConnection {
   let socket: WebSocket | null = null;
   let delay = 1000;
   let ping: ReturnType<typeof setInterval> | undefined;
+  let held: { message: ControlToHelper; at: number }[] = [];
 
   const setConnected = (value: boolean) => onConnectedChange?.(value);
 
@@ -58,6 +67,9 @@ export function connectControl(onMessage: (message: ControlToClient) => void, on
       socket = ws;
       ws.onopen = () => {
         delay = 1000;
+        const fresh = held.filter((entry) => Date.now() - entry.at <= holdMs);
+        held = [];
+        for (const { message } of fresh) ws.send(JSON.stringify(message));
         ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: 'ping' } satisfies ControlToHelper)), 20_000);
         setConnected(true);
       };
@@ -83,7 +95,13 @@ export function connectControl(onMessage: (message: ControlToClient) => void, on
 
   return {
     send(message) {
-      if (socket?.readyState !== WebSocket.OPEN) return false;
+      if (socket?.readyState !== WebSocket.OPEN) {
+        if (holdMs > 0) {
+          // A long outage would otherwise grow the list until the next open.
+          held = [...held.filter((entry) => Date.now() - entry.at <= holdMs), { message, at: Date.now() }];
+        }
+        return false;
+      }
       socket.send(JSON.stringify(message));
       return true;
     },

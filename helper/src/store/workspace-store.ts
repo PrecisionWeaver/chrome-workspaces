@@ -241,7 +241,7 @@ export class WorkspaceStore {
   private save(): void {
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, `${JSON.stringify({ workspaces: this.workspaces }, null, 2)}\n`);
+    writeFileSync(tmp, `${JSON.stringify({ workspaces: this.workspaces }, null, 2)}\n`, { mode: 0o600 });
     renameSync(tmp, this.file);
     for (const listener of this.listeners) listener();
   }

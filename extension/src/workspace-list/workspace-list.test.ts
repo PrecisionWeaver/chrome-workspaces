@@ -115,12 +115,12 @@ describe('the rows', () => {
     await build();
     state([ws('a', { pinned: true, color: 'blue' }), ws('b', { windowId: null })]);
     expect(rows()[0]!.classList.contains('current')).toBe(true);
-    expect(rows()[0]!.getAttribute('aria-selected')).toBe('true');
+    expect(rows()[0]!.getAttribute('aria-current')).toBe('true');
     expect(rows()[0]!.querySelector('.pin')).not.toBeNull();
     expect(rows()[0]!.getAttribute('aria-label')).toContain('pinned');
     expect(rows()[0]!.querySelector<HTMLElement>('.badge')!.dataset.group).toBe('blue');
     expect(rows()[1]!.querySelector('.pin')).toBeNull();
-    expect(rows()[1]!.getAttribute('aria-selected')).toBe('false');
+    expect(rows()[1]!.hasAttribute('aria-current')).toBe(false);
     expect(rows()[1]!.querySelector('.name')!.classList.contains('windowless')).toBe(true);
   });
 
@@ -540,13 +540,14 @@ describe('the keyboard in the list', () => {
     return event;
   };
 
-  it('is a listbox with one tab stop, the current workspace', async () => {
+  // A list rather than a listbox: an option's children are presentational, so its pop-out, archive and fold buttons were out of reach.
+  it('is a list with one tab stop, the current workspace', async () => {
     await build();
     currentId = 'b';
     state([ws('a'), ws('b'), ws('c')]);
-    expect($('workspaces').getAttribute('role')).toBe('listbox');
+    expect($('workspaces').getAttribute('role')).toBe('list');
     expect(rows().map((row) => row.tabIndex)).toEqual([-1, 0, -1]);
-    expect(rows().map((row) => row.getAttribute('role'))).toEqual(['option', 'option', 'option']);
+    expect(rows().map((row) => row.getAttribute('role'))).toEqual([null, null, null]);
   });
 
   it('falls back to the first row as the tab stop when none is current', async () => {
@@ -692,17 +693,20 @@ describe('archived workspaces', () => {
     expect(closed()).toHaveLength(0);
   });
 
-  it('can be reached and opened from the keyboard, and keeps focus when the list redraws', async () => {
+  it('opens from a real button, which keeps focus when the list redraws, inside a plain list item', async () => {
     await build();
     history(entries);
-    expect(toggle()!.tabIndex).toBe(0);
-    expect(toggle()!.getAttribute('aria-expanded')).toBe('false');
-    toggle()!.focus();
-    toggle()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    expect(toggle()!.getAttribute('aria-expanded')).toBe('true');
+    const button = () => toggle()!.querySelector<HTMLButtonElement>('button.archived-label')!;
+    expect(toggle()!.hasAttribute('role')).toBe(false);
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+    button().focus();
+    // A button's Enter and Space are a click, as Chrome makes them.
+    button().click();
+    expect(button().getAttribute('aria-expanded')).toBe('true');
     expect(closed()).toHaveLength(2);
-    expect(document.activeElement).toBe(toggle());
-    toggle()!.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(button());
+    expect(closed().map((row) => row.getAttribute('role'))).toEqual([null, null]);
+    button().click();
     expect(closed()).toHaveLength(0);
   });
 

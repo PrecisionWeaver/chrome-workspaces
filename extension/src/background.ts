@@ -36,7 +36,8 @@ const freshBrowser = new Promise<boolean>((resolve) => {
 });
 let staleCleared = false;
 
-const control = connectControl(handle);
+// What an event that woke the worker sends goes once the socket is up, not lost.
+const control = connectControl(handle, undefined, { holdMs: 30_000 });
 const browserCall = placeClaudeGroups(() => workspaces);
 const send = control.send.bind(control);
 const sendMenu = installSendMenu({ workspaces: () => workspaces, send });
