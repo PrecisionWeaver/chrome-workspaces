@@ -16,7 +16,10 @@ import {
   newRun,
   nextAction,
   parseLoops,
+  passed,
+  retried,
   turnPrompts,
+  wantsCheck,
 } from './loops';
 
 const REVIEW: Loop = {
@@ -280,5 +283,91 @@ describe('describing a loop and a run', () => {
     expect(runStep({ ...base, sent: 2, state: 'running' })).toBe(2);
     expect(runStep({ ...base, sent: 3, state: 'gate' })).toBe(3);
     expect(runStep({ ...base, sent: 1, state: 'paused' })).toBe(1);
+  });
+});
+
+describe('a step that repeats until a check passes', () => {
+  const FIX: Loop = {
+    name: 'Fix CI',
+    steps: [
+      { prompt: 'fix the failing tests', gate: false, until: { command: 'npm test' }, rounds: 3 },
+      { prompt: 'push it', gate: true },
+    ],
+  };
+  const at = (n: number) => `2026-12-17T10:0${n}:00.000Z`;
+  const sentFix = (): LoopRun => ({ ...newRun(FIX, { prUrl: null, ticket: null }, at(0), true), sentAt: at(0) });
+
+  it('reads a command, a word in the reply, or both, and how many rounds it may take', () => {
+    expect(
+      parseLoops([
+        {
+          name: 'Fix CI',
+          steps: [{ prompt: 'fix it', until: { command: ' npm test ', reply: ' ALL GREEN ' }, rounds: 4 }, 'push it'],
+        },
+      ])[0].steps,
+    ).toEqual([
+      { prompt: 'fix it', gate: false, until: { command: 'npm test', reply: 'ALL GREEN' }, rounds: 4 },
+      { prompt: 'push it', gate: false },
+    ]);
+    // Rounds default to five.
+    expect(parseLoops([{ name: 'A', steps: [{ prompt: 'fix it', until: { reply: 'DONE' } }] }])[0].steps[0]).toEqual({
+      prompt: 'fix it',
+      gate: false,
+      until: { reply: 'DONE' },
+      rounds: 5,
+    });
+    for (const bad of [
+      { prompt: 'fix it', until: {} },
+      { prompt: 'fix it', until: { command: '' } },
+      { prompt: 'fix it', until: { reply: 3 } },
+      { prompt: 'fix it', until: { command: 'npm test' }, rounds: 0 },
+      { prompt: 'fix it', until: { command: 'npm test' }, rounds: 21 },
+      // A gate is the person's to send; a step that repeats is sent for them.
+      { prompt: 'fix it', gate: true, until: { command: 'npm test' } },
+    ])
+      expect(parseLoops([{ name: 'A', steps: [bad] }])).toEqual([]);
+  });
+
+  it('checks the step once its turn is over, rather than moving on', () => {
+    const run = sentFix();
+    expect(wantsCheck(run)).toBe(true);
+    expect(wantsCheck(delivered({ ...run, state: 'ready' }, at(1)))).toBe(false);
+    expect(wantsCheck({ ...newRun(REVIEW, { prUrl: null, ticket: null }, at(0), true) })).toBe(false);
+  });
+
+  it('moves on to the next step when the check passes, or finishes the run after the last one', () => {
+    expect(passed(sentFix(), at(2))).toMatchObject({ state: 'ready', sent: 1, sentAt: at(2) });
+    expect(passed({ ...sentFix(), sent: 2, steps: [FIX.steps[0], FIX.steps[0]] }, at(2))).toBeNull();
+  });
+
+  it('sends the step again with what failed, round by round, and stops at a gate on the last one', () => {
+    const second = retried(sentFix(), 'npm test exited 1:\nFAIL src/app.test.ts', at(2));
+    expect(second).toMatchObject({ state: 'running', sent: 1, round: 2, sentAt: at(2) });
+    expect(second.sentPrompt).toBe('fix the failing tests\n\nThe check did not pass. npm test exited 1:\nFAIL src/app.test.ts');
+    expect(describeRun(second)).toBe('Step 1 of 2 is with Claude, round 2 of 3');
+    const third = retried(second, 'still failing', at(3));
+    expect(third).toMatchObject({ state: 'gate', round: 3, limited: true });
+    expect(describeRun(third)).toBe('Step 1 of 2 has not passed its check in 3 rounds: press Enter for one more');
+    expect(describeRunWait(third)).toContain('has not passed its check in 3 rounds');
+    // The next step starts its rounds afresh.
+    const next = delivered({ ...third, state: 'ready' }, at(4));
+    expect(next.sent).toBe(2);
+    for (const key of ['round', 'sentPrompt', 'limited']) expect(next).not.toHaveProperty(key);
+  });
+
+  it('takes the retried text, not the step’s own, as the loop’s message, so a retry is not read as the person taking over', () => {
+    const second = retried(sentFix(), 'npm test exited 1', at(2));
+    expect(nextAction(second, true, [second.sentPrompt!.replace(/\s+/g, ' ')])).toBe('deliver');
+    expect(nextAction(second, true, ['something else'])).toBe('pause');
+  });
+
+  it('shows a check under way on the strip, and keeps a saved run with one', () => {
+    const checking: LoopRun = { ...sentFix(), state: 'checking' };
+    expect(describeRun(checking)).toBe('Checking step 1 of 2: npm test');
+    expect(stepPlaces(checking)).toEqual(['current', 'pending']);
+    expect(nextAction(checking, true, ['fix the failing tests'])).toBe('none');
+    expect(isLoopRun(checking)).toBe(true);
+    expect(isLoopRun(retried(sentFix(), 'x', at(2)))).toBe(true);
+    expect(isLoopRun({ ...sentFix(), round: 0 })).toBe(false);
   });
 });

@@ -40,6 +40,7 @@ import { codeModeDefault } from './claude/code-mode-default';
 import { startSession, type StartSessionDeps } from './pty/start-session';
 import { BY_HAND, LoopScheduler } from './loops/scheduler';
 import { AutoTrigger, BY_PULL_REQUEST } from './loops/auto-trigger';
+import { runCheck } from './loops/check-command';
 import { prRunWorkspace } from './git/pr-workspace';
 import { SeenStore } from './store/seen-store';
 import { describeTrigger, readLoopsState, saveLoopEntry, writeWatcherSettings } from './loops/loops-editor';
@@ -112,6 +113,12 @@ const loops = new LoopEngine({
   status: (id) => runStatus.hookStatus(id),
   activity: activityOf,
   terminal: (id) => sessions.get(id),
+  // A repeating step's check runs where its claude is (a worktree it moved into, say), as its terminal would run it.
+  runCommand: (id, command) => runCheck(shell, command, workingDir(id) ?? store.get(id)?.cwd ?? config.defaultCwd),
+  reply: (id, since) => {
+    const transcript = sessionState.get(id)?.transcriptPath;
+    return transcript ? lastReply(transcript, since) : null;
+  },
   onChange: () => {
     control.broadcastLoops();
     // A run ending makes room for one a trigger queued.
