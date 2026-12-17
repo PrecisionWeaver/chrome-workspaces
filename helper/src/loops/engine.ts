@@ -190,12 +190,14 @@ export class LoopEngine implements LoopService {
     const since = this.idleSince.get(id);
     if (since === undefined) {
       this.idleSince.set(id, now);
-      const timer = setTimeout(() => this.look(id), this.settleMs);
-      timer.unref();
-      this.timers.set(id, timer);
+      this.lookIn(id, this.settleMs);
       return;
     }
-    if (now - since < this.settleMs) return;
+    // A timer can fire a moment before the clock says its time is up; with none pending, nothing else would look again.
+    if (now - since < this.settleMs) {
+      if (!this.timers.has(id)) this.lookIn(id, this.settleMs - (now - since));
+      return;
+    }
     switch (nextAction(run, true, turnPrompts(this.options.activity(id) ?? [], run.sentAt))) {
       case 'deliver':
         this.deliver(id, run);
@@ -229,6 +231,15 @@ export class LoopEngine implements LoopService {
   private type(terminal: { write(data: string): void }, text: string, enter: boolean): void {
     terminal.write(asPaste(text));
     if (enter) setTimeout(() => terminal.write('\r'), this.submitDelayMs).unref();
+  }
+
+  private lookIn(id: string, ms: number): void {
+    const timer = setTimeout(() => {
+      this.timers.delete(id);
+      this.look(id);
+    }, ms);
+    timer.unref();
+    this.timers.set(id, timer);
   }
 
   private unsettle(id: string): void {
