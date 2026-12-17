@@ -126,18 +126,11 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     if (closed.length) {
       const toggle = document.createElement('li');
       toggle.className = 'archived-toggle';
-      // A list item the keyboard can reach: it opens and closes the archived workspaces.
-      toggle.tabIndex = 0;
-      toggle.setAttribute('role', 'button');
-      toggle.setAttribute('aria-expanded', String(closedOpen));
-      toggle.dataset.focus = 'archived';
-      toggle.addEventListener('keydown', (event) => {
-        if (event.target !== toggle || (event.key !== 'Enter' && event.key !== ' ')) return;
-        event.preventDefault();
-        toggle.click();
-      });
-      const label = document.createElement('span');
-      label.className = 'archived-label';
+      // The item stays a list item; the button in it opens and closes the archived workspaces, with Enter and Space its own.
+      const label = el('button', '', 'archived-label');
+      label.type = 'button';
+      label.setAttribute('aria-expanded', String(closedOpen));
+      label.dataset.focus = 'archived';
       label.append(caret(closedOpen), `Archived (${closed.length})`);
       toggle.append(label);
       toggle.addEventListener('click', () => {
@@ -162,7 +155,8 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     for (const row of stops) row.tabIndex = row === stop ? 0 : -1;
   }
 
-  listEl.setAttribute('role', 'listbox');
+  // A list, not a listbox: an option's children are presentational, which hid each row's buttons from a screen reader.
+  listEl.setAttribute('role', 'list');
   listEl.setAttribute('aria-label', 'Workspaces');
   listEl.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement;
@@ -210,7 +204,6 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     const item = document.createElement('li');
     item.className = 'ws archived closed';
     item.dataset.id = entry.id;
-    item.setAttribute('role', 'option');
     item.setAttribute('aria-label', `${entry.name}, archived. Press Enter to restore.`);
     item.title = `${entry.name}\n${entry.cwd}\nArchived ${new Date(entry.closedAt).toLocaleString()}${entry.resumeId ? '\nResumes its conversation' : ''}\nClick to restore`;
     const badge = document.createElement('span');
@@ -236,8 +229,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     const item = document.createElement('li');
     item.className = `ws${ws.id === here?.id ? ' current' : ''}${nested ? ' nested' : ''}`;
     item.dataset.id = ws.id;
-    item.setAttribute('role', 'option');
-    item.setAttribute('aria-selected', String(ws.id === here?.id));
+    if (ws.id === here?.id) item.setAttribute('aria-current', 'true');
     const { statuses, waiting } = options.state();
     const live = statuses[ws.id];
     const wanted = live === 'needs_input' ? describeWaiting(ws.name, waiting[ws.id]) : null;
