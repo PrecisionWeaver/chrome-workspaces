@@ -4,7 +4,7 @@ import type { SlashCommand } from '../../../shared/protocol/workspace';
 import { oneLine } from '../../../shared/sessions/timeline';
 import { DAY_NAMES, draftProblems, type IntervalUnit, type LoopDraft } from '../../../shared/workspaces/loop-draft';
 import type { TriggerEvent } from '../../../shared/workspaces/loop-triggers';
-import { MAX_LOOP_STEPS } from '../../../shared/workspaces/loops';
+import { DEFAULT_ROUNDS, MAX_LOOP_STEPS, MAX_ROUNDS, type StepCheck } from '../../../shared/workspaces/loops';
 import { describeStep, rankChoices, type StepChoice, stepChoices } from '../../../shared/workspaces/step-picker';
 import { el } from '../ui/dom';
 import { button, checkbox, field, textInput } from '../ui/form';
@@ -99,13 +99,59 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
     head.append(el('span', 'Steps', 'config-label'), modes);
     stepsField.append(head);
 
+    /** What a repeating step waits for: a command that must pass, a word Claude's reply must hold, and how many rounds it gets. */
+    const stepCheck = (step: LoopDraft['steps'][number]): HTMLElement => {
+      const until = step.until as StepCheck;
+      const row = el('div', '', 'loops-row loops-step-check');
+      const command = textInput(until.command ?? '', 'npm test', (value) => {
+        until.command = value;
+        changed();
+      });
+      command.setAttribute('aria-label', 'Check command');
+      const reply = textInput(until.reply ?? '', 'DONE', (value) => {
+        until.reply = value;
+        changed();
+      });
+      reply.setAttribute('aria-label', 'Word in the reply');
+      const rounds = el('input');
+      rounds.type = 'number';
+      rounds.min = '1';
+      rounds.max = String(MAX_ROUNDS);
+      rounds.value = String(step.rounds ?? DEFAULT_ROUNDS);
+      rounds.setAttribute('aria-label', 'Rounds');
+      rounds.addEventListener('input', () => {
+        step.rounds = Number(rounds.value);
+        changed();
+      });
+      row.append(el('span', 'passes'), command, el('span', 'and the reply says'), reply, el('span', 'at most'), rounds, el('span', 'times'));
+      return row;
+    };
+
     const steps = el('ol', '', 'loops-steps');
     const stepTools = (step: LoopDraft['steps'][number], index: number): HTMLElement => {
       const tools = el('div', '', 'loops-step-tools');
       tools.append(
         checkbox('Wait for me', step.gate, (checked) => {
           step.gate = checked;
+          // A step the person sends cannot also repeat on its own.
+          if (checked && step.until) {
+            delete step.until;
+            delete step.rounds;
+            ctx.render();
+            return;
+          }
           changed();
+        }),
+        checkbox('Repeat until', step.until !== undefined, (checked) => {
+          if (checked) {
+            step.until = { command: '', reply: '' };
+            step.rounds = DEFAULT_ROUNDS;
+            step.gate = false;
+          } else {
+            delete step.until;
+            delete step.rounds;
+          }
+          ctx.render();
         }),
       );
       const move = (to: number) => {
@@ -141,6 +187,7 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
           changed();
         });
         item.append(text, stepTools(step, index));
+        if (step.until) item.append(stepCheck(step));
       } else {
         // One card holds the whole step: its number, what it is and its text on one line (the whole of it on hover),
         // then a footer with the gate at the left and the tools at the right.
@@ -159,6 +206,7 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
             }),
           );
         card.append(title, line, tools);
+        if (step.until) card.append(stepCheck(step));
         item.append(card);
       }
       steps.append(item);
@@ -252,7 +300,7 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
         'p',
         state.stepsMode === 'simple'
           ? "Pick each step from your saved prompts and the commands of the loop's folder; switch to Advanced to type one or change its text. PR-URL and PROJ-XXX are filled from the workspace; LAST-RUN with when the loop last started."
-          : 'Each step is sent once Claude finishes the one before. "Wait for me" types the step in but leaves sending it to you. PR-URL and PROJ-XXX are filled from the workspace; LAST-RUN with when the loop last started.',
+          : 'Each step is sent once Claude finishes the one before. "Wait for me" types the step in but leaves sending it to you. "Repeat until" sends it again, with what failed, until a command passes or Claude\'s reply has a word, then stops for you after its last round. PR-URL and PROJ-XXX are filled from the workspace; LAST-RUN with when the loop last started.',
         'config-hint',
       ),
     );

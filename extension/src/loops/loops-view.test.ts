@@ -316,7 +316,11 @@ describe('the loop form', () => {
     click('Add step');
     const texts = body().querySelectorAll('textarea');
     type(texts[1], 'post it');
-    (body().querySelectorAll('.loops-step input[type="checkbox"]')[1] as HTMLInputElement).click();
+    const secondStep = body().querySelectorAll('.loops-step')[1];
+    [...secondStep.querySelectorAll<HTMLLabelElement>('.loops-check')]
+      .find((label) => label.textContent === 'Wait for me')!
+      .querySelector('input')!
+      .click();
     const kind = body().querySelector('.loops-schedule select') as HTMLSelectElement;
     kind.value = 'at';
     kind.dispatchEvent(new Event('change'));
@@ -499,6 +503,38 @@ describe('starting a loop for pull requests', () => {
       [false, ''],
       [false, ''],
     ]);
+  });
+});
+
+describe('a step that repeats until a check passes', () => {
+  const FIX: Loop = {
+    name: 'Fix CI',
+    steps: [
+      { prompt: 'fix the failing tests', gate: false, until: { command: 'npm test' }, rounds: 3 },
+      { prompt: 'push it', gate: true },
+    ],
+  };
+
+  it('says on the card what the step repeats until', () => {
+    open(edit({ loops: [FIX] }));
+    expect(card('Fix CI').querySelector('.loop-repeat')?.textContent).toBe('repeats until npm test passes, up to 3 times');
+  });
+
+  it('turns repeating on for a step, with its command, word and rounds, and saves it', () => {
+    open();
+    click('Edit', card('Deploy check'));
+    click('Advanced');
+    const repeat = [...body().querySelectorAll<HTMLLabelElement>('.loops-step .loops-check')].find((label) => label.textContent === 'Repeat until')!;
+    repeat.querySelector('input')!.click();
+    expect(problems()).toEqual(['Step 1 repeats until… what? Give it a command, a word, or both.']);
+    const check = body().querySelector('.loops-step-check') as HTMLElement;
+    type(check.querySelector('input[aria-label="Check command"]') as HTMLInputElement, 'npm test');
+    const rounds = check.querySelector('input[type="number"]') as HTMLInputElement;
+    rounds.value = '4';
+    rounds.dispatchEvent(new Event('input'));
+    expect(problems()).toEqual([]);
+    saveButton().click();
+    expect(sent.at(-1)).toMatchObject({ loop: { steps: [{ prompt: 'check the deploy', until: { command: 'npm test' }, rounds: 4 }] } });
   });
 });
 

@@ -3,7 +3,16 @@ import { oneLine } from '../../../shared/sessions/timeline';
 import { copyName, draftFromLoop, emptyDraft, type LoopDraft, type LoopsEdit } from '../../../shared/workspaces/loop-draft';
 import { type LoopRunRecord, runsOfLoop } from '../../../shared/workspaces/loop-history';
 import { describeTriggers } from '../../../shared/workspaces/loop-triggers';
-import { describeRun, isPullRequestUrl, type Loop, type LoopRun, loopOutline, wantsPullRequest } from '../../../shared/workspaces/loops';
+import {
+  DEFAULT_ROUNDS,
+  describeCheck,
+  describeRun,
+  isPullRequestUrl,
+  type Loop,
+  type LoopRun,
+  loopOutline,
+  wantsPullRequest,
+} from '../../../shared/workspaces/loops';
 import { confirmButton, el } from '../ui/dom';
 import { button, checkbox } from '../ui/form';
 import { formatDuration } from '../ui/format';
@@ -160,6 +169,7 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
     for (const step of loop.steps) {
       const item = el('li', oneLine(step.prompt));
       if (step.gate) item.append(el('span', 'waits for you', 'loop-gate'));
+      if (step.until) item.append(el('span', `repeats until ${describeCheck(step.until)} passes, up to ${step.rounds ?? DEFAULT_ROUNDS} times`, 'loop-repeat'));
       steps.append(item);
     }
     const actions = el('div', '', 'settings-actions');

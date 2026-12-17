@@ -126,6 +126,26 @@ describe('pull request triggers in the form', () => {
   });
 });
 
+describe('a repeating step in the form', () => {
+  const repeating = (until: { command?: string; reply?: string }, rounds = 5, gate = false) => draft({ steps: [{ prompt: 'fix it', gate, until, rounds }] });
+
+  it('is written with its check and rounds, blanks left out', () => {
+    expect(entryFromDraft(repeating({ command: ' npm test ', reply: ' ' }, 3)).steps).toEqual([
+      { prompt: 'fix it', until: { command: 'npm test' }, rounds: 3 },
+    ]);
+    const loop: Loop = { name: 'Fix', steps: [{ prompt: 'fix it', gate: false, until: { command: 'npm test', reply: 'DONE' }, rounds: 4 }] };
+    expect(parseLoops([entryFromDraft(draftFromLoop(loop))])).toEqual([loop]);
+  });
+
+  it('asks for a command or a word, a sensible number of rounds, and no gate', () => {
+    expect(draftProblems(repeating({ command: 'npm test' }), [])).toEqual([]);
+    expect(draftProblems(repeating({ command: '', reply: '' }), [])).toContain('Step 1 repeats until… what? Give it a command, a word, or both.');
+    expect(draftProblems(repeating({ reply: 'DONE' }, 0), [])).toContain('Step 1 can repeat 1 to 20 times.');
+    expect(draftProblems(repeating({ reply: 'DONE' }, 21), [])).toContain('Step 1 can repeat 1 to 20 times.');
+    expect(draftProblems(repeating({ reply: 'DONE' }, 5, true), [])).toContain('Step 1 waits for you, so it cannot also repeat on its own.');
+  });
+});
+
 describe('a copy of a loop', () => {
   it('takes a name no loop has', () => {
     expect(copyName('Review', ['Review'])).toBe('Review copy');
