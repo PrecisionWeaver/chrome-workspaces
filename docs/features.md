@@ -287,7 +287,7 @@ Activity, Source control, Files and Review requests each fold to their header fr
 
 ## Command line
 
-`cw` drives the helper from a terminal: `cw list`, `cw status <workspace>`, `cw new`, `cw focus`, `cw send`, `cw wait <workspace>` (blocks until Claude is waiting on you or has finished its turn, so a script can start work and carry on when it is done; exit code 2 when it times out), `cw rm` (archive), `cw archived` and `cw restore <workspace>`. A workspace is named by its id, ticket or name. `npm link` in the project folder puts `cw` on your `PATH`; see [setup.md](setup.md#scripting-workspaces) for it and the HTTP API underneath.
+`cw` drives the helper from a terminal: `cw list`, `cw status <workspace>`, `cw new`, `cw focus`, `cw send`, `cw wait <workspace>` (blocks until Claude is waiting on you or has finished its turn, so a script can start work and carry on when it is done; exit code 2 when it times out), `cw rm` (archive), `cw archived` and `cw restore <workspace>`. A workspace is named by its id, ticket or name. `cw help` (or `--help`, `-h`) prints every command and exits 0; an unknown command prints it too, as an error. `npm link` in the project folder puts `cw` on your `PATH`; see [setup.md](setup.md#scripting-workspaces) for it and the HTTP API underneath.
 
 ## Limitations
 

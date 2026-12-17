@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA_DIR, HOST, PORT } from '../helper/src/platform/config';
 import { CONDUCTOR_BRIEF, CONDUCTOR_NAME } from '../shared/workspaces/conductor';
-import { findWorkspace, parseCommand } from './cw-args';
+import { findWorkspace, parseCommand, usage } from './cw-args';
 import { describeTriggers } from '../shared/workspaces/loop-triggers';
 import type { Loop } from '../shared/workspaces/loops';
 import { describeSchedule } from '../shared/workspaces/schedule';
@@ -80,6 +80,9 @@ async function main(argv: string[]): Promise<void> {
   const parsed = parseCommand(argv);
   if ('error' in parsed) throw new Error(parsed.error);
   switch (parsed.command) {
+    case 'help':
+      console.log(usage);
+      break;
     case 'list': {
       const { workspaces, statuses } = (await request('GET', '/workspaces')) as { workspaces: Listed[]; statuses: Record<string, string | null> };
       for (const ws of workspaces)

@@ -81,6 +81,15 @@ describe('cw', () => {
 
     const unknown = await cw('frobnicate');
     expect(unknown.code).toBe(1);
+    expect(unknown.err).toContain('Unknown command "frobnicate".');
+  });
+
+  it('prints the usage to stdout and exits 0 when asked for help', async () => {
+    for (const ask of ['--help', '-h', 'help']) {
+      const result = await cw(ask);
+      expect(result).toMatchObject({ code: 0, err: '' });
+      expect(result.out).toMatch(/^Usage: cw <command>/);
+    }
   });
 
   it('exits 2 when a wait times out, so a script can tell it from a finished turn', async () => {
