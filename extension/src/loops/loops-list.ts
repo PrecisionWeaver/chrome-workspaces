@@ -2,6 +2,7 @@ import type { Workspace } from '../../../shared/protocol/workspace';
 import { oneLine } from '../../../shared/sessions/timeline';
 import { copyName, draftFromLoop, emptyDraft, type LoopDraft, type LoopsEdit } from '../../../shared/workspaces/loop-draft';
 import { type LoopRunRecord, runsOfLoop } from '../../../shared/workspaces/loop-history';
+import { describeTriggers } from '../../../shared/workspaces/loop-triggers';
 import { describeRun, isPullRequestUrl, type Loop, type LoopRun, loopOutline, wantsPullRequest } from '../../../shared/workspaces/loops';
 import { confirmButton, el } from '../ui/dom';
 import { button, checkbox } from '../ui/form';
@@ -150,6 +151,8 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
       ),
     );
     if (loop.cwd) facts.append(el('li', `Starts in ${loop.cwd}`));
+    const triggers = describeTriggers(loop);
+    if (triggers) facts.append(el('li', triggers));
     const next = current.next[loop.name];
     if (!on) facts.append(el('li', 'Turned off: its schedule and cw trigger do not start it. Run now still does.'));
     else if (next) facts.append(el('li', `Next start ${when(next)}`));

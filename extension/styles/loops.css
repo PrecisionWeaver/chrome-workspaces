@@ -427,7 +427,8 @@
   align-self: flex-start;
 }
 
-.loops-schedule {
+.loops-schedule,
+.loops-triggers {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -435,6 +436,17 @@
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+
+/* The event's label takes the room it needs, and the repos box the rest. */
+.loops-trigger .loops-check {
+  min-width: 220px;
+}
+
+.loops-trigger input[type='text'] {
+  flex: 1;
+  min-width: 140px;
+  max-width: none;
 }
 
 .loops-schedule select,

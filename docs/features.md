@@ -50,7 +50,7 @@ The steps of a loop are the only text the helper ever submits for you besides a 
 Every loop in the file, as a card: its steps (a gate marked **waits for you**), where its runs go, and when it next starts on its own. From a card: The **On** switch on each card turns the loop off or on. While a loop runs, its card lists each run: the workspace and the step it is on, with **Open** (to the workspace, whose strip above the terminal stops, resumes and shows the run), **Resume** for a paused run, and **Stop**. Between runs, the card still lists the workspaces its runs go to, the one it names and any a run of it made (a review a watcher started), with what their Claude is doing and **Open**. **Recent runs** folds out a loop's last 20 runs that have ended: when each started, whether it finished, was stopped or lost its workspace, how long it took, and Claude's last words in it (the line a watcher replies with). Its **Open** shows the run's conversation: the newest in a workspace is the one there now, and an older one is resumed in that workspace, which waits while a run is under way there. The Loops button at the top of the list has a dot while any run is under way.
 
 - **Run now** starts it where its entry says, as its schedule or `cw trigger` would, and says where it went. On a loop whose steps use `PR-URL` and that has no workspace of its own, it asks for the pull request link first and starts the run for it, as `cw trigger --pr` does.
-- **Edit** and **Duplicate** open a form: the name, the steps (add, remove, move up and down, and **Wait for me** to make one a gate; in **Simple**, **Add step** searches your saved prompts and the slash commands and skills of the loop's folder, and each step shows as a card, while **Advanced** is the text of every step, for typing one or changing what was picked; a new loop opens in Simple, a loop with typed steps in Advanced), when it starts on its own (only when started, every so many minutes, hours or days, or at set times on chosen days), the workspace its runs go to, the folder a workspace made for it starts in, and **New conversation each run**. What would keep the helper from reading the loop is listed under the form, and **Save** stays off until there is nothing.
+- **Edit** and **Duplicate** open a form: the name, the steps (add, remove, move up and down, and **Wait for me** to make one a gate; in **Simple**, **Add step** searches your saved prompts and the slash commands and skills of the loop's folder, and each step shows as a card, while **Advanced** is the text of every step, for typing one or changing what was picked; a new loop opens in Simple, a loop with typed steps in Advanced), when it starts on its own (only when started, every so many minutes, hours or days, or at set times on chosen days), which [pull request events](#starting-a-loop-for-pull-requests) start it, the workspace its runs go to, the folder a workspace made for it starts in, and **New conversation each run**. What would keep the helper from reading the loop is listed under the form, and **Save** stays off until there is nothing.
 - **Delete** asks for a second press.
 - **Forget handled posts**, on a Teams watcher, has it act again on posts it has already handled.
 
@@ -87,6 +87,26 @@ A loop can also start on its own. Give it a `schedule`, and say where its runs g
 A started run goes as any run does: its steps are sent, and it stops at its first gate for you. The helper starts the workspace's Claude itself, so a run goes ahead with Chrome closed; the workspace appears in the list, and opening it, from the list or from the Loops view, adds it to the window you are in as a tab group and shows what happened. No window is opened for you.
 
 At most [`maxLoopRuns`](configuration.md) runs (3 unless set) have Claude working at once. A run waiting at a gate or paused does not count. A trigger past the cap waits for one to finish, and `cw loops` lists what is waiting along with when each scheduled loop starts next. A loop whose workspace is still on its last run is skipped, not queued. An interval counts from the last start, and its first start is one interval after the schedule is added. A time of day that passes while the helper is not running (the Mac asleep or off) still runs on waking if it is under an hour late; later than that, it waits for the next time. Waiting triggers are not kept across a helper restart.
+
+### Starting a loop for pull requests
+
+A loop can also start on its own when the review list (polled every 5 minutes) finds a pull request event. Give it `on`:
+
+```json
+{
+  "name": "PR review",
+  "steps": ["/code-review PR-URL", "draft an approving review", { "prompt": "post it", "gate": true }],
+  "on": [{ "event": "review-requested", "repos": ["acme/app", "acme/web"] }]
+}
+```
+
+- `review-requested`: a PR in one of the repos asks for your review, by name or through a team. Drafts are left out.
+- `new-pr`: a new PR opens in one of the repos, which must also be in [`watchRepos`](configuration.md), since that is what finds it. Drafts and your own PRs are left out.
+- `ci-failed`: the checks fail on one of your own PRs in one of the repos, drafts included, once for each commit you push.
+
+Each run goes as `cw trigger --pr` would: in a workspace of its own named for the PR, in the folder [`repoDirs`](configuration.md) maps its repo to, with `PR-URL` and `PROJ-XXX` filled in, waiting for a free slot under `maxLoopRuns`. So a repo needs a folder in `repoDirs` to be watched, and a loop with `on` cannot have a `workspace` of its own. Each event fires once for each PR, kept in `seen.json` across a restart, so a PR that came in while the helper was stopped or the Mac asleep starts on the next poll. Nothing starts for what is already open when a trigger is added (or its loop renamed), and nothing starts for a PR that already has a workspace. A loop turned off starts nothing, and does not make up what it missed when turned on again. Every start and skip is written to the helper's log.
+
+Set them in the loop's form, under **Starts for pull requests** (a box for each event, with the repos it watches; the form lists the repos that have a folder), and the card says what starts the loop. A run started for you goes on to its first gate on its own, so put a gate before anything you would not want done unread, like posting a review. A run waiting for a free slot is lost if the helper restarts, as one `cw trigger` queued is, and it is not started again.
 
 ### Watching a Teams chat or channel
 

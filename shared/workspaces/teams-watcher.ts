@@ -1,5 +1,5 @@
 // Used by the extension bundle — keep this free of Node imports.
-import { draftProblems, type LoopDraft } from './loop-draft';
+import { draftProblems, emptyDraft, type LoopDraft } from './loop-draft';
 import { MIN_EVERY_MINUTES } from './schedule';
 
 /** The Microsoft 365 connector's message search, which reads channels without the admin consent its channel tools need. */
@@ -86,6 +86,7 @@ export function watcherLoop(draft: WatcherDraft): LoopDraft {
     cwd: draft.cwd.trim(),
     fresh: true,
     enabled: true,
+    triggers: emptyDraft().triggers,
   };
 }
 
