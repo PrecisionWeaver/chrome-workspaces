@@ -1,0 +1,64 @@
+import type { WaitingOn, WorkspaceStatus } from '../../../shared/protocol/workspace';
+import { describeRunWait, type LoopRun } from '../../../shared/workspaces/loops';
+import type { WorkspaceSession } from '../claude/session-status';
+
+export interface RunStatusOptions {
+  /** What the hooks last reported for a workspace's claude. */
+  session: (id: string) => WorkspaceSession | undefined;
+  /** The workspace's loop run, if one is under way. */
+  run: (id: string) => LoopRun | undefined;
+  workspaceIds: () => string[];
+}
+
+export interface RunStatus {
+  /** Notes that a loop is starting the workspace's claude again in a new conversation. */
+  markRestarting(id: string): void;
+  /** The status the hooks report, as the loop engine and scheduler read it. */
+  hookStatus(id: string): WorkspaceStatus;
+  /** What an idle workspace's loop waits on the person for: a gate to send, or a paused run to resume. */
+  loopWait(id: string): WaitingOn | null;
+  /** Each workspace's status, a loop waiting on the person reading as needing input. */
+  statuses(): Record<string, WorkspaceStatus>;
+  /** What each workspace waiting on the person waits for: claude's own question first, else its loop. */
+  waiting(): Record<string, WaitingOn>;
+}
+
+/**
+ * The status of workspaces as loops see it, and as everything else does while a loop waits on the person: the list,
+ * the badge, notifications and `wait` all read a gate or a paused run as needing input.
+ */
+export function createRunStatus({ session, run, workspaceIds }: RunStatusOptions): RunStatus {
+  // Workspaces whose claude a loop started again in a new conversation, with the conversation they were on.
+  const restarting = new Map<string, string | null>();
+
+  function loopWait(id: string): WaitingOn | null {
+    const current = session(id)?.status === 'idle' ? run(id) : undefined;
+    const message = current ? describeRunWait(current) : null;
+    return current && message ? { type: current.state === 'gate' ? 'loop_gate' : 'loop_paused', message } : null;
+  }
+
+  return {
+    markRestarting(id) {
+      restarting.set(id, session(id)?.claudeSessionId ?? null);
+    },
+    // Until a restarted workspace's new conversation reports, the old one's status is not its own: an old idle would
+    // have a loop type into a claude still starting.
+    hookStatus(id) {
+      const current = session(id);
+      if (restarting.has(id)) {
+        if ((current?.claudeSessionId ?? null) === restarting.get(id)) return null;
+        restarting.delete(id);
+      }
+      return current?.status ?? null;
+    },
+    loopWait,
+    statuses: () => Object.fromEntries(workspaceIds().map((id) => [id, loopWait(id) ? 'needs_input' : (session(id)?.status ?? null)])),
+    waiting: () =>
+      Object.fromEntries(
+        workspaceIds().flatMap((id) => {
+          const on = session(id)?.waiting ?? loopWait(id);
+          return on ? [[id, on]] : [];
+        }),
+      ),
+  };
+}
