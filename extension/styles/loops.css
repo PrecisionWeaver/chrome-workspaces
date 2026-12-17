@@ -115,17 +115,10 @@
   overflow-y: auto;
 }
 
-/* Where the file is, and the less used way to make a loop, under the last card. */
+/* Where the file is, under the last card. */
 .loops-foot {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding-top: 4px;
-}
-
-.loops-foot .settings-note {
   margin: 0;
+  padding-top: 4px;
 }
 
 /* The search and the tabs that narrow the list to a kind of loop: the workspace filter's box, the prompt picker's tabs. */
@@ -569,9 +562,17 @@
   box-shadow: 0 0 0 2px var(--list-bg);
 }
 
-/* New loop and refresh sit at the far end of the bar; New loop is the view's main action, coloured as New workspace's Create. */
-#loops-new {
+/* Watcher, New loop and refresh sit at the far end of the bar; New loop is the view's main action, coloured as New workspace's Create. Both are a little narrower than other bar buttons so the bar fits the side panel. */
+#loops-new-watcher {
   margin-left: auto;
+}
+
+#loops-new-watcher,
+#loops-new {
+  padding: 6px 12px;
+}
+
+#loops-new {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
@@ -581,7 +582,7 @@
   filter: brightness(1.08);
 }
 
-#loops-new[hidden] + #loops-refresh {
+#loops-new-watcher[hidden] ~ #loops-refresh {
   margin-left: auto;
 }
 
