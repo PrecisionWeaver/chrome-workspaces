@@ -113,7 +113,7 @@ export class Session {
 
 // If the helper was started from inside a Claude Code session, its markers would make
 // every `claude` in our shells think it is that session's child (transcripts off, etc).
-function inheritedEnv(): Record<string, string> {
+export function inheritedEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value === undefined || key === 'CLAUDECODE' || key.startsWith('CLAUDE_')) continue;

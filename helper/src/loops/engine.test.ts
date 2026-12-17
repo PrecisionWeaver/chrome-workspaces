@@ -6,7 +6,7 @@ import type { WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { ActivityItem, ActivityTurn } from '../../../shared/sessions/activity';
 import type { Loop } from '../../../shared/workspaces/loops';
 import { waitFor } from '../../testing/wait-for';
-import { LoopEngine } from './engine';
+import { LoopEngine, type LoopEngineOptions } from './engine';
 
 const WS = 'ws-0123abcd';
 const PR = 'https://github.com/acme/app/pull/7';
@@ -44,7 +44,11 @@ afterEach(() => {
   for (const engine of engines.splice(0)) engine.close();
 });
 
-function world(loops: Loop[] = [REVIEW], file = join(mkdtempSync(join(tmpdir(), 'cw-engine-')), 'loop-runs.json')): World {
+function world(
+  loops: Loop[] = [REVIEW],
+  file = join(mkdtempSync(join(tmpdir(), 'cw-engine-')), 'loop-runs.json'),
+  extra: Partial<LoopEngineOptions> = {},
+): World {
   const w: World = {
     file,
     written: [],
@@ -82,6 +86,7 @@ function world(loops: Loop[] = [REVIEW], file = join(mkdtempSync(join(tmpdir(), 
     settleMs: 5,
     submitDelayMs: 0,
     now: () => w.clock,
+    ...extra,
   });
   engines.push(w.engine);
   return w;
@@ -326,5 +331,124 @@ describe('LoopEngine: when a loop last ran', () => {
     planned.commit(WS);
     expect(starts).toEqual([['Watch', '2026-12-10T10:00:00.000Z']]);
     expect(engine.get(WS)?.steps[1].prompt).toBe('and LAST-RUNS stays');
+  });
+});
+
+describe('a step that repeats until its check passes', () => {
+  const FIX: Loop = {
+    name: 'Fix CI',
+    steps: [
+      { prompt: 'fix the failing tests', gate: false, until: { command: 'npm test' }, rounds: 3 },
+      { prompt: 'push it', gate: true },
+    ],
+  };
+  const RETRY = (failure: string) => `fix the failing tests\n\nThe check did not pass. ${failure}`;
+
+  /** A world whose check command answers when the test says. */
+  function checked(loops: Loop[] = [FIX], file?: string, reply: string | null = null) {
+    const commands: string[] = [];
+    const answers: ((result: { ok: boolean; output: string }) => void)[] = [];
+    const w = world(loops, file, {
+      runCommand: (id, command) => {
+        commands.push(`${id} ${command}`);
+        return new Promise((resolve) => answers.push(resolve));
+      },
+      reply: () => reply,
+    });
+    return { w, commands, answer: (ok: boolean, output = '') => answers.shift()!({ ok, output }) };
+  }
+
+  it('runs the check once the step is answered, and moves on to the next step when it passes', async () => {
+    const { w, commands, answer } = checked();
+    w.engine.start(WS, 'fix ci');
+    w.settle();
+    await waitFor(() => w.written.length === 2);
+    w.answer('fix the failing tests');
+    w.settle();
+    expect(commands).toEqual([`${WS} npm test`]);
+    expect(w.engine.get(WS)?.state).toBe('checking');
+    // Nothing goes while it checks.
+    w.settle();
+    expect(commands).toHaveLength(1);
+    answer(true);
+    // Claude has been idle for the settling time already, so the gate step goes straight away.
+    await waitFor(() => w.written.at(-1) === PASTE('push it'));
+    expect(w.engine.get(WS)).toMatchObject({ sent: 2, state: 'gate' });
+    expect(w.engine.get(WS)).not.toHaveProperty('round');
+  });
+
+  it('sends the step again with what failed, and stops at a gate when its rounds are used up', async () => {
+    const { w, answer } = checked();
+    w.engine.start(WS, 'fix ci');
+    w.settle();
+    await waitFor(() => w.written.length === 2);
+    w.answer('fix the failing tests');
+    w.settle();
+    answer(false, '`npm test` exited 1:\nFAIL app');
+    await waitFor(() => w.written.length === 4);
+    expect(w.written.slice(2)).toEqual([PASTE(RETRY('`npm test` exited 1:\nFAIL app')), '\r']);
+    expect(w.engine.get(WS)).toMatchObject({ state: 'running', round: 2 });
+    // The retry's own text is the loop's, so answering it does not pause the run.
+    w.answer(RETRY('`npm test` exited 1:\nFAIL app').replace(/\s+/g, ' '));
+    w.settle();
+    answer(false, 'still failing');
+    // The last round is pasted and left for the person.
+    await waitFor(() => w.engine.get(WS)?.state === 'gate');
+    expect(w.written.at(-1)).toBe(PASTE(RETRY('still failing')));
+    expect(w.engine.get(WS)).toMatchObject({ round: 3, limited: true });
+  });
+
+  it('checks Claude’s reply for the word, without running anything', async () => {
+    const loops: Loop[] = [{ name: 'Fix CI', steps: [{ prompt: 'tidy up', gate: false, until: { reply: 'DONE' }, rounds: 2 }] }];
+    const { w, commands } = checked(loops, undefined, 'All tidied. DONE');
+    w.engine.start(WS, 'fix ci');
+    w.settle();
+    await waitFor(() => w.written.length === 2);
+    w.answer('tidy up');
+    w.settle();
+    await waitFor(() => w.engine.get(WS) === undefined);
+    expect(commands).toEqual([]);
+    expect(w.ended).toEqual([expect.stringContaining('finished')]);
+  });
+
+  it('sends the step again when Claude’s reply lacks the word', async () => {
+    const loops: Loop[] = [{ name: 'Fix CI', steps: [{ prompt: 'tidy up', gate: false, until: { reply: 'DONE' }, rounds: 3 }] }];
+    const { w } = checked(loops, undefined, 'Most of it is tidy.');
+    w.engine.start(WS, 'fix ci');
+    w.settle();
+    await waitFor(() => w.written.length === 2);
+    w.answer('tidy up');
+    w.settle();
+    await waitFor(() => w.written.length === 4);
+    expect(w.written[2]).toBe(PASTE('tidy up\n\nThe check did not pass. Your last reply did not include "DONE".'));
+  });
+
+  it('drops a check’s answer for a run that was stopped while it ran', async () => {
+    const { w, answer } = checked();
+    w.engine.start(WS, 'fix ci');
+    w.settle();
+    await waitFor(() => w.written.length === 2);
+    w.answer('fix the failing tests');
+    w.settle();
+    w.engine.stop(WS);
+    answer(false, 'nope');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(w.written).toHaveLength(2);
+    expect(w.engine.get(WS)).toBeUndefined();
+  });
+
+  it('checks again after a restart that came while a check ran', async () => {
+    const first = checked();
+    first.w.engine.start(WS, 'fix ci');
+    first.w.settle();
+    await waitFor(() => first.w.written.length === 2);
+    first.w.answer('fix the failing tests');
+    first.w.settle();
+    expect(first.w.engine.get(WS)?.state).toBe('checking');
+    const second = checked([FIX], first.w.file);
+    expect(second.w.engine.get(WS)?.state).toBe('running');
+    second.w.turns = first.w.turns;
+    second.w.settle();
+    expect(second.commands).toEqual([`${WS} npm test`]);
   });
 });

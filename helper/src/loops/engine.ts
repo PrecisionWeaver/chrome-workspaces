@@ -3,7 +3,21 @@ import { errorMessage } from '../../../shared/protocol/errors';
 import type { Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { ActivityItem } from '../../../shared/sessions/activity';
 import type { LoopRunOutcome } from '../../../shared/workspaces/loop-history';
-import { delivered, findLoop, isLoopRun, type Loop, type LoopRun, newRun, nextAction, turnPrompts } from '../../../shared/workspaces/loops';
+import {
+  delivered,
+  findLoop,
+  isLoopRun,
+  type Loop,
+  type LoopRun,
+  newRun,
+  nextAction,
+  passed,
+  retried,
+  type StepCheck,
+  turnPrompts,
+  wantsCheck,
+} from '../../../shared/workspaces/loops';
+import type { CheckResult } from './check-command';
 import type { PromptValues } from '../../../shared/workspaces/prompts';
 import { asPaste } from '../pty/paste';
 
@@ -50,6 +64,10 @@ export interface LoopEngineOptions {
   onStart?: (name: string, at: string) => void;
   /** Told when a run ends, before it is dropped, so it can be kept in the loop's history. */
   onEnd?: (id: string, run: LoopRun, outcome: LoopRunOutcome) => void;
+  /** Runs a repeating step's check command for a workspace, in the folder its claude is in. */
+  runCommand?: (id: string, command: string) => Promise<CheckResult>;
+  /** Claude's newest reply in the workspace since `since` (ISO 8601), for a check on a word in it; null when there is none. */
+  reply?: (id: string, since: string) => string | null;
   /** How long claude must stay idle before the next step goes. */
   settleMs?: number;
   /** How long after pasting a step Enter is pressed. */
@@ -198,7 +216,13 @@ export class LoopEngine implements LoopService {
       if (!this.timers.has(id)) this.lookIn(id, this.settleMs - (now - since));
       return;
     }
-    switch (nextAction(run, true, turnPrompts(this.options.activity(id) ?? [], run.sentAt))) {
+    const action = nextAction(run, true, turnPrompts(this.options.activity(id) ?? [], run.sentAt));
+    // A repeating step's turn is over: it moves on only once its check passes.
+    if ((action === 'deliver' || action === 'finish') && wantsCheck(run)) {
+      this.verify(id, run);
+      return;
+    }
+    switch (action) {
       case 'deliver':
         this.deliver(id, run);
         break;
@@ -225,6 +249,60 @@ export class LoopEngine implements LoopService {
     // The next step waits for claude to be idle afresh.
     this.unsettle(id);
     this.set(id, delivered(run, at));
+  }
+
+  /** Checks the step in hand; the run waits as `checking` until the answer, which is dropped if the run changed meanwhile. */
+  private verify(id: string, run: LoopRun): void {
+    const checking: LoopRun = { ...run, state: 'checking' };
+    this.unsettle(id);
+    this.set(id, checking);
+    this.log(`${run.loop} checking step ${run.sent} of ${run.steps.length} in ${id}`);
+    void this.evaluate(id, run.steps[run.sent - 1].until as StepCheck, run.sentAt).then((result) => {
+      if (this.active.get(id) !== checking) return;
+      if (result.ok) {
+        const next = passed(run, this.stamp());
+        this.log(`${run.loop} step ${run.sent} passed its check in ${id}`);
+        if (!next) {
+          this.log(`${run.loop} finished in ${id}`);
+          this.end(id, run, 'finished');
+          return;
+        }
+        this.set(id, next);
+        this.look(id);
+        return;
+      }
+      this.retry(id, run, result.output);
+    });
+  }
+
+  /** Whether a step's check passes: the word in Claude's reply since the round went, then the command. */
+  private async evaluate(id: string, check: StepCheck, since: string): Promise<CheckResult> {
+    if (check.reply && !(this.options.reply?.(id, since) ?? '').includes(check.reply))
+      return { ok: false, output: `Your last reply did not include "${check.reply}".` };
+    if (!check.command) return { ok: true, output: '' };
+    if (!this.options.runCommand) return { ok: false, output: `\`${check.command}\` could not be run here.` };
+    try {
+      return await this.options.runCommand(id, check.command);
+    } catch (error) {
+      return { ok: false, output: `could not run \`${check.command}\`: ${errorMessage(error)}` };
+    }
+  }
+
+  /** Hands the failed step over again with what failed; on its last round it is pasted and left as a gate. */
+  private retry(id: string, run: LoopRun, failure: string): void {
+    const terminal = this.options.terminal(id);
+    // With no terminal to type into, the run waits as it was, and is checked again once its claude is idle.
+    if (!terminal || terminal.exited) {
+      this.set(id, run);
+      return;
+    }
+    const next = retried(run, failure, this.stamp());
+    this.type(terminal, next.sentPrompt as string, next.state !== 'gate');
+    this.log(
+      `${run.loop} step ${run.sent} failed its check in ${id}; ${next.state === 'gate' ? `left for you after ${next.round} rounds` : `round ${next.round} sent`}`,
+    );
+    this.unsettle(id);
+    this.set(id, next);
   }
 
   /** Pastes text, and presses Enter after it when it is to be sent. */
@@ -283,7 +361,12 @@ export class LoopEngine implements LoopService {
     try {
       const { runs } = JSON.parse(readFileSync(this.options.file, 'utf8')) as { runs?: unknown };
       if (typeof runs !== 'object' || runs === null) return {};
-      return Object.fromEntries(Object.entries(runs).filter((entry): entry is [string, LoopRun] => isLoopRun(entry[1])));
+      return Object.fromEntries(
+        Object.entries(runs)
+          .filter((entry): entry is [string, LoopRun] => isLoopRun(entry[1]))
+          // A check the helper stopped in the middle of is made again, once claude is next idle.
+          .map(([id, run]) => [id, run.state === 'checking' ? { ...run, state: 'running' as const } : run]),
+      );
     } catch (error) {
       this.log(`could not read ${this.options.file}: ${errorMessage(error)}`);
       return {};

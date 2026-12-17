@@ -10,7 +10,22 @@ import { describeSchedule, type LoopSchedule, parseSchedule } from './schedule';
 export interface LoopStep {
   prompt: string;
   gate: boolean;
+  /** What must pass before the run moves on: a command's exit code, a word in Claude's reply, or both. Never on a gate. */
+  until?: StepCheck;
+  /** How many times the step may be sent before the run stops for the person; set whenever `until` is. */
+  rounds?: number;
 }
+
+/** A repeating step's check: `command` exits 0 in the workspace's folder, and `reply` is in Claude's last reply. */
+export interface StepCheck {
+  command?: string;
+  reply?: string;
+}
+
+export const DEFAULT_ROUNDS = 5;
+export const MAX_ROUNDS = 20;
+export const MAX_CHECK_COMMAND = 500;
+export const MAX_CHECK_REPLY = 100;
 
 /** A named sequence of messages, each sent to a workspace's claude once the one before it has been answered. */
 export interface Loop {
@@ -49,7 +64,27 @@ function parseStep(raw: unknown): LoopStep | null {
   // A step with nothing to decide can be written as its text alone.
   const prompt = typeof raw === 'string' ? raw : typeof raw === 'object' && raw !== null ? (raw as { prompt?: unknown }).prompt : undefined;
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > MAX_PROMPT_LENGTH) return null;
-  return { prompt: prompt.trim(), gate: typeof raw === 'object' && raw !== null && (raw as { gate?: unknown }).gate === true };
+  const gate = typeof raw === 'object' && raw !== null && (raw as { gate?: unknown }).gate === true;
+  const { until, rounds } = typeof raw === 'object' && raw !== null ? (raw as { until?: unknown; rounds?: unknown }) : {};
+  if (until === undefined) return { prompt: prompt.trim(), gate };
+  // A gate is the person's to send; a step that repeats is sent for them.
+  const check = parseCheck(until);
+  if (gate || !check) return null;
+  const count = rounds === undefined ? DEFAULT_ROUNDS : rounds;
+  if (!Number.isInteger(count) || (count as number) < 1 || (count as number) > MAX_ROUNDS) return null;
+  return { prompt: prompt.trim(), gate, until: check, rounds: count as number };
+}
+
+/** A step's `until`: a command, a word, or both; null when neither is there or one cannot be read. */
+function parseCheck(raw: unknown): StepCheck | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { command, reply } = raw as { command?: unknown; reply?: unknown };
+  const text = (value: unknown, max: number): string | null | undefined =>
+    value === undefined ? undefined : typeof value === 'string' && value.trim() && value.trim().length <= max ? value.trim() : null;
+  const cmd = text(command, MAX_CHECK_COMMAND);
+  const word = text(reply, MAX_CHECK_REPLY);
+  if (cmd === null || word === null || (cmd === undefined && word === undefined)) return null;
+  return { ...(cmd ? { command: cmd } : {}), ...(word ? { reply: word } : {}) };
 }
 
 /**
@@ -114,9 +149,10 @@ export const findLoop = (loops: readonly Loop[], name: string): Loop | undefined
  * - `ready`: the next step goes to the terminal as soon as claude is idle;
  * - `running`: the last step was sent, and claude has yet to finish answering it;
  * - `gate`: the last step was pasted, and waits for the person to send it;
- * - `paused`: the person sent a message of their own, so nothing more is sent until they resume.
+ * - `paused`: the person sent a message of their own, so nothing more is sent until they resume;
+ * - `checking`: a repeating step's turn is over, and the helper is seeing whether its check passes.
  */
-export type LoopRunState = 'ready' | 'running' | 'gate' | 'paused';
+export type LoopRunState = 'ready' | 'running' | 'gate' | 'paused' | 'checking';
 
 /** One loop running in one workspace. The steps are a copy taken at the start, placeholders filled, so an edit to the file does not change a run under way. */
 export interface LoopRun {
@@ -129,6 +165,12 @@ export interface LoopRun {
   sentAt: string;
   /** When the run started (ISO 8601); missing on a run saved before it was kept. */
   startedAt?: string;
+  /** How many times the step in hand has been handed over, when more than once. */
+  round?: number;
+  /** What was handed over for the step in hand, when not its own text: a retry carries what failed. */
+  sentPrompt?: string;
+  /** The step in hand has used its rounds without passing; it waits at a gate for the person. */
+  limited?: true;
 }
 
 /** Fills a standalone `LAST-RUN` with when the loop last started (ISO 8601), so a step can ask only about what is new since. */
@@ -143,7 +185,7 @@ export function fillLastRun(text: string, lastRun: string | null): string {
 export function newRun(loop: Loop, values: PromptValues, now: string, firstSent: boolean, lastRun: string | null = null): LoopRun {
   return {
     loop: loop.name,
-    steps: loop.steps.map((step) => ({ prompt: fillLastRun(fillPrompt(step.prompt, values), lastRun), gate: step.gate })),
+    steps: loop.steps.map((step) => ({ ...step, prompt: fillLastRun(fillPrompt(step.prompt, values), lastRun) })),
     sent: firstSent ? 1 : 0,
     state: firstSent ? 'running' : 'ready',
     sentAt: now,
@@ -166,9 +208,12 @@ export function isLoopRun(value: unknown): value is LoopRun {
     Number.isInteger(run.sent) &&
     (run.sent as number) >= 0 &&
     (run.sent as number) <= run.steps.length &&
-    ['ready', 'running', 'gate', 'paused'].includes(run.state as string) &&
-    // Running or at a gate means a step went, and the next look reads that step.
-    (run.sent !== 0 || (run.state !== 'running' && run.state !== 'gate'))
+    ['ready', 'running', 'gate', 'paused', 'checking'].includes(run.state as string) &&
+    // Running, at a gate or being checked means a step went, and the next look reads that step.
+    (run.sent !== 0 || run.state === 'ready' || run.state === 'paused') &&
+    (run.round === undefined || (Number.isInteger(run.round) && (run.round as number) >= 1)) &&
+    (run.sentPrompt === undefined || typeof run.sentPrompt === 'string') &&
+    (run.limited === undefined || run.limited === true)
   );
 }
 
@@ -190,24 +235,57 @@ export type LoopAction = 'none' | 'deliver' | 'pause' | 'finish';
  * by design, edited or not, and stands for the step.
  */
 export function nextAction(run: LoopRun, idle: boolean, prompts: readonly string[]): LoopAction {
-  if (!idle || run.state === 'paused') return 'none';
+  if (!idle || run.state === 'paused' || run.state === 'checking') return 'none';
   const more = run.sent < run.steps.length;
   if (run.state === 'ready') return more ? 'deliver' : 'finish';
   if (prompts.length === 0) return 'none';
-  const own = run.state === 'gate' ? prompts[0] : oneLine(run.steps[run.sent - 1].prompt);
+  const own = run.state === 'gate' ? prompts[0] : oneLine(run.sentPrompt ?? run.steps[run.sent - 1].prompt);
   // An unread prompt cannot be told apart, and is taken to be the step's.
   if (prompts.some((prompt) => prompt !== '' && own !== '' && prompt !== own)) return 'pause';
   return more ? 'deliver' : 'finish';
 }
 
-/** The run once its next step has been handed to the terminal. */
+/** The run once its next step has been handed to the terminal; that step's rounds start afresh. */
 export function delivered(run: LoopRun, now: string): LoopRun {
-  return { ...run, sent: run.sent + 1, state: run.steps[run.sent].gate ? 'gate' : 'running', sentAt: now };
+  const { round: _round, sentPrompt: _sent, limited: _limited, ...rest } = run;
+  return { ...rest, sent: run.sent + 1, state: run.steps[run.sent].gate ? 'gate' : 'running', sentAt: now };
+}
+
+/** Whether a run whose step's turn is over must check that step before it moves on. */
+export function wantsCheck(run: LoopRun): boolean {
+  return (run.state === 'running' || run.state === 'gate') && run.sent > 0 && run.steps[run.sent - 1].until !== undefined;
+}
+
+/** The run once its step's check has passed: ready for the next step, or null when that was the last. */
+export function passed(run: LoopRun, now: string): LoopRun | null {
+  if (run.sent >= run.steps.length) return null;
+  const { round: _round, sentPrompt: _sent, limited: _limited, ...rest } = run;
+  return { ...rest, state: 'ready', sentAt: now };
+}
+
+/**
+ * The run once its step has failed its check and is handed over again, with what failed after the step's text. On its
+ * last round it is pasted and left as a gate, so the person decides whether it gets another.
+ */
+export function retried(run: LoopRun, failure: string, now: string): LoopRun {
+  const step = run.steps[run.sent - 1];
+  const round = (run.round ?? 1) + 1;
+  const last = round >= (step.rounds ?? DEFAULT_ROUNDS);
+  return {
+    ...run,
+    state: last ? 'gate' : 'running',
+    round,
+    sentPrompt: `${step.prompt}\n\nThe check did not pass. ${failure}`,
+    sentAt: now,
+    ...(last ? { limited: true as const } : {}),
+  };
 }
 
 /** What a run that waits on the person is waiting for, in a sentence; null for one that is not waiting on them. */
 export function describeRunWait(run: LoopRun): string | null {
   const place = `step ${run.sent} of ${run.steps.length}`;
+  if (run.state === 'gate' && run.limited)
+    return `Loop "${run.loop}": ${place} has not passed its check in ${run.round} rounds. Press Enter in the terminal for one more, or stop the loop.`;
   if (run.state === 'gate')
     return `Loop "${run.loop}" is at a gate, ${place}: press Enter in the terminal to send "${oneLine(run.steps[run.sent - 1].prompt)}".`;
   if (run.state === 'paused') return `Loop "${run.loop}" paused after ${place}, because you sent a message of your own. Resume or stop it.`;
@@ -229,12 +307,22 @@ export function describeRun(run: LoopRun): string {
     case 'ready':
       return `Step ${run.sent + 1} of ${total} goes when Claude is idle`;
     case 'running':
-      return `Step ${run.sent} of ${total} is with Claude`;
+      return `Step ${run.sent} of ${total} is with Claude${run.round ? `, round ${run.round} of ${run.steps[run.sent - 1].rounds ?? DEFAULT_ROUNDS}` : ''}`;
     case 'gate':
-      return `Step ${run.sent} of ${total} is yours to send: press Enter`;
+      return run.limited
+        ? `Step ${run.sent} of ${total} has not passed its check in ${run.round} rounds: press Enter for one more`
+        : `Step ${run.sent} of ${total} is yours to send: press Enter`;
+    case 'checking':
+      return `Checking step ${run.sent} of ${total}: ${describeCheck(run.steps[run.sent - 1].until)}`;
     case 'paused':
       return `Paused after step ${run.sent} of ${total}: you sent a message of your own`;
   }
+}
+
+/** A step's check in a few words: the command, and the word its reply must hold. */
+export function describeCheck(check: StepCheck | undefined): string {
+  if (!check) return '';
+  return [check.command, check.reply ? `a reply with "${check.reply}"` : null].filter(Boolean).join(' and ');
 }
 
 /** The step a run is on, counting from 1: the one with Claude or at a gate, the next one to go, or the last sent before a pause. */
@@ -244,6 +332,6 @@ export function runStep(run: LoopRun): number {
 
 /** Each step's place in a run: behind it, the one in hand, or still to come. */
 export function stepPlaces(run: LoopRun): ('done' | 'current' | 'pending')[] {
-  const inHand = run.state === 'running' || run.state === 'gate' ? run.sent - 1 : -1;
+  const inHand = run.state === 'running' || run.state === 'gate' || run.state === 'checking' ? run.sent - 1 : -1;
   return run.steps.map((_, index) => (index === inHand ? 'current' : index < run.sent ? 'done' : 'pending'));
 }

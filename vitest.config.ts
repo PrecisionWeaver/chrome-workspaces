@@ -4,7 +4,8 @@ export default defineConfig({
   test: {
     // Tests sit beside the module they test; shared test helpers live in each root's testing/ folder.
     include: ['**/*.test.ts'],
-    exclude: ['**/node_modules/**', 'extension/dist/**'],
+    // Agent worktrees under .claude/ hold whole copies of the repo, tests included.
+    exclude: ['**/node_modules/**', 'extension/dist/**', '.claude/**'],
     pool: 'forks',
     globalSetup: ['vitest.setup.ts'],
     testTimeout: 10_000,

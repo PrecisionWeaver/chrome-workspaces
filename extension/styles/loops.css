@@ -197,6 +197,25 @@
   font-size: 11px;
 }
 
+/* A repeating step: dashed like a gate, in the accent rather than the waiting colour, since it goes on its own. */
+.loop-repeat {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px dashed var(--accent);
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.loops-step-check {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.loops-step-check input[type='number'] {
+  width: 56px;
+}
+
 .loops-queue-row {
   display: flex;
   align-items: center;

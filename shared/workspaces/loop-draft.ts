@@ -2,13 +2,13 @@
 import { MAX_PROMPT_LENGTH } from '../protocol/protocol';
 import type { LoopHistory } from './loop-history';
 import { isRepoName, type LoopTrigger, TRIGGER_EVENTS, type TriggerEvent } from './loop-triggers';
-import { type Loop, type LoopStep, MAX_CWD, MAX_LOOP_NAME, MAX_LOOP_STEPS, MAX_WORKSPACE_NAME, parseLoops } from './loops';
+import { type Loop, type LoopStep, MAX_CWD, MAX_LOOP_NAME, MAX_LOOP_STEPS, MAX_ROUNDS, MAX_WORKSPACE_NAME, parseLoops, type StepCheck } from './loops';
 import { MAX_EVERY_MINUTES, MAX_TIMES, MIN_EVERY_MINUTES, type LoopSchedule } from './schedule';
 
 /** A loop as the loops file holds it, which is what the Loops view writes. */
 export interface LoopEntry {
   name: string;
-  steps: (string | { prompt: string; gate: true })[];
+  steps: (string | { prompt: string; gate: true } | { prompt: string; until: StepCheck; rounds: number })[];
   schedule?: { every: string } | { at: string[]; days: string | string[] };
   workspace?: string;
   cwd?: string;
@@ -127,7 +127,13 @@ export function entryFromDraft(draft: LoopDraft): LoopEntry {
   const on = draft.triggers.filter((trigger) => trigger.on).map(({ event, repos }) => ({ event, repos: splitRepos(repos) }));
   return {
     name: draft.name.trim(),
-    steps: draft.steps.map((step) => (step.gate ? { prompt: step.prompt.trim(), gate: true as const } : step.prompt.trim())),
+    steps: draft.steps.map((step) => {
+      if (step.gate) return { prompt: step.prompt.trim(), gate: true as const };
+      const command = step.until?.command?.trim();
+      const reply = step.until?.reply?.trim();
+      if (!step.until) return step.prompt.trim();
+      return { prompt: step.prompt.trim(), until: { ...(command ? { command } : {}), ...(reply ? { reply } : {}) }, rounds: step.rounds ?? 5 };
+    }),
     ...(schedule.kind === 'every' ? { schedule: { every: `${schedule.amount}${schedule.unit}` } } : {}),
     ...(schedule.kind === 'at' ? { schedule: { at: schedule.times.map((time) => time.trim()), days: days(schedule.days) } } : {}),
     ...(workspace ? { workspace } : {}),
@@ -183,6 +189,11 @@ export function draftProblems(draft: LoopDraft, others: readonly string[], folde
   draft.steps.forEach((step, index) => {
     if (!step.prompt.trim()) problems.push(`Step ${index + 1} is empty.`);
     else if (step.prompt.length > MAX_PROMPT_LENGTH) problems.push(`Step ${index + 1} is longer than ${MAX_PROMPT_LENGTH} characters.`);
+    if (!step.until) return;
+    if (step.gate) problems.push(`Step ${index + 1} waits for you, so it cannot also repeat on its own.`);
+    if (!step.until.command?.trim() && !step.until.reply?.trim()) problems.push(`Step ${index + 1} repeats until… what? Give it a command, a word, or both.`);
+    const rounds = step.rounds ?? 5;
+    if (!Number.isInteger(rounds) || rounds < 1 || rounds > MAX_ROUNDS) problems.push(`Step ${index + 1} can repeat 1 to ${MAX_ROUNDS} times.`);
   });
   const { schedule } = draft;
   if (schedule.kind === 'every') {
