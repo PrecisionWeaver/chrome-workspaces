@@ -446,6 +446,90 @@ describe('dividers', () => {
   });
 });
 
+describe('dividers from the keyboard', () => {
+  const press = (bar: HTMLElement, key: string, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    bar.dispatchEvent(event);
+    return event;
+  };
+  const sizes = (layout: Layout) => (layout.root as { sizes: number[] }).sizes;
+
+  it('can be focused, and says which way it runs and how much the first pane has', async () => {
+    const { view, container } = await make();
+    view.render(three());
+    const [root, nested] = [...container.querySelectorAll<HTMLElement>('.tile-divider')];
+    expect(root.tabIndex).toBe(0);
+    expect(root.getAttribute('aria-orientation')).toBe('vertical');
+    expect(nested.getAttribute('aria-orientation')).toBe('horizontal');
+    expect(root.getAttribute('aria-valuenow')).toBe('50');
+    expect(root.getAttribute('aria-valuemin')).toBe('0');
+    expect(root.getAttribute('aria-valuemax')).toBe('100');
+    expect(root.getAttribute('aria-label')).toBeTruthy();
+  });
+
+  it('moves 5% per arrow press across a side-by-side split, keeping focus, and tells the host', async () => {
+    const { view, container, onLayout } = await make();
+    view.render(two());
+    const bar = container.querySelector('.tile-divider') as HTMLElement;
+    bar.focus();
+    expect(press(bar, 'ArrowRight').defaultPrevented).toBe(true);
+    expect(sizes(view.layout)[0]).toBeCloseTo(0.55);
+    expect(onLayout).toHaveBeenLastCalledWith(view.layout);
+    expect(bar.getAttribute('aria-valuenow')).toBe('55');
+    expect(tile(container, A).style.flex).toContain('0.55');
+    press(bar, 'ArrowLeft');
+    press(bar, 'ArrowLeft');
+    expect(sizes(view.layout)[0]).toBeCloseTo(0.45);
+    expect(document.activeElement).toBe(bar);
+    // Up and Down are for a stacked split, and modified arrows are left to Chrome and the panel.
+    onLayout.mockClear();
+    expect(press(bar, 'ArrowUp').defaultPrevented).toBe(false);
+    press(bar, 'ArrowRight', { altKey: true });
+    press(bar, 'ArrowRight', { metaKey: true });
+    expect(onLayout).not.toHaveBeenCalled();
+  });
+
+  it('moves a stacked divider with Up and Down, and Home and End take it to its limits', async () => {
+    const { view, container, onLayout } = await make();
+    view.render(split(singleLayout(A), A, B, 'bottom'));
+    const bar = container.querySelector('.tile-divider') as HTMLElement;
+    press(bar, 'ArrowDown');
+    expect(sizes(view.layout)[0]).toBeCloseTo(0.55);
+    press(bar, 'ArrowUp');
+    expect(sizes(view.layout)[0]).toBeCloseTo(0.5);
+    expect(press(bar, 'ArrowLeft').defaultPrevented).toBe(false);
+    press(bar, 'End');
+    expect(sizes(view.layout)[0]).toBeCloseTo(0.9);
+    expect(bar.getAttribute('aria-valuenow')).toBe('90');
+    // At the limit a press changes nothing, so nothing is reported.
+    onLayout.mockClear();
+    press(bar, 'ArrowDown');
+    expect(onLayout).not.toHaveBeenCalled();
+    press(bar, 'Home');
+    expect(sizes(view.layout)[0]).toBeCloseTo(0.1);
+  });
+
+  it('moves a nested divider in its own split, measured against the pair either side of it', async () => {
+    const { view, container } = await make();
+    view.render(three());
+    const nested = container.querySelectorAll<HTMLElement>('.tile-divider')[1];
+    press(nested, 'ArrowDown');
+    const column = (view.layout.root as { children: Layout['root'][] }).children[1] as { sizes: number[] };
+    expect(column.sizes[0]).toBeCloseTo(0.55);
+    expect(sizes(view.layout)[0]).toBeCloseTo(0.5);
+    expect(nested.getAttribute('aria-valuenow')).toBe('55');
+  });
+
+  it('keeps focus on the divider when the panes are drawn again around it', async () => {
+    const { view, container } = await make();
+    view.render(two());
+    (container.querySelector('.tile-divider') as HTMLElement).focus();
+    view.render(three());
+    const root = container.querySelector(':scope > .tile-split > .tile-divider') as HTMLElement;
+    expect(document.activeElement).toBe(root);
+  });
+});
+
 describe('dragging panes and workspaces', () => {
   const setup = async (overrides: Record<string, unknown> = {}) => {
     const made = await make(overrides);

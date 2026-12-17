@@ -119,6 +119,12 @@
   background: var(--accent-soft);
 }
 
+/* Filled rather than outlined: base.css's outline would be clipped by the panes either side of a 5px bar. */
+.tile-divider:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+
 /* Where a dragged pane or workspace would land: the half of the pane nearest the edge it is over. */
 .tile-drop {
   position: absolute;
