@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { tailLines } from './tail';
+import { tailLines, tailLinesAsync } from './tail';
 
 const file = (content: string): string => {
   const path = join(mkdtempSync(join(tmpdir(), 'cw-tail-')), 'log.jsonl');
@@ -31,5 +31,14 @@ describe('tailLines', () => {
 
   it('returns null for a file that cannot be read', () => {
     expect(tailLines(join(tmpdir(), 'cw-tail-missing', 'nope.jsonl'), 1024)).toBeNull();
+  });
+});
+
+describe('tailLinesAsync', () => {
+  it('reads the end of a file as tailLines does, without blocking, and null for one it cannot read', async () => {
+    const path = file('one\ntwo\nthree\n');
+    expect(await tailLinesAsync(path, 1024)).toEqual(tailLines(path, 1024));
+    expect(await tailLinesAsync(path, 8)).toEqual(tailLines(path, 8));
+    expect(await tailLinesAsync(join(tmpdir(), 'cw-no-such-file'), 10)).toBeNull();
   });
 });

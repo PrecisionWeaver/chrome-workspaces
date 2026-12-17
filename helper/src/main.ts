@@ -38,7 +38,7 @@ import { createGitService } from './git/git';
 import type { ReviewSource } from '../../shared/protocol/pull-requests';
 import { createGh, newPullRequestUrl } from './git/gh';
 import { codeModeDefault } from './claude/code-mode-default';
-import { ConversationSearch, conversationSources } from './claude/conversation-search';
+import { cachedFor, ConversationSearch, conversationSources } from './claude/conversation-search';
 import { startSession, type StartSessionDeps } from './pty/start-session';
 import { BY_HAND, LoopScheduler } from './loops/scheduler';
 import { AutoTrigger, BY_PULL_REQUEST } from './loops/auto-trigger';
@@ -213,6 +213,9 @@ setInterval(() => void admin.sample().catch((error) => console.error(`sample fai
 
 const history = new HistoryStore(join(DATA_DIR, 'history.json'));
 const conversationSearch = new ConversationSearch();
+// Working out every workspace's transcripts reads the sessions folder; typing a query asks again on each pause, so the
+// list is kept a little while (a conversation started meanwhile shows within that).
+const searchSources = cachedFor(() => conversationSources(SESSIONS_DIR, store.list(), history.list()), 15_000);
 // Workspaces an older version had archived are history now.
 store.moveArchived((ws) => history.record(ws, ws.resume));
 const branchPr = (cwd: string) => gh(GH_BRANCH_PR, { cwd, stderrAs: 'message' });
@@ -311,7 +314,7 @@ const control = new ControlHub({
   codeModeDefault: () => codeModeDefault(join(homedir(), '.claude', 'settings.json')),
   workingDir,
   activity: activityOf,
-  searchConversations: (query) => conversationSearch.search(query, conversationSources(SESSIONS_DIR, store.list(), history.list())),
+  searchConversations: (query) => conversationSearch.search(query, searchSources()),
 });
 reviews.onChange(() => control.broadcastState());
 // An archived workspace takes its run with it.
