@@ -3,7 +3,6 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PLAN_USAGE_FILE } from '../../shared/usage/plan-usage';
-import type { WaitingOn, WorkspaceStatus } from '../../shared/protocol/workspace';
 import { SAMPLE_INTERVAL_MS } from './store/resource-history';
 import { activityFile, readActivity } from './claude/activity';
 import { createAdmin } from './admin/admin';
@@ -31,9 +30,9 @@ import { readSlashCommands } from './claude/slash-commands';
 import { readTemplatesFile } from './store/templates-file';
 import { readLoopsFile } from './store/loops-file';
 import { LoopEngine } from './loops/engine';
+import { createRunStatus } from './loops/run-status';
 import { LoopHistoryStore } from './loops/history-store';
 import { trimReply } from '../../shared/workspaces/loop-history';
-import { describeRunWait } from '../../shared/workspaces/loops';
 import { createGitService } from './git/git';
 import { createGh, newPullRequestUrl } from './git/gh';
 import { codeModeDefault } from './claude/code-mode-default';
@@ -94,20 +93,13 @@ const auth = { token: loadOrCreateToken(DATA_DIR), allowedOrigins: [`chrome-exte
 
 const readSessions = (): Map<string, WorkspaceSession> => readSessionStatus(SESSIONS_DIR, new Map(store.list().map((ws) => [ws.id, ws.cwd])));
 let sessionState: Map<string, WorkspaceSession> = readSessions();
-// Workspaces whose claude a loop started again in a new conversation, with the conversation they were on.
-const restarting = new Map<string, string | null>();
-/**
- * The status the hooks report for a workspace. Until a restarted workspace's new conversation reports, the old one's
- * status is not its own: an old idle would have a loop type into a claude still starting.
- */
-function hookStatus(id: string): WorkspaceStatus {
+// Status as loops read it, and a loop waiting on the person read as needing input everywhere a status is.
+const runStatus = createRunStatus({ session: (id) => sessionState.get(id), run: (id) => loops.get(id), workspaceIds: () => store.list().map((ws) => ws.id) });
+/** The events of a workspace's current conversation, folded into turns. */
+const activityOf = (id: string) => {
   const session = sessionState.get(id);
-  if (restarting.has(id)) {
-    if ((session?.claudeSessionId ?? null) === restarting.get(id)) return null;
-    restarting.delete(id);
-  }
-  return session?.status ?? null;
-}
+  return session ? readActivity(activityFile(SESSIONS_DIR, session.claudeSessionId)) : null;
+};
 // Set once the scheduler exists; the engine reports changes to it from then on.
 let scheduleRuns: LoopScheduler | undefined;
 const loopHistory = new LoopHistoryStore(join(DATA_DIR, 'loop-history.json'), console.log);
@@ -115,11 +107,8 @@ const loops = new LoopEngine({
   file: join(DATA_DIR, 'loop-runs.json'),
   loops: () => readLoopsFile(config.loopsFile),
   workspace: (id) => store.get(id),
-  status: (id) => hookStatus(id),
-  activity: (id) => {
-    const session = sessionState.get(id);
-    return session ? readActivity(activityFile(SESSIONS_DIR, session.claudeSessionId)) : null;
-  },
+  status: (id) => runStatus.hookStatus(id),
+  activity: activityOf,
   terminal: (id) => sessions.get(id),
   onChange: () => {
     control.broadcastLoops();
@@ -144,22 +133,7 @@ const loops = new LoopEngine({
   },
   log: console.log,
 });
-/** What an idle workspace's loop waits on the person for: a gate to send, or a paused run to resume. */
-const loopWait = (id: string): WaitingOn | null => {
-  const run = sessionState.get(id)?.status === 'idle' ? loops.get(id) : undefined;
-  const message = run ? describeRunWait(run) : null;
-  return run && message ? { type: run.state === 'gate' ? 'loop_gate' : 'loop_paused', message } : null;
-};
-// A loop waiting on the person reads as waiting on them everywhere a status does: the list, the badge, notifications, `wait`.
-const statuses = (): Record<string, WorkspaceStatus> =>
-  Object.fromEntries(store.list().map((ws) => [ws.id, loopWait(ws.id) ? 'needs_input' : (sessionState.get(ws.id)?.status ?? null)]));
-const waiting = (): Record<string, WaitingOn> =>
-  Object.fromEntries(
-    store.list().flatMap((ws) => {
-      const on = sessionState.get(ws.id)?.waiting ?? loopWait(ws.id);
-      return on ? [[ws.id, on]] : [];
-    }),
-  );
+const { statuses, waiting } = runStatus;
 
 const REVIEW_POLL_MS = 5 * 60_000;
 const gh = createGh(shell);
@@ -320,10 +294,7 @@ const control = new ControlHub({
   transcriptPath: (id) => sessionState.get(id)?.transcriptPath ?? null,
   codeModeDefault: () => codeModeDefault(join(homedir(), '.claude', 'settings.json')),
   workingDir,
-  activity: (id) => {
-    const session = sessionState.get(id);
-    return session ? readActivity(activityFile(SESSIONS_DIR, session.claudeSessionId)) : null;
-  },
+  activity: activityOf,
 });
 reviews.onChange(() => control.broadcastState());
 // An archived workspace takes its run with it.
@@ -385,7 +356,7 @@ const scheduler = new LoopScheduler({
   },
   launch,
   restart: (id, prompt) => {
-    restarting.set(id, sessionState.get(id)?.claudeSessionId ?? null);
+    runStatus.markRestarting(id);
     if (prompt !== null) store.setPrompt(id, prompt);
     resumeOverride.delete(id);
     freshStart.add(id);
@@ -394,7 +365,7 @@ const scheduler = new LoopScheduler({
     // A panel showing the workspace attaches to the new terminal, as it does after its own new conversation.
     control.send({ type: 'sessionReset', id });
   },
-  status: hookStatus,
+  status: runStatus.hookStatus,
   waiting: (id) => sessionState.get(id)?.waiting ?? null,
   log: console.log,
 });
