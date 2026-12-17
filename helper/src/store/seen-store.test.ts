@@ -16,6 +16,16 @@ describe('SeenStore', () => {
     expect(new SeenStore(path).mark('teams', ['a', 'b', 'c', 'd'])).toEqual(['d']);
   });
 
+  it('knows a key once it has been marked, even with nothing in it, and across a restart', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'cw-seen-')), 'seen.json');
+    const store = new SeenStore(file);
+    expect(store.has('on.new-pr.abc')).toBe(false);
+    // A first look that finds nothing still starts the key, so what comes later counts as new.
+    expect(store.mark('on.new-pr.abc', [])).toEqual([]);
+    expect(store.has('on.new-pr.abc')).toBe(true);
+    expect(new SeenStore(file).has('on.new-pr.abc')).toBe(true);
+  });
+
   it('forgets one key, kept across a restart, so its posts count as new again', () => {
     const path = file();
     const store = new SeenStore(path);

@@ -2,6 +2,7 @@
 import { MAX_PROMPT_LENGTH } from '../protocol/protocol';
 import { type ActivityItem, SYSTEM_PROMPT_LABELS } from '../sessions/activity';
 import { oneLine } from '../sessions/timeline';
+import { type LoopTrigger, parseTriggers } from './loop-triggers';
 import { fillPrompt, type PromptValues } from './prompts';
 import { describeSchedule, type LoopSchedule, parseSchedule } from './schedule';
 
@@ -23,8 +24,10 @@ export interface Loop {
   cwd?: string;
   /** Each triggered run in `workspace` starts a new conversation there, so a loop that runs often does not build one long one. */
   fresh?: true;
-  /** Turned off: neither its schedule nor `cw trigger` starts it, only a start by hand. */
+  /** Turned off: neither its schedule, its triggers nor `cw trigger` starts it, only a start by hand. */
   enabled?: false;
+  /** The pull request events that start it, each run in a workspace of its own for the PR; never with `workspace`. */
+  on?: LoopTrigger[];
 }
 
 export const MAX_LOOPS = 30;
@@ -58,7 +61,7 @@ export function parseLoops(stored: unknown): Loop[] {
   const result: Loop[] = [];
   for (const raw of stored) {
     if (typeof raw !== 'object' || raw === null) continue;
-    const { name, steps, schedule, workspace, cwd, fresh, enabled } = raw as {
+    const { name, steps, schedule, workspace, cwd, fresh, enabled, on } = raw as {
       name?: unknown;
       steps?: unknown;
       schedule?: unknown;
@@ -66,6 +69,7 @@ export function parseLoops(stored: unknown): Loop[] {
       cwd?: unknown;
       fresh?: unknown;
       enabled?: unknown;
+      on?: unknown;
     };
     if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_LOOP_NAME) continue;
     if (!Array.isArray(steps) || steps.length === 0 || steps.length > MAX_LOOP_STEPS) continue;
@@ -79,6 +83,9 @@ export function parseLoops(stored: unknown): Loop[] {
     const dir = optionalText(cwd, MAX_CWD);
     if (where === null || dir === null || (fresh !== undefined && typeof fresh !== 'boolean') || (enabled !== undefined && typeof enabled !== 'boolean'))
       continue;
+    // A run for a PR gets a workspace of its own, which a loop that names one could not give it.
+    const triggers = parseTriggers(on);
+    if (triggers === null || (triggers && where)) continue;
     result.push({
       name: name.trim(),
       steps: parsed as LoopStep[],
@@ -87,6 +94,7 @@ export function parseLoops(stored: unknown): Loop[] {
       ...(dir ? { cwd: dir } : {}),
       ...(fresh === true ? { fresh: true as const } : {}),
       ...(enabled === false ? { enabled: false as const } : {}),
+      ...(triggers ? { on: triggers } : {}),
     });
   }
   return result.slice(0, MAX_LOOPS);

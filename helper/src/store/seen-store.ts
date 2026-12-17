@@ -23,11 +23,16 @@ export class SeenStore {
     this.seen = this.load();
   }
 
-  /** The ids not seen before under `key`, in the order given, now remembered. */
+  /** Whether anything has been marked under `key` yet, even nothing: a loop trigger's first look starts its key. */
+  has(key: string): boolean {
+    return Object.hasOwn(this.seen, key);
+  }
+
+  /** The ids not seen before under `key`, in the order given, now remembered. A key marked with none is still kept. */
   mark(key: string, ids: readonly string[]): string[] {
     const known = new Set(this.seen[key] ?? []);
     const fresh = [...new Set(ids)].filter((id) => !known.has(id));
-    if (fresh.length) {
+    if (fresh.length || !this.has(key)) {
       this.seen[key] = [...(this.seen[key] ?? []), ...fresh].slice(-KEPT_PER_KEY);
       this.save();
     }
