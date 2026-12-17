@@ -234,6 +234,39 @@ export function listWorkspaceSessions(dir: string, workspaceId: string, home: st
   return sessions.sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0));
 }
 
+/**
+ * The transcripts of each workspace in `homes` (workspace id → its directory, or null to take any), newest session
+ * first, for searching what was said. The same rules as `listWorkspaceSessions` keep out sessions started elsewhere;
+ * a session whose transcript is gone is left out, and a workspace with none has no entry.
+ */
+export function workspaceTranscripts(dir: string, homes: ReadonlyMap<string, string | null>): Map<string, string[]> {
+  let names: string[];
+  try {
+    names = readdirSync(dir).filter((name) => name.endsWith('.json'));
+  } catch {
+    return new Map();
+  }
+  const found = new Map<string, { startedAt: string; path: string }[]>();
+  for (const name of names) {
+    const session = readSessionFile(join(dir, name));
+    const id = session?.cw_workspace_id;
+    if (!session || !id || !homes.has(id)) continue;
+    const home = homes.get(id);
+    if (home && session.cwd && !isInside(session.cwd, home)) continue;
+    const path = locateTranscript(session);
+    if (!path) continue;
+    found.set(id, [...(found.get(id) ?? []), { startedAt: session.started_at ?? '', path }]);
+  }
+  return new Map([...found].map(([id, list]) => [id, list.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1)).map((entry) => entry.path)]));
+}
+
+/** The transcript of one session, by its id, from its status file; null when either is gone. For an archived workspace that kept only its session. */
+export function sessionTranscript(dir: string, sessionId: string): string | null {
+  if (!SESSION_ID.test(sessionId)) return null;
+  const session = readSessionFile(join(dir, `${sessionId}.json`));
+  return session ? locateTranscript(session) : null;
+}
+
 const TRANSCRIPT_TAIL_BYTES = 256 * 1024;
 
 /** The lines at the end of a claude transcript, oldest first. Only the end is read, since transcripts grow large. */

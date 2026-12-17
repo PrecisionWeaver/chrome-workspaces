@@ -38,6 +38,7 @@ import { createGitService } from './git/git';
 import type { ReviewSource } from '../../shared/protocol/pull-requests';
 import { createGh, newPullRequestUrl } from './git/gh';
 import { codeModeDefault } from './claude/code-mode-default';
+import { ConversationSearch, conversationSources } from './claude/conversation-search';
 import { startSession, type StartSessionDeps } from './pty/start-session';
 import { BY_HAND, LoopScheduler } from './loops/scheduler';
 import { AutoTrigger, BY_PULL_REQUEST } from './loops/auto-trigger';
@@ -211,6 +212,7 @@ const admin = createAdmin({
 setInterval(() => void admin.sample().catch((error) => console.error(`sample failed: ${errorMessage(error)}`)), SAMPLE_INTERVAL_MS).unref();
 
 const history = new HistoryStore(join(DATA_DIR, 'history.json'));
+const conversationSearch = new ConversationSearch();
 // Workspaces an older version had archived are history now.
 store.moveArchived((ws) => history.record(ws, ws.resume));
 const branchPr = (cwd: string) => gh(GH_BRANCH_PR, { cwd, stderrAs: 'message' });
@@ -309,6 +311,7 @@ const control = new ControlHub({
   codeModeDefault: () => codeModeDefault(join(homedir(), '.claude', 'settings.json')),
   workingDir,
   activity: activityOf,
+  searchConversations: (query) => conversationSearch.search(query, conversationSources(SESSIONS_DIR, store.list(), history.list())),
 });
 reviews.onChange(() => control.broadcastState());
 // An archived workspace takes its run with it.

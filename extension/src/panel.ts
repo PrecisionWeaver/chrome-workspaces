@@ -16,6 +16,7 @@ import { createLoopStrip } from './loops/loop-strip';
 import { createLoopsView } from './loops/loops-view';
 import { attachFileDrop } from './create/file-drop';
 import { createSessionAttachment } from './panel/attach';
+import { createConversationSearch } from './panel/conversation-search';
 import { createMessageHandler } from './panel/messages';
 import { createNotices } from './panel/notices';
 import { attachWorkspaceDrop, createPanelTiling } from './panel/panel-tiling';
@@ -325,9 +326,18 @@ new ResizeObserver(session.fit).observe(terminalEl);
 // A pop-out can show the same session at another size; the last view in use sets the terminal's.
 window.addEventListener('focus', session.fit);
 
+// The palette is made below; its answers arrive only after it has been opened and typed in.
+const conversations = createConversationSearch({
+  send,
+  show: (query, found) => palette.showGroup('Conversations', query, found),
+  state,
+  openWorkspace,
+  restore: workspaceList.restore,
+});
+
 handleMessage = createMessageHandler({
   state,
-  views: { creator, git, files, settings, activity, workspaceList, loopsView },
+  views: { creator, git, files, settings, activity, workspaceList, loopsView, conversations },
   session,
   tiling,
   showNotice: notices.show,
@@ -358,6 +368,7 @@ const palette = createPalette(
     startReview,
   }),
   () => (tilesEl.hidden ? (terminalEl.hidden ? undefined : term.focus()) : tiling.focusTerminal()),
+  conversations.query,
 );
 // Outside the terminal the same shortcut works anywhere in the panel.
 document.addEventListener('keydown', (event) => {

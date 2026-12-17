@@ -84,6 +84,23 @@ export interface PastSession {
   codeMode: boolean | null;
 }
 
+/** A message in one of a workspace's conversations that matched a search from the command palette. */
+export interface ConversationHit {
+  /** The live workspace it was said in; null when the workspace is archived. */
+  workspaceId: string | null;
+  /** The archived workspace's history entry, for restoring it; null when the workspace is live. */
+  historyId: string | null;
+  /** The workspace's name. */
+  name: string;
+  who: 'you' | 'claude';
+  /** When it was said, ISO 8601; '' when the transcript did not record it. */
+  at: string;
+  /** A line around the match, and where the match sits in it (`start` to `end`, as for `slice`). */
+  snippet: string;
+  start: number;
+  end: number;
+}
+
 /** What a workspace at `needs_input` waits on, from claude's Notification: its type (`permission_prompt`, `idle_prompt`, ...) and its words. */
 export interface WaitingOn {
   type: string;

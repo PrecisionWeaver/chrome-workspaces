@@ -55,35 +55,76 @@ interface Block {
   input?: unknown;
 }
 
-/** The events one transcript line holds: what you said, what claude said, and each tool it called. */
-export function eventsFromLine(line: string): TimelineEvent[] {
-  // Only these carry anything the timeline shows, and most lines are neither.
-  if (!line.includes('"message"')) return [];
-  let parsed: { type?: string; timestamp?: unknown; isSidechain?: boolean; message?: { role?: string; content?: unknown } };
+interface MessageLine {
+  type?: string;
+  timestamp?: unknown;
+  message: { role?: string; content?: unknown };
+}
+
+/** A transcript line that carries a message of the main conversation (not a subagent's), or null. */
+function parseMessageLine(line: string): MessageLine | null {
+  // Only these carry a message, and most lines are not.
+  if (!line.includes('"message"')) return null;
+  let parsed: Partial<MessageLine> & { isSidechain?: boolean };
   try {
     parsed = JSON.parse(line);
   } catch {
-    return [];
+    return null;
   }
-  const { message } = parsed;
-  if (!message || parsed.isSidechain) return [];
-  const at = typeof parsed.timestamp === 'string' ? parsed.timestamp : '';
-  const events: TimelineEvent[] = [];
+  if (!parsed.message || parsed.isSidechain) return null;
+  return parsed as MessageLine;
+}
 
-  if (parsed.type === 'user' && message.role === 'user') {
-    // A plain string is something you typed; a list of blocks is usually tool results coming back.
-    const text =
-      typeof message.content === 'string'
-        ? message.content
-        : Array.isArray(message.content)
-          ? (message.content as Block[])
-              .filter((b) => b.type === 'text')
-              .map((b) => str(b.text))
-              .join(' ')
-          : '';
-    // Slash-command and hook plumbing is wrapped in tags and is not you.
-    if (text.trim() && !text.trimStart().startsWith('<')) events.push({ at, kind: 'you', tool: '', summary: oneLine(text) });
-  } else if (parsed.type === 'assistant' && Array.isArray(message.content)) {
+/** What you typed on a user line, or '' when the line is tool results coming back or slash-command and hook plumbing. */
+function typedText({ type, message }: MessageLine): string {
+  if (type !== 'user' || message.role !== 'user') return '';
+  // A plain string is something you typed; a list of blocks is usually tool results coming back.
+  const text =
+    typeof message.content === 'string'
+      ? message.content
+      : Array.isArray(message.content)
+        ? (message.content as Block[])
+            .filter((b) => b.type === 'text')
+            .map((b) => str(b.text))
+            .join(' ')
+        : '';
+  // Slash-command and hook plumbing is wrapped in tags and is not you.
+  return text.trim() && !text.trimStart().startsWith('<') ? text : '';
+}
+
+const timeOf = (parsed: MessageLine): string => (typeof parsed.timestamp === 'string' ? parsed.timestamp : '');
+
+/** A message of the conversation in words: something you typed or something claude said, whole. */
+export interface Spoken {
+  /** ISO 8601, or '' when the line carried no time. */
+  at: string;
+  who: 'you' | 'claude';
+  text: string;
+}
+
+/** What one transcript line says in words: your prompt, or each text block of claude's reply. Tool calls, their results and plumbing are left out. */
+export function spokenFromLine(line: string): Spoken[] {
+  const parsed = parseMessageLine(line);
+  if (!parsed) return [];
+  const at = timeOf(parsed);
+  const typed = typedText(parsed);
+  if (typed) return [{ at, who: 'you', text: typed }];
+  if (parsed.type !== 'assistant' || !Array.isArray(parsed.message.content)) return [];
+  return (parsed.message.content as Block[]).flatMap((block) =>
+    block.type === 'text' && str(block.text).trim() ? [{ at, who: 'claude' as const, text: str(block.text) }] : [],
+  );
+}
+
+/** The events one transcript line holds: what you said, what claude said, and each tool it called. */
+export function eventsFromLine(line: string): TimelineEvent[] {
+  const parsed = parseMessageLine(line);
+  if (!parsed) return [];
+  const { message } = parsed;
+  const at = timeOf(parsed);
+  const events: TimelineEvent[] = [];
+  const typed = typedText(parsed);
+  if (typed) events.push({ at, kind: 'you', tool: '', summary: oneLine(typed) });
+  else if (parsed.type === 'assistant' && Array.isArray(message.content)) {
     for (const block of message.content as Block[]) {
       if (block.type === 'text' && str(block.text).trim()) events.push({ at, kind: 'said', tool: '', summary: oneLine(str(block.text)) });
       else if (block.type === 'tool_use') {

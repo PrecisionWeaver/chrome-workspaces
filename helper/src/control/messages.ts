@@ -1,4 +1,12 @@
-import { MAX_PROMPT_LENGTH, MAX_TAB_URLS, MODEL_PATTERN, type ClientMessage, type ControlToHelper } from '../../../shared/protocol/protocol';
+import {
+  MAX_CONVERSATION_QUERY,
+  MAX_PROMPT_LENGTH,
+  MAX_TAB_URLS,
+  MIN_CONVERSATION_QUERY,
+  MODEL_PATTERN,
+  type ClientMessage,
+  type ControlToHelper,
+} from '../../../shared/protocol/protocol';
 import { WORKSPACE_COLORS } from '../../../shared/protocol/workspace';
 import { isBranchName } from '../../../shared/workspaces/branch-name';
 import { MAX_LOOP_NAME, MAX_LOOPS } from '../../../shared/workspaces/loops';
@@ -136,6 +144,8 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
     case 'timeline':
     case 'listSessions':
       return typeof m.id === 'string';
+    case 'searchConversations':
+      return typeof m.query === 'string' && m.query.trim().length >= MIN_CONVERSATION_QUERY && m.query.length <= MAX_CONVERSATION_QUERY;
     case 'resumeSession':
       return typeof m.id === 'string' && typeof m.sessionId === 'string' && SESSION_ID.test(m.sessionId);
     case 'switchCodeMode':

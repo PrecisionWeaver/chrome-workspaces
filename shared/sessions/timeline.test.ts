@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeTool, eventsFromLine } from './timeline';
+import { describeTool, eventsFromLine, spokenFromLine } from './timeline';
 
 const assistant = (content: unknown[], extra: Record<string, unknown> = {}) =>
   JSON.stringify({ type: 'assistant', timestamp: '2026-10-08T10:00:00Z', message: { role: 'assistant', content }, ...extra });
@@ -54,5 +54,36 @@ describe('eventsFromLine', () => {
       at: '',
       summary: 'no time',
     });
+  });
+});
+
+describe('spokenFromLine', () => {
+  it('keeps what you typed and what claude said, whole, and nothing else', () => {
+    const long = `${'word '.repeat(100)}PROJ-123 is the one`;
+    expect(spokenFromLine(user(long))).toEqual([{ at: '2026-10-08T10:00:05Z', who: 'you', text: long }]);
+    expect(spokenFromLine(user([{ type: 'text', text: 'deploy acme/app' }]))).toEqual([{ at: '2026-10-08T10:00:05Z', who: 'you', text: 'deploy acme/app' }]);
+    expect(
+      spokenFromLine(
+        assistant([
+          { type: 'text', text: 'First part.' },
+          { type: 'tool_use', name: 'Bash', input: { command: 'ls' } },
+          { type: 'text', text: 'Second part.' },
+        ]),
+      ),
+    ).toEqual([
+      { at: '2026-10-08T10:00:00Z', who: 'claude', text: 'First part.' },
+      { at: '2026-10-08T10:00:00Z', who: 'claude', text: 'Second part.' },
+    ]);
+  });
+
+  it('skips tool results, plumbing in tags, subagents, empty text and lines that are not messages', () => {
+    expect(spokenFromLine(user([{ type: 'tool_result', content: 'secret output' }]))).toEqual([]);
+    expect(spokenFromLine(user('<command-name>/clear</command-name>'))).toEqual([]);
+    expect(spokenFromLine(user('   '))).toEqual([]);
+    expect(spokenFromLine(assistant([{ type: 'text', text: 'inside an agent' }], { isSidechain: true }))).toEqual([]);
+    expect(spokenFromLine(assistant([{ type: 'thinking', thinking: 'hmm' }]))).toEqual([]);
+    expect(spokenFromLine(JSON.stringify({ type: 'summary', summary: 'a message about things' }))).toEqual([]);
+    expect(spokenFromLine('{"message": not json')).toEqual([]);
+    expect(spokenFromLine('')).toEqual([]);
   });
 });

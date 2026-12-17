@@ -186,6 +186,79 @@ describe('mouse', () => {
   });
 });
 
+describe('a group of results from elsewhere', () => {
+  const hit = (label: string, run = vi.fn()) => item(label, run, { kind: 'Claude', hint: 'acme/app · 2d ago', match: [0, 3] });
+  const groupHeader = () => document.querySelector('#palette-results .palette-group')?.textContent;
+
+  it('tells onQuery each search, and when the palette opens and closes', () => {
+    const onQuery = vi.fn();
+    const palette = createPalette(() => [item('acme/app')], onClose, onQuery);
+    palette.open();
+    type('proj');
+    palette.close();
+    expect(onQuery.mock.calls).toEqual([[''], ['proj'], ['']]);
+  });
+
+  it('shows the group under its heading after the matches, with the match marked, and does not filter it', () => {
+    const palette = createPalette(() => [item('PROJ-123 workspace')], onClose);
+    palette.open();
+    type('proj');
+    palette.showGroup('Conversations', 'proj', [hit('PROJ-123 is the login bug'), hit('Proj notes')]);
+    expect(labels()).toEqual(['PROJ-123 workspace', undefined, 'PROJ-123 is the login bug', 'Proj notes']);
+    expect(groupHeader()).toBe('Conversations');
+    expect(document.querySelectorAll('.palette-row mark')[0]?.textContent).toBe('PRO');
+    expect(rows()[2]!.querySelector('.palette-kind')?.textContent).toBe('Claude');
+    expect(rows()[2]!.querySelector('.palette-hint')?.textContent).toBe('acme/app · 2d ago');
+  });
+
+  it('drops an answer for a search that is no longer the one typed, or while closed', () => {
+    const palette = createPalette(() => [item('acme/app')], onClose);
+    palette.showGroup('Conversations', '', [hit('too early')]);
+    palette.open();
+    type('proj-1');
+    palette.showGroup('Conversations', 'proj', [hit('stale')]);
+    expect(groupHeader()).toBeUndefined();
+    palette.showGroup('Conversations', ' proj-1 ', [hit('fresh')]);
+    expect(labels()).toContain('fresh');
+  });
+
+  it('keeps the highlight where it was when the group arrives, and lets the arrows and Enter reach it', () => {
+    const run = vi.fn();
+    const palette = createPalette(() => [item('proj one'), item('proj two')], onClose);
+    palette.open();
+    type('proj');
+    press('ArrowDown');
+    palette.showGroup('Conversations', 'proj', [hit('proj in a conversation', run)]);
+    expect(activeLabel()).toBe('proj two');
+    expect(input().getAttribute('aria-activedescendant')).toBe('palette-row-1');
+    press('ArrowDown');
+    expect(activeLabel()).toBe('proj in a conversation');
+    expect(input().getAttribute('aria-activedescendant')).toBe('palette-row-2');
+    press('Enter');
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces "Nothing matches" when only the group has results, and clears the group when the search changes', () => {
+    const palette = createPalette(() => [item('acme/app')], onClose);
+    palette.open();
+    type('zzz');
+    palette.showGroup('Conversations', 'zzz', [hit('zzz said')]);
+    expect(rows().map((row) => row.textContent)).not.toContain('Nothing matches');
+    expect(activeLabel()).toBe('zzz said');
+    type('zzzz');
+    expect(groupHeader()).toBeUndefined();
+    expect(rows().map((row) => row.textContent)).toEqual(['Nothing matches']);
+  });
+
+  it('shows no heading for an empty group', () => {
+    const palette = createPalette(() => [item('proj')], onClose);
+    palette.open();
+    type('proj');
+    palette.showGroup('Conversations', 'proj', []);
+    expect(groupHeader()).toBeUndefined();
+  });
+});
+
 function scrolled(): boolean {
   return (Element.prototype.scrollIntoView as ReturnType<typeof vi.fn>).mock.calls.length > 0;
 }
