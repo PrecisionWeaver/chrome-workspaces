@@ -121,6 +121,7 @@ function handleConnection(ws: WebSocket, url: string, options: ServerOptions): v
   ws.on('close', () => {
     detach();
     // Nobody is looking at the monitor, so stop it rather than leave it sampling in the background.
-    if (id === MONITOR_SESSION && session.attached === 0) options.sessions.remove(id);
+    // Only if it is still the one under that id: a monitor that exited is replaced on the next attach.
+    if (id === MONITOR_SESSION && session.attached === 0 && options.sessions.get(id) === session) options.sessions.remove(id);
   });
 }

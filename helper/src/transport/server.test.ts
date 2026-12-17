@@ -173,6 +173,26 @@ describe('helper server', () => {
     expect(sessions.get('cat')).toBeDefined();
   });
 
+  it('leaves a new monitor running when a panel still on the one that exited goes', async () => {
+    await start((id) => sessions.create({ id, command: '/bin/cat', args: [], cwd: tmpdir() }));
+    const first = connect('/attach?session=monitor');
+    await new Promise((resolve) => first.on('open', resolve));
+    const old = sessions.get('monitor')!;
+    // Ctrl+D ends cat, as q ends btop.
+    first.send(JSON.stringify({ type: 'input', data: '\x04' }));
+    await waitFor(() => old.exited);
+    const second = connect('/attach?session=monitor');
+    await new Promise((resolve) => second.on('open', resolve));
+    const fresh = sessions.get('monitor')!;
+    expect(fresh).not.toBe(old);
+
+    first.close();
+    await waitFor(() => old.attached === 0);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sessions.get('monitor')).toBe(fresh);
+    second.close();
+  });
+
   it('keeps the shell running when the panel leaves, and reattaches to it with what it printed', async () => {
     await start((id) => sessions.create({ id, command: '/bin/cat', args: [], cwd: tmpdir() }));
     const first = connect('/attach?session=shell');
