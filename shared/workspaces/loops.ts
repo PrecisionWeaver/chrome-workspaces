@@ -158,7 +158,9 @@ export function isLoopRun(value: unknown): value is LoopRun {
     Number.isInteger(run.sent) &&
     (run.sent as number) >= 0 &&
     (run.sent as number) <= run.steps.length &&
-    ['ready', 'running', 'gate', 'paused'].includes(run.state as string)
+    ['ready', 'running', 'gate', 'paused'].includes(run.state as string) &&
+    // Running or at a gate means a step went, and the next look reads that step.
+    (run.sent !== 0 || (run.state !== 'running' && run.state !== 'gate'))
   );
 }
 
