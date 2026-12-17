@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,16 @@ const file = () => join(mkdtempSync(join(tmpdir(), 'cw-hist-')), 'history.json')
 const RESUME = '169128c8-8b10-48e0-993f-a743c8fad9ef';
 
 describe('HistoryStore', () => {
+  it('writes both files readable by their owner alone, since they hold prompts and paths', () => {
+    const f = file();
+    const wsFile = join(mkdtempSync(join(tmpdir(), 'cw-hist-ws-')), 'w.json');
+    const store = new WorkspaceStore(wsFile);
+    const a = store.create({ name: 'a', cwd: '/tmp' });
+    new HistoryStore(f).record(a, null);
+    expect(statSync(wsFile).mode & 0o777).toBe(0o600);
+    expect(statSync(f).mode & 0o777).toBe(0o600);
+  });
+
   it('remembers a removed workspace newest first, keeps it across restarts, and caps the list', () => {
     const f = file();
     const history = new HistoryStore(f);
