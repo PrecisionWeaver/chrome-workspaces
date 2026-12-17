@@ -15,6 +15,8 @@ class FakeTerminal {
   addons: unknown[] = [];
   onDataListener: ((data: string) => void) | null = null;
   pendingWrite: (() => void) | null = null;
+  /** Every write's callback not yet released, oldest first; xterm parses writes, and calls back, in order. */
+  pendingWrites: (() => void)[] = [];
   constructor(readonly options: unknown) {
     terms.push(this);
   }
@@ -31,6 +33,7 @@ class FakeTerminal {
     this.written.push(data);
     // A write's callback fires once xterm has processed it; the test releases it.
     this.pendingWrite = callback ?? null;
+    if (callback) this.pendingWrites.push(callback);
   }
 }
 const fits = vi.fn();
@@ -142,6 +145,18 @@ describe('createSessionTerminal', () => {
     term().onDataListener!('\x1b[?1;2c');
     expect(sent).toEqual([]);
     term().pendingWrite!();
+    term().onDataListener!('y');
+    expect(sent).toEqual([{ type: 'input', data: 'y' }]);
+  });
+
+  it('keeps dropping replies until every queued replay is parsed, so switching mid-replay does not type the next one’s answers', () => {
+    const terminal = createSessionTerminal(send);
+    terminal.output({ type: 'output', data: 'a\x1b[c', replay: true });
+    terminal.output({ type: 'output', data: 'b\x1b[c', replay: true });
+    term().pendingWrites.shift()!();
+    term().onDataListener!('\x1b[?1;2c');
+    expect(sent).toEqual([]);
+    term().pendingWrites.shift()!();
     term().onDataListener!('y');
     expect(sent).toEqual([{ type: 'input', data: 'y' }]);
   });
