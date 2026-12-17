@@ -17,7 +17,6 @@ import { confirmButton, el } from '../ui/dom';
 import { button, checkbox } from '../ui/form';
 import { formatDuration } from '../ui/format';
 import type { LoopsContext } from './loops-parts';
-import { newWatcher } from './watcher-form';
 
 /** The `cw seen` key a watcher's step uses, for its Forget button; null for a loop that is not a watcher. */
 export function seenKeyOf(loop: Loop): string | null {
@@ -347,7 +346,7 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
       body.replaceChildren(el('p', error ? `Could not read the loops file: ${error}` : 'Loading…', 'settings-note'));
       return;
     }
-    // The search and tabs lead; New loop is in the bar above, and where the file is goes at the foot.
+    // The search and tabs lead; New loop and Watcher are in the bar above, and where the file is goes at the foot.
     const parts: HTMLElement[] = [];
     if (current.held) parts.push(el('p', `${current.held} Run now still starts a run.`, 'settings-note warn loops-held'));
     if (current.skipped > 0)
@@ -389,12 +388,7 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
       parts.push(none);
     }
     for (const loop of shown) parts.push(loopCard(loop, current));
-    const foot = el('div', '', 'loops-foot');
-    foot.append(
-      el('p', `Saved in ${current.path}. Steps marked "waits for you" stop the run until you send them.`, 'settings-note'),
-      button('New Teams watcher', () => ctx.setMode({ kind: 'watcher', draft: newWatcher(), allow: true })),
-    );
-    parts.push(foot);
+    parts.push(el('p', `Saved in ${current.path}. Steps marked "waits for you" stop the run until you send them.`, 'settings-note loops-foot'));
     // The tabs are rebuilt on every redraw, the poll's included, so they keep the place they were scrolled to.
     const scrolled = body.querySelector('.loops-filter-tabs')?.scrollLeft ?? 0;
     body.replaceChildren(...parts);

@@ -150,16 +150,21 @@ describe('the list of loops', () => {
     expect(sent.at(-1)).toEqual({ type: 'triggerLoop', name: 'Pinned review' });
   });
 
-  it('offers New loop in the bar on the list only, and New Teams watcher under the last card', () => {
+  it('offers New loop and Watcher in the bar on the list only, and where the file is under the last card', () => {
     open();
     const newLoop = document.getElementById('loops-new') as HTMLButtonElement;
+    const newWatcher = document.getElementById('loops-new-watcher') as HTMLButtonElement;
     expect(newLoop.hidden).toBe(false);
-    expect(body().lastElementChild?.textContent).toContain('New Teams watcher');
+    expect(newWatcher.hidden).toBe(false);
     expect(body().lastElementChild?.textContent).toContain('Saved in ~/.chrome-workspaces/loops.json');
     newLoop.click();
     expect(newLoop.hidden).toBe(true);
+    expect(newWatcher.hidden).toBe(true);
     click('Cancel');
     expect(newLoop.hidden).toBe(false);
+    newWatcher.click();
+    expect(newWatcher.hidden).toBe(true);
+    expect(body().textContent).toContain('New Teams watcher');
   });
 
   it('deletes a loop only on a second press', () => {
@@ -682,7 +687,7 @@ describe('keyboard focus across redraws', () => {
 describe('the Teams watcher form', () => {
   it('saves the watcher loop, then allows exactly what it needs in its folder, and says both', () => {
     open();
-    click('New Teams watcher');
+    (document.getElementById('loops-new-watcher') as HTMLButtonElement).click();
     const inputs = () => [...body().querySelectorAll<HTMLInputElement>('input[type="text"]')];
     type(inputs()[1], 'Deploys');
     expect(problems()).toContain('Paste a link to a message in the chat or channel (… → Copy link in Teams).');
@@ -713,7 +718,7 @@ describe('the Teams watcher form', () => {
 
   it('writes no permissions when that is unticked, or when the save fails', () => {
     open();
-    click('New Teams watcher');
+    (document.getElementById('loops-new-watcher') as HTMLButtonElement).click();
     const inputs = () => [...body().querySelectorAll<HTMLInputElement>('input[type="text"]')];
     type(inputs()[1], 'Deploys');
     type(inputs()[2], 'https://teams.microsoft.com/l/message/19%3aabc%40thread.v2/17?context=x');
@@ -733,7 +738,7 @@ describe('the Teams watcher form', () => {
 
   it('starts a loop once for each PR a post links, allowed only with a PR link', () => {
     open();
-    click('New Teams watcher');
+    (document.getElementById('loops-new-watcher') as HTMLButtonElement).click();
     const inputs = () => [...body().querySelectorAll<HTMLInputElement>('input[type="text"]')];
     type(inputs()[1], 'Pod');
     type(inputs()[2], 'https://teams.microsoft.com/l/message/19%3aabc%40thread.v2/17?context=x');
