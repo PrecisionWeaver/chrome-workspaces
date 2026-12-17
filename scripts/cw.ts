@@ -152,11 +152,19 @@ async function main(argv: string[]): Promise<void> {
     case 'loops': {
       const { loops, next, queued } = (await request('GET', '/loops')) as { loops: Loop[]; next: Record<string, string>; queued: string[] };
       for (const loop of loops) {
-        const at = next[loop.name] ? new Date(next[loop.name]).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+        const off = loop.enabled === false;
+        // The scheduler leaves a turned-off loop out of `next`, so its absence alone says nothing about why.
+        const when = off
+          ? null
+          : next[loop.name]
+            ? `next ${new Date(next[loop.name]).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`
+            : 'next start not known';
         const where = loop.workspace ? `in ${loop.workspace}` : 'in a new workspace';
         const starts = [
-          ...(loop.schedule ? [`${describeSchedule(loop.schedule)}, ${where}; next ${at}`] : []),
+          ...(loop.schedule ? [`${describeSchedule(loop.schedule)}, ${where}${when ? `; ${when}` : ''}`] : []),
           ...(describeTriggers(loop) ? [describeTriggers(loop)] : []),
+          // Turned off stops its triggers as well as its schedule.
+          ...(off && (loop.schedule || loop.on) ? ['turned off'] : []),
         ];
         console.log(starts.length ? `${loop.name}  (${starts.join('; ')})` : loop.name);
         for (const [index, step] of loop.steps.entries()) console.log(`  ${index + 1}. ${step.gate ? '[gate] ' : ''}${step.prompt.replace(/\s+/g, ' ')}`);
