@@ -804,3 +804,126 @@ describe('archived workspaces', () => {
     expect(document.querySelector('#workspaces .list-empty')!.textContent).toBe('No workspace matches');
   });
 });
+
+// Every hook event can send a state message, several a second while subagents run; only the rows that changed are drawn again.
+describe('redrawing on a state message', () => {
+  /** Every change made under the list and its title while `run` runs. */
+  function changes(run: () => void): MutationRecord[] {
+    const observer = new MutationObserver(() => {});
+    for (const id of ['workspaces', 'list-title']) observer.observe($(id), { subtree: true, childList: true, attributes: true, characterData: true });
+    run();
+    const records = observer.takeRecords();
+    observer.disconnect();
+    return records;
+  }
+  const waitingOn = (message: string): WaitingOn => ({ type: 'permission_prompt', message });
+
+  it('leaves the list alone when nothing it shows changed', async () => {
+    await build();
+    history([makeHistoryEntry({ id: 'h1', name: 'old/one' })]);
+    const draw = () => state([ws('a', { pinned: true }), ws('b'), ws('c', { parent: 'b' })], { a: 'working', b: 'needs_input' }, { b: waitingOn('Bash') });
+    draw();
+    expect(changes(draw)).toEqual([]);
+  });
+
+  it('replaces only the row whose status changed', async () => {
+    await build();
+    state([ws('a'), ws('b'), ws('c')], { a: 'working', b: 'working', c: 'idle' });
+    const [a, b, c] = rows();
+    state([ws('a'), ws('b'), ws('c')], { a: 'working', b: 'needs_input', c: 'idle' });
+    expect(rows()[0]).toBe(a);
+    expect(rows()[1]).not.toBe(b);
+    expect(rows()[2]).toBe(c);
+    expect(rows()[1]!.querySelector<HTMLElement>('.badge')!.dataset.status).toBe('needs_input');
+    expect(rows()[1]!.getAttribute('aria-label')).toBe('acme/b, needs input');
+  });
+
+  it('redraws a row when what it waits on, its loop or its name changes, and every row whose number moved', async () => {
+    await build();
+    const statuses: Record<string, WorkspaceStatus> = { b: 'needs_input' };
+    state([ws('a'), ws('b'), ws('c')], statuses, { b: waitingOn('Bash') });
+    const first = rows();
+    state([ws('a'), ws('b'), ws('c')], statuses, { b: waitingOn('Edit') });
+    expect(rows().map((row, i) => row === first[i])).toEqual([true, false, true]);
+    expect(rows()[1]!.title).toContain('Edit');
+    const second = rows();
+    data.loopRuns = { c: { loop: 'PR review', steps: [{ prompt: 'review', gate: false }], sent: 1, state: 'running', sentAt: '2026-01-01T00:00:00.000Z' } };
+    state([ws('a', { name: 'acme/renamed' }), ws('b'), ws('c')], statuses, { b: waitingOn('Edit') });
+    expect(rows().map((row, i) => row === second[i])).toEqual([false, true, false]);
+    expect(names()[0]).toBe('acme/renamed');
+    expect(rows()[2]!.querySelector('.loop-tag')!.textContent).toBe('1/1');
+    // Moving a workspace to the top numbers every row anew.
+    const third = rows();
+    state([ws('c'), ws('a', { name: 'acme/renamed' }), ws('b')], statuses, { b: waitingOn('Edit') });
+    expect(names()).toEqual(['acme/c', 'acme/renamed', 'acme/b']);
+    expect(rows().map((row) => row.querySelector('.badge')!.textContent)).toEqual(['1', '2', '3']);
+    expect(rows().some((row) => third.includes(row))).toBe(false);
+  });
+
+  it('moves a row whose content is unchanged rather than drawing it again', async () => {
+    await build();
+    // Nested rows carry no number, so two of them can swap places and look just as they did.
+    state([ws('p'), ws('x', { parent: 'p' }), ws('y', { parent: 'p' })]);
+    const [p, x, y] = rows();
+    state([ws('p'), ws('y', { parent: 'p' }), ws('x', { parent: 'p' })]);
+    expect(rows().map((row) => [p, x, y].indexOf(row))).toEqual([0, 2, 1]);
+  });
+
+  it('keeps focus on a row while another is redrawn, and keeps one tab stop', async () => {
+    await build();
+    currentId = 'b';
+    state([ws('a'), ws('b'), ws('c')]);
+    const c = rows()[2]!;
+    c.focus();
+    state([ws('a'), ws('b'), ws('c')], { a: 'working' });
+    expect(rows()[2]).toBe(c);
+    expect(document.activeElement).toBe(c);
+    expect(rows().map((row) => row.tabIndex)).toEqual([-1, 0, -1]);
+    // Another workspace becoming current redraws the rows it moved between; the tab stop follows, and focus stays put.
+    currentId = 'c';
+    state([ws('a'), ws('b'), ws('c')], { a: 'working' });
+    expect(rows().map((row) => row.tabIndex)).toEqual([-1, -1, 0]);
+    expect(rows()[2]!.classList.contains('current')).toBe(true);
+    expect(document.activeElement).toBe(rows()[2]);
+  });
+
+  it('draws the rows afresh once a drag ends, so no drag marks stay behind', async () => {
+    await build();
+    state([ws('a'), ws('b')]);
+    const [a, b] = rows() as [HTMLElement, HTMLElement];
+    const fire = (type: string, target: Element) => {
+      const event = new Event(type, { bubbles: true, cancelable: true }) as Event & Record<string, unknown>;
+      event.dataTransfer = { setData() {}, effectAllowed: '' };
+      event.clientY = 9;
+      target.dispatchEvent(event);
+    };
+    b.getBoundingClientRect = () => ({ top: 0, height: 10 }) as DOMRect;
+    fire('dragstart', a);
+    fire('dragover', b);
+    fire('dragend', a);
+    expect(document.querySelector('#workspaces .dragging, #workspaces .drop-before, #workspaces .drop-after')).toBeNull();
+  });
+
+  it('puts the name back once a rename is cancelled', async () => {
+    await build();
+    state([ws('a')]);
+    rows()[0]!
+      .querySelector('.name')!
+      .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    document.querySelector<HTMLInputElement>('input.rename')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.querySelector('input.rename')).toBeNull();
+    expect(names()).toEqual(['acme/a']);
+  });
+
+  it('keeps an armed archive button armed through a state message, and draws it again when it disarms', async () => {
+    await build();
+    state([ws('a'), ws('b')]);
+    const remove = () => rows()[1]!.querySelector<HTMLButtonElement>('.remove')!;
+    remove().click();
+    state([ws('a'), ws('b')]);
+    expect(remove().textContent).toBe('archive?');
+    vi.advanceTimersByTime(3000);
+    expect(remove().textContent).toBe('');
+    expect(remove().querySelector('svg')).not.toBeNull();
+  });
+});

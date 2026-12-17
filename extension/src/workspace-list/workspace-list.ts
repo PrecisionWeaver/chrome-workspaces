@@ -75,10 +75,12 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     workspaces: () => options.state().workspaces,
     reorder: (next) => options.reorder(next),
     move: (id, index) => options.send({ type: 'move', id, index }),
-    onEnd: () => renderList(),
+    // A dragged row carries drag marks of its own, so the rows are all drawn afresh.
+    onEnd: () => redrawAll(),
   });
   // Archiving asks twice; the first click stays armed through the state updates that redraw the list.
-  const arming = createArming(() => renderList(), ARM_MS);
+  // The first click repaints its button in place, so disarming draws every row afresh rather than trusting what was drawn.
+  const arming = createArming(() => redrawAll(), ARM_MS);
 
   // Parents whose nested workspaces are folded away.
   const folded = new Set<string>();
@@ -104,55 +106,122 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     renderList();
   });
 
+  // Every hook event can send a state message, several a second while subagents run, and most change one row or none.
+  // Each row is kept with what it was drawn from, and only a row whose inputs differ is built again.
+  let drawn = new Map<string, { key: string; row: HTMLLIElement }>();
+  let drawnWaiting = -1;
+
+  /** Draws every row anew, for when a row's element was changed in place (a drag's marks, a rename's box). */
+  function redrawAll(): void {
+    drawn = new Map();
+    renderList();
+  }
+
   function renderList(): void {
-    const { workspaces, statuses, waiting: wanted, history } = options.state();
+    const { workspaces, statuses, waiting: wanted, history, loopRuns } = options.state();
     const waiting = needsInputCount(
       statuses,
       workspaces.map((ws) => ws.id),
     );
-    // The count and the word are apart so a narrow list can show the count alone.
-    const title = $<HTMLSpanElement>('list-title');
-    const badge = el('span', '', 'waiting');
-    badge.append(el('span', String(waiting), 'count'), el('span', ' waiting', 'word'));
-    title.replaceChildren(...(waiting ? [badge] : []));
-    title.title = waiting ? `${waiting} waiting` : '';
+    if (waiting !== drawnWaiting) {
+      drawnWaiting = waiting;
+      // The count and the word are apart so a narrow list can show the count alone.
+      const title = $<HTMLSpanElement>('list-title');
+      const badge = el('span', '', 'waiting');
+      badge.append(el('span', String(waiting), 'count'), el('span', ' waiting', 'word'));
+      title.replaceChildren(...(waiting ? [badge] : []));
+      title.title = waiting ? `${waiting} waiting` : '';
+    }
     if (editing || drag.active) return;
     // A filter box earns its room once the list is long enough to need one.
-    listSearch.hidden = workspaces.length < 5 && listSearch.value === '';
+    const hideSearch = workspaces.length < 5 && listSearch.value === '';
+    if (listSearch.hidden !== hideSearch) listSearch.hidden = hideSearch;
     const here = options.current();
-    const rows = filterList(workspaces, statuses, listSearch.value, wanted, folded).map((row) => workspaceRow(row, here));
+    const next = new Map<string, { key: string; row: HTMLLIElement }>();
+    /** The row drawn last time for `id` when it was drawn from the same `inputs`, else a new one from `build`. */
+    const reuse = (id: string, inputs: unknown, build: () => HTMLLIElement): HTMLLIElement => {
+      const key = JSON.stringify(inputs);
+      const old = drawn.get(id);
+      const row = old && old.key === key ? old.row : build();
+      next.set(id, { key, row });
+      return row;
+    };
+    const rows = filterList(workspaces, statuses, listSearch.value, wanted, folded).map((row) => {
+      const { ws, number, nested, children } = row;
+      // Everything workspaceRow reads; a row's listeners use only these and the live state.
+      const inputs = [
+        ws,
+        nested ? null : number,
+        nested,
+        children,
+        children > 0 && folded.has(ws.id),
+        ws.id === here?.id,
+        statuses[ws.id] ?? null,
+        wanted[ws.id] ?? null,
+        ws.groupId === null ? null : (groupColors.get(ws.groupId) ?? null),
+        loopRuns[ws.id] ?? null,
+        arming.isArmed(`remove:${ws.id}`),
+      ];
+      return reuse(`ws:${ws.id}`, inputs, () => workspaceRow(row, here));
+    });
     // Archived workspaces, kept so one can be brought back with its conversation.
     const closed = history.filter((entry) => !listSearch.value.trim() || entry.name.toLowerCase().includes(listSearch.value.trim().toLowerCase()));
-    if (closed.length) {
-      const toggle = document.createElement('li');
-      toggle.className = 'archived-toggle';
-      // The item stays a list item; the button in it opens and closes the archived workspaces, with Enter and Space its own.
-      const label = el('button', '', 'archived-label');
-      label.type = 'button';
-      label.setAttribute('aria-expanded', String(closedOpen));
-      label.dataset.focus = 'archived';
-      label.append(caret(closedOpen), `Archived (${closed.length})`);
-      toggle.append(label);
-      toggle.addEventListener('click', () => {
-        closedOpen = !closedOpen;
-        renderList();
-      });
-      if (closedOpen || listSearch.value.trim()) toggle.append(clearArchivedButton());
-      rows.push(toggle);
-      if (closedOpen || listSearch.value.trim()) rows.push(...closed.map(closedRow));
-    }
+    if (closed.length)
+      rows.push(reuse('archived', [closed.length, closedOpen, !!listSearch.value.trim(), arming.isArmed('forgetAll')], () => archivedToggle(closed.length)));
+    if (closed.length && (closedOpen || listSearch.value.trim()))
+      rows.push(...closed.map((entry) => reuse(`closed:${entry.id}`, entry, () => closedRow(entry))));
     if (rows.length === 0) {
-      const empty = document.createElement('li');
-      empty.className = 'list-empty';
-      empty.textContent = listSearch.value ? 'No workspace matches' : 'No workspaces yet';
-      rows.push(empty);
+      const text = listSearch.value ? 'No workspace matches' : 'No workspaces yet';
+      rows.push(
+        reuse('empty', text, () => {
+          const empty = document.createElement('li');
+          empty.className = 'list-empty';
+          empty.textContent = text;
+          return empty;
+        }),
+      );
     }
+    drawn = next;
+    const children = listEl.children;
+    const same = children.length === rows.length && rows.every((row, i) => children[i] === row);
     // Status updates redraw the list constantly; a row being navigated to, or a button waiting for its second press, must keep focus through that.
-    keepFocus(listEl, () => listEl.replaceChildren(...rows));
+    // Rows are put in place one by one, so a row that is kept is moved at most, never rebuilt.
+    if (!same)
+      keepFocus(listEl, () => {
+        // Rows that go are taken out first, so the rows after a replaced one stay where they are.
+        const kept = new Set<Node>(rows);
+        for (const node of [...listEl.childNodes]) if (!kept.has(node)) node.remove();
+        rows.forEach((row, i) => {
+          const at = listEl.childNodes[i];
+          if (at !== row) listEl.insertBefore(row, at ?? null);
+        });
+      });
     // One row is a tab stop (the current one, else the first), and the arrow keys move among the rest.
     const stops = [...listEl.querySelectorAll<HTMLElement>('.ws[data-id]')];
     const stop = stops.find((row) => row.classList.contains('current')) ?? stops[0];
-    for (const row of stops) row.tabIndex = row === stop ? 0 : -1;
+    for (const row of stops) {
+      const tabIndex = row === stop ? 0 : -1;
+      if (row.tabIndex !== tabIndex) row.tabIndex = tabIndex;
+    }
+  }
+
+  /** The item over the `count` archived workspaces, which opens and closes them. */
+  function archivedToggle(count: number): HTMLLIElement {
+    const toggle = document.createElement('li');
+    toggle.className = 'archived-toggle';
+    // The item stays a list item; the button in it opens and closes the archived workspaces, with Enter and Space its own.
+    const label = el('button', '', 'archived-label');
+    label.type = 'button';
+    label.setAttribute('aria-expanded', String(closedOpen));
+    label.dataset.focus = 'archived';
+    label.append(caret(closedOpen), `Archived (${count})`);
+    toggle.append(label);
+    toggle.addEventListener('click', () => {
+      closedOpen = !closedOpen;
+      renderList();
+    });
+    if (closedOpen || listSearch.value.trim()) toggle.append(clearArchivedButton());
+    return toggle;
   }
 
   // A list, not a listbox: an option's children are presentational, which hid each row's buttons from a screen reader.
@@ -451,7 +520,8 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       (name) => options.send({ type: 'rename', id: ws.id, name }),
       () => {
         editing = false;
-        renderList();
+        // The row's name was swapped for the box, so it is drawn again.
+        redrawAll();
       },
     );
   }

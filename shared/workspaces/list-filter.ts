@@ -42,11 +42,21 @@ export function filterList(
   const byId = new Map(workspaces.map((ws) => [ws.id, ws]));
   // A parent is in the list and has no parent there itself, so nesting goes one level deep.
   const hasParent = (ws: Workspace) => !!ws.parent && ws.parent !== ws.id && byId.has(ws.parent);
-  const nestedUnder = (ws: Workspace) => (hasParent(ws) && !hasParent(byId.get(ws.parent as string) as Workspace) ? ws.parent : null);
+  const parentOf = new Map(workspaces.map((ws) => [ws.id, hasParent(ws) && !hasParent(byId.get(ws.parent as string) as Workspace) ? ws.parent : null]));
+  const nestedUnder = (ws: Workspace) => parentOf.get(ws.id) ?? null;
   const numbers = new Map(workspaces.filter((ws) => !nestedUnder(ws)).map((ws, index) => [ws.id, index + 1]));
   const shown = new Set(workspaces.filter((ws) => workspaceMatches(ws, statuses[ws.id], query, waiting[ws.id])).map((ws) => ws.id));
   const searching = query.trim() !== '';
-  const kids = (parent: string) => workspaces.filter((ws) => nestedUnder(ws) === parent);
+  // Gathered in one pass: the list is drawn on every state message, and looking them up per row was quadratic.
+  const kidsOf = new Map<string, Workspace[]>();
+  for (const ws of workspaces) {
+    const parent = nestedUnder(ws);
+    if (!parent) continue;
+    const siblings = kidsOf.get(parent);
+    if (siblings) siblings.push(ws);
+    else kidsOf.set(parent, [ws]);
+  }
+  const kids = (parent: string) => kidsOf.get(parent) ?? [];
   const row = (ws: Workspace, nested: boolean): ListRow => ({ ws, number: numbers.get(ws.id) ?? null, nested, children: kids(ws.id).length });
   return workspaces.flatMap((ws) => {
     if (!shown.has(ws.id)) return [];
