@@ -69,12 +69,18 @@ export function openMenu(x: number, y: number, children: readonly Node[], classN
 document.addEventListener('mousedown', (event) => {
   if (current && !current.contains(event.target as Node)) closeMenu();
 });
+// Escape closes the menu alone: caught on the way down, before the views under it, which Escape closes too, see it.
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (!current || event.key !== 'Escape') return;
+    event.stopPropagation();
+    closeMenu();
+  },
+  true,
+);
 document.addEventListener('keydown', (event) => {
   if (!current) return;
-  if (event.key === 'Escape') {
-    closeMenu();
-    return;
-  }
   if (event.key === 'Tab') {
     // Tabbing out of a menu closes it, as a native one does.
     closeMenu();
