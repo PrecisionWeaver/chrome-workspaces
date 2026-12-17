@@ -223,7 +223,8 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
     messageInput.value = '';
     choose.hidden = false;
     chosen.hidden = true;
-    start.select('prompt');
+    // A review is usually worked through with a loop; one from scratch starts from a prompt.
+    start.select(request ? 'loop' : 'prompt');
     syncStart();
     section.hidden = false;
     // Opening for another review, or from scratch, starts at the top rather than wherever the last one was scrolled.
@@ -275,7 +276,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
         selectRepo();
       });
     onToggle();
-    (request ? filter : nameInput).focus();
+    (request ? loopSelect : nameInput).focus();
   }
 
   /** A review starts in the repo its PR belongs to, when that repo is listed; otherwise the last pick. */
@@ -440,6 +441,11 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
       loopEmpty.hidden = next.length > 0;
       loopEmpty.textContent = error ? `Could not read loops: ${error}` : 'No loops yet. Add one to the loops file named in Settings, under Configuration.';
       renderLoop();
+      // With no loop to pick, a review falls back to From prompt rather than a Loop that cannot start.
+      if (review && next.length === 0 && start.value() === 'loop') {
+        start.select('prompt');
+        syncStart();
+      }
     },
     setTemplates(next, error) {
       templatePicker.setTeam(next, error);

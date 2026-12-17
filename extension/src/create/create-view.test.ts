@@ -112,15 +112,16 @@ describe('opening and closing', () => {
 describe('for a review request', () => {
   const review = makeReview({ url: PR, ticket: 'PROJ-123', title: 'Add the thing' });
 
-  it('is named for the PR, titled with its chip, and starts at its prompts with the filter focused', async () => {
+  it('is named for the PR, titled with its chip, and starts on Loop with the loop picker focused', async () => {
     await open(review);
     expect(view.review).toBe(review);
     expect($<HTMLInputElement>('create-name').value).toBe('app#12');
     expect($('create-title').querySelector('.ref-chip')?.textContent).toBe('app#12');
     expect($('create-title').textContent).toContain('Add the thing');
     expect($('create-title').title).toBe('Add the thing');
-    expect($('create-prompt').hidden).toBe(false);
-    expect(document.activeElement).toBe($('create-filter'));
+    expect($('create-loop').hidden).toBe(false);
+    expect($('create-prompt').hidden).toBe(true);
+    expect(document.activeElement).toBe($('create-loop-select'));
     expect($<HTMLTextAreaElement>('create-tabs').value).toBe(PR);
     expect($('create-templates').hidden).toBe(true);
   });
@@ -962,6 +963,21 @@ describe('starting with a loop', () => {
     submit();
     expect(created()).toMatchObject({ name: 'PROJ-1', loop: 'Review PR' });
     expect(created().prompt).toBeUndefined();
+  });
+
+  it('starts a review on Loop, and falls back to From prompt when there are no loops', async () => {
+    await open(makeReview({ url: PR }));
+    view.setLoops([REVIEW], null);
+    expect($('create-start').querySelector('.active')!.getAttribute('data-value')).toBe('loop');
+    expect($('create-loop').hidden).toBe(false);
+    type('create-name', 'acme/app#1');
+    submit();
+    expect(created()).toMatchObject({ pr: PR, loop: 'Review PR' });
+
+    await open(makeReview({ url: PR }));
+    view.setLoops([], null);
+    expect($('create-start').querySelector('.active')!.getAttribute('data-value')).toBe('prompt');
+    expect($('create-loop').hidden).toBe(true);
   });
 
   it('creates nothing when Loop is chosen and there is none, and says where loops come from', async () => {
