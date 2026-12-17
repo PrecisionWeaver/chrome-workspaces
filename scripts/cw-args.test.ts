@@ -40,6 +40,14 @@ describe('parseCommand', () => {
     });
     expect(parseCommand(['trigger', '--pr', 'https://github.com/a/b/pull/1'])).toEqual({ error: 'trigger needs the name of a loop.' });
     expect(parseCommand(['trigger'])).toEqual({ error: 'trigger needs the name of a loop.' });
+    // A trigger typed in a workspace's terminal nests what it makes, unless it is to stand on its own.
+    expect(parseCommand(['trigger', '--standalone', 'PR', 'review', '--pr', 'https://github.com/a/b/pull/1'])).toEqual({
+      command: 'trigger',
+      name: 'PR review',
+      pr: 'https://github.com/a/b/pull/1',
+      standalone: true,
+    });
+    expect(parseCommand(['trigger', 'Morning', 'triage', '--standalone'])).toEqual({ command: 'trigger', name: 'Morning triage', pr: null, standalone: true });
     expect(parseCommand(['seen', 'teams', 'a', 'b'])).toEqual({ command: 'seen', key: 'teams', ids: ['a', 'b'] });
     expect(parseCommand(['seen', 'teams'])).toEqual({ error: 'seen needs a key and at least one id.' });
     expect(parseCommand(['loop', 'PROJ-1'])).toEqual({ error: 'loop needs the name of a loop after the workspace, or --stop, --resume or --approve.' });

@@ -24,9 +24,14 @@ afterEach(async () => {
 
 /** Runs the command line the way a user does, as its own process against the running helper. */
 async function cw(...args: string[]): Promise<{ code: number; out: string; err: string }> {
+  return cwWith({}, ...args);
+}
+
+/** As `cw`, with more in its environment: a workspace's terminal sets `CW_WORKSPACE_ID`, say. */
+async function cwWith(env: Record<string, string>, ...args: string[]): Promise<{ code: number; out: string; err: string }> {
   try {
     const { stdout, stderr } = await execFileAsync(process.execPath, ['--import', 'tsx', SCRIPT, ...args], {
-      env: { ...process.env, CW_PORT: String(h.server.port), CW_DATA_DIR: dataDir },
+      env: { ...process.env, CW_PORT: String(h.server.port), CW_DATA_DIR: dataDir, ...env },
       timeout: 20_000,
     });
     return { code: 0, out: stdout, err: stderr };
@@ -37,6 +42,15 @@ async function cw(...args: string[]): Promise<{ code: number; out: string; err: 
 }
 
 describe('cw', () => {
+  it('nests what a trigger in a workspace’s terminal makes under it, unless told to stand it on its own', async () => {
+    h.loopsFile.push({ name: 'Deploy check', steps: [{ prompt: 'check the deploy', gate: false }] });
+    const parent = h.store.create({ name: 'Conductor', cwd: h.defaultCwd });
+    expect((await cwWith({ CW_WORKSPACE_ID: parent.id }, 'trigger', 'Deploy', 'check')).code).toBe(0);
+    expect((await cwWith({ CW_WORKSPACE_ID: parent.id }, 'trigger', '--standalone', 'Deploy', 'check')).code).toBe(0);
+    const made = h.store.list().filter((ws) => ws.loop === 'Deploy check');
+    expect(made.map((ws) => ws.parent)).toEqual([parent.id, null]);
+  });
+
   it('lists each loop with what starts it on its own', async () => {
     h.loopsFile.push(
       { name: 'PR review', steps: [{ prompt: '/code-review PR-URL', gate: false }], on: [{ event: 'review-requested', repos: ['acme/app'] }] },
