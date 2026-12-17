@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isolateDocumentListeners, loadPanelHtml, makeWorkspace } from '../../testing/fixtures';
+import { isolateDocumentListeners, loadPanelHtml, makeWorkspace, lastToast } from '../../testing/fixtures';
 import { GIT_NOW, GIT_WORKSPACE, type GitViewHarness, gitFile, gitState, mountGitView } from '../../testing/git-fixtures';
 import { createGitView } from './git-view';
 
@@ -159,17 +159,13 @@ describe('collapsing', () => {
 });
 
 describe('results', () => {
-  it('shows the result as a notice for six seconds, good or bad', async () => {
+  it('shows the result as a toast, good or bad', async () => {
     await h.ready();
     h.view.setResult({ type: 'gitResult', id: 'ws-a', action: 'commit', ok: true, message: 'Committed abc123' });
-    expect($('git-notice').hidden).toBe(false);
-    expect($('git-notice').className).toBe('ok');
-    expect($('git-notice').textContent).toBe('Committed abc123');
-    vi.advanceTimersByTime(6000);
-    expect($('git-notice').hidden).toBe(true);
+    expect(lastToast()).toEqual({ text: 'Committed abc123', kind: 'ok' });
 
     h.view.setResult({ type: 'gitResult', id: 'ws-a', action: 'commit', ok: false, message: 'hook failed' });
-    expect($('git-notice').className).toBe('bad');
+    expect(lastToast()).toEqual({ text: 'hook failed', kind: 'bad' });
   });
 
   it('refreshes at once after a good result, so what changed on disk shows before the next poll', async () => {
@@ -182,15 +178,8 @@ describe('results', () => {
   it('ignores a result for another workspace', async () => {
     await h.ready();
     h.view.setResult({ type: 'gitResult', id: 'ws-b', action: 'commit', ok: true, message: 'Committed' });
-    expect($('git-notice').hidden).toBe(true);
+    expect(lastToast()).toBeNull();
     expect(h.sent).toEqual([]);
-  });
-
-  it('hides the notice when the workspace changes', async () => {
-    await h.ready();
-    h.view.setResult({ type: 'gitResult', id: 'ws-a', action: 'commit', ok: true, message: 'Committed' });
-    h.view.setWorkspace(makeWorkspace({ id: 'ws-b' }));
-    expect($('git-notice').hidden).toBe(true);
   });
 });
 

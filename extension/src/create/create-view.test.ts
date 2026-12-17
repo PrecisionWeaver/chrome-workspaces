@@ -5,7 +5,7 @@ import type { Workspace } from '../../../shared/protocol/workspace';
 import { createCreateView, type CreateView } from './create-view';
 import { noteReviewTab } from '../background/tabs';
 import { installChrome } from '../../testing/chrome-mock';
-import { isolateDocumentListeners, loadPanelHtml, makePrDetails, makeReview, makeWorkspace } from '../../testing/fixtures';
+import { isolateDocumentListeners, loadPanelHtml, makePrDetails, makeReview, makeWorkspace, lastToast } from '../../testing/fixtures';
 import { flush } from '../../testing/flush';
 
 isolateDocumentListeners();
@@ -695,8 +695,8 @@ describe('creating', () => {
       await flush();
       expect(view.isOpen).toBe(true);
       expect($<HTMLInputElement>('create-name').value).toBe('w');
-      expect($('create-error').hidden).toBe(false);
-      expect($('create-error').textContent).toContain('not connected');
+      expect(lastToast()?.kind).toBe('bad');
+      expect(lastToast()?.text).toContain('not connected');
       expect(fake.mock.tabs.create).not.toHaveBeenCalled();
     });
 

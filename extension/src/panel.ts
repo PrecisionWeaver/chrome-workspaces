@@ -37,6 +37,7 @@ import { $, installHoverTips, isShortcut } from './ui/dom';
 import { collapsible } from './ui/collapsible';
 import { createPalette } from './ui/palette';
 import { makeSectionsResizable } from './ui/sections';
+import { toast } from './ui/toast';
 import { createListResizer } from './workspace-list/list-resizer';
 import { createWorkspaceList } from './workspace-list/workspace-list';
 import { setLinkOpener } from './ui/open-link';
@@ -47,6 +48,8 @@ const terminalEl = $<HTMLDivElement>('terminal');
 
 const state = createPanelState();
 const notices = createNotices();
+// Something the panel was asked to do that did not happen: a message not sent, a workspace not made, a file not added.
+const failed = (text: string) => toast(text, { kind: 'bad' });
 
 const terminal = createSessionTerminal((message) => session.send(message));
 const { term } = terminal;
@@ -54,7 +57,7 @@ const search = new SearchAddon();
 term.loadAddon(search);
 terminal.open(terminalEl);
 const finder = createTerminalSearch(search, () => term.focus());
-const session = createSessionAttachment({ terminal, terminalEl, windowId: () => state.windowId, showNotice: notices.show });
+const session = createSessionAttachment({ terminal, terminalEl, windowId: () => state.windowId, showNotice: failed });
 
 followAppearance((theme) => {
   term.options.theme = terminalTheme(theme);
@@ -68,7 +71,7 @@ const control = connectControl(
   (message) => handleMessage(message),
   (connected) => {
     if (!connected) return notices.showOffline();
-    notices.show(null);
+    notices.clear();
     // The system snapshot fills the usage in the list header and the gear's warning; asked for here, on every connect,
     // because a request sent before the socket opens, or while the helper restarts, is dropped.
     control.send({ type: 'system' });
@@ -92,7 +95,7 @@ const { tiling, duplicateWorkspace, showBeside, showShell, openInGrid } = create
   main: $<HTMLElement>('main'),
   state,
   send,
-  notice: notices.show,
+  notice: (text) => toast(text),
   render,
   showShellAlone: (ws) => tools.showShell(ws),
 });
@@ -304,7 +307,7 @@ const picker = createPicker({ state, send });
 
 attachFileDrop(terminalEl, {
   send: (name, data) => session.send({ type: 'file', name, data }),
-  notice: notices.show,
+  notice: failed,
 });
 
 // Dragging a workspace from the list onto the terminal shows it beside the one in view.
@@ -340,7 +343,7 @@ handleMessage = createMessageHandler({
   views: { creator, git, files, settings, activity, workspaceList, loopsView, conversations },
   session,
   tiling,
-  showNotice: notices.show,
+  showNotice: failed,
   render,
 });
 

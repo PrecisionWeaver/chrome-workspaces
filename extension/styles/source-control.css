@@ -297,23 +297,6 @@
   align-self: flex-end;
 }
 
-#git-notice {
-  margin: 6px 4px 0;
-  padding: 4px 8px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-
-#git-notice.ok {
-  color: var(--good);
-}
-
-#git-notice.bad {
-  color: var(--bad);
-}
-
 button.git-branch-name {
   padding: 0 4px;
   background: none;

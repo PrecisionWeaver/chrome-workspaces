@@ -5,7 +5,7 @@ import type { LoopsEdit } from '../../../shared/workspaces/loop-draft';
 import type { LoopRunRecord } from '../../../shared/workspaces/loop-history';
 import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
 import type { Prompt, Workspace } from '../../../shared/protocol/workspace';
-import { loadPanelHtml, makeWorkspace } from '../../testing/fixtures';
+import { loadPanelHtml, makeWorkspace, lastToast } from '../../testing/fixtures';
 import { kindsOf } from './loops-list';
 import { createLoopsView, describeRecord, type LoopsView, seenKeyOf } from './loops-view';
 
@@ -439,7 +439,7 @@ describe('the loop form', () => {
     expect(saveButton().textContent).toBe('Saving…');
     view.setResult({ type: 'loopsResult', ok: true, message: 'Saved "Ship".' });
     expect(card('Review')).not.toBeNull();
-    expect(document.getElementById('loops-result')?.textContent).toBe('Saved "Ship".');
+    expect(lastToast()?.text).toBe('Saved "Ship".');
   });
 
   it('edits a loop under its own name, and keeps what was typed when the save is refused', () => {
@@ -708,7 +708,7 @@ describe('the Teams watcher form', () => {
     view.setResult({ type: 'loopsResult', ok: true, message: 'Saved "Teams watch".' });
     expect(sent.at(-1)).toEqual({ type: 'writeWatcherSettings', cwd: '~/watchers/teams', key: 'teams-watch', loops: ['Deploy check'], prLoops: [] });
     view.setResult({ type: 'loopsResult', ok: true, message: 'Allowed in ~/watchers/teams/.claude/settings.json.' });
-    expect(document.getElementById('loops-result')?.textContent).toBe('Saved "Teams watch". Allowed in ~/watchers/teams/.claude/settings.json.');
+    expect(lastToast()?.text).toBe('Saved "Teams watch". Allowed in ~/watchers/teams/.claude/settings.json.');
   });
 
   it('writes no permissions when that is unticked, or when the save fails', () => {

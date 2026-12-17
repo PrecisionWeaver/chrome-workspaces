@@ -3,8 +3,8 @@ import { MAX_UPLOAD_BYTES } from '../../../shared/protocol/protocol';
 export interface FileDropOptions {
   /** Sends a file to the terminal's session as base64; false when it is not connected. */
   send(name: string, base64: string): boolean;
-  /** Shows or, with null, clears a message about a file that could not be added. */
-  notice(text: string | null): void;
+  /** Says a file could not be added. */
+  notice(text: string): void;
 }
 
 const hasFiles = (event: DragEvent): boolean => [...(event.dataTransfer?.types ?? [])].includes('Files');
@@ -24,23 +24,16 @@ function readBase64(file: File): Promise<string> {
  * as a terminal does with a dragged file.
  */
 export function attachFileDrop(target: HTMLElement, { send, notice }: FileDropOptions): void {
-  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-  const warn = (text: string): void => {
-    notice(text);
-    clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => notice(null), 5000);
-  };
-
   async function add(files: readonly File[]): Promise<void> {
     for (const file of files) {
       if (file.size > MAX_UPLOAD_BYTES) {
-        warn(`${file.name} is over ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB, so it was not added.`);
+        notice(`${file.name} is over ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB, so it was not added.`);
         continue;
       }
       try {
-        if (!send(file.name || 'file', await readBase64(file))) warn('Not connected to the terminal, so the file was not added.');
+        if (!send(file.name || 'file', await readBase64(file))) notice('Not connected to the terminal, so the file was not added.');
       } catch {
-        warn(`Could not read ${file.name}.`);
+        notice(`Could not read ${file.name}.`);
       }
     }
   }

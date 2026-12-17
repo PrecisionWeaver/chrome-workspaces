@@ -6,6 +6,7 @@ import { createLoopForm } from './loop-form';
 import { createLoopsList } from './loops-list';
 import type { LoopsContext, LoopsViewOptions, Mode } from './loops-parts';
 import { renderWatcher, type WatcherSettings } from './watcher-form';
+import { toast } from '../ui/toast';
 
 export { describeRecord, seenKeyOf } from './loops-list';
 
@@ -51,7 +52,6 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
   const openButton = $<HTMLButtonElement>('loops-open');
   const newButton = $<HTMLButtonElement>('loops-new');
   const body = $<HTMLDivElement>('loops-body');
-  const resultEl = $<HTMLDivElement>('loops-result');
 
   let isOpen = false;
   let edit: LoopsEdit | null = null;
@@ -63,14 +63,9 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
   // What the watcher's save said, shown again beside what writing its folder's permissions says.
   let settingsPrefix: string | null = null;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
-  let resultTimer: ReturnType<typeof setTimeout> | undefined;
 
   function showResult(ok: boolean, message: string): void {
-    resultEl.hidden = false;
-    resultEl.className = ok ? 'ok' : 'bad';
-    resultEl.textContent = message;
-    clearTimeout(resultTimer);
-    resultTimer = setTimeout(() => (resultEl.hidden = true), 8000);
+    toast(message, { kind: ok ? 'ok' : 'bad' });
   }
 
   const refresh = () => send({ type: 'getLoopsEdit' });
@@ -119,7 +114,6 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     isOpen = true;
     mode = { kind: 'list' };
     section.hidden = false;
-    resultEl.hidden = true;
     render();
     refresh();
     clearInterval(pollTimer);

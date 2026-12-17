@@ -15,24 +15,6 @@
   margin: 0;
 }
 
-#settings-result {
-  margin-bottom: 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-#settings-result.ok {
-  border-color: color-mix(in srgb, var(--good) 45%, transparent);
-  color: var(--good);
-}
-
-#settings-result.bad {
-  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
-  color: var(--bad);
-}
-
 /* One column in the side panel; two and then three as it widens. The columns are built by `layoutCards`, not by CSS, so a card can lead one and none leaves a gap beneath the one above it. */
 #settings-body {
   flex: 1;

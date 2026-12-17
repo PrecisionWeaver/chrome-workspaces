@@ -6,7 +6,7 @@ import type { TimelineEvent } from '../../../shared/sessions/timeline';
 import { formatBytes, formatDuration, formatKb, formatTokens, newTokens } from '../ui/format';
 import { createSettingsView, type SettingsView } from './settings-view';
 import { installChrome } from '../../testing/chrome-mock';
-import { isolateDocumentListeners, loadPanelHtml, makeSession, makeSnapshot, makeUsageDay, makeUsageHours } from '../../testing/fixtures';
+import { isolateDocumentListeners, loadPanelHtml, makeSession, makeSnapshot, makeUsageDay, makeUsageHours, lastToast } from '../../testing/fixtures';
 
 isolateDocumentListeners();
 
@@ -272,27 +272,15 @@ describe('opening, closing and polling', () => {
   });
 });
 
-describe('result banner', () => {
-  it('shows an admin result for eight seconds, and polls so the change shows', async () => {
+describe('results', () => {
+  it('shows an admin result as a toast, good or bad, and polls so the change shows', async () => {
     await open();
     view.setResult({ type: 'adminResult', action: 'clearLog', ok: true, message: 'Log cleared.' });
-    expect($('settings-result').hidden).toBe(false);
-    expect($('settings-result').className).toBe('ok');
-    expect($('settings-result').textContent).toBe('Log cleared.');
+    expect(lastToast()).toEqual({ text: 'Log cleared.', kind: 'ok' });
     expect(sentOfType('system')).toHaveLength(1);
-    vi.advanceTimersByTime(8000);
-    expect($('settings-result').hidden).toBe(true);
 
     view.setResult({ type: 'adminResult', action: 'checkGh', ok: false, message: 'nope' });
-    expect($('settings-result').className).toBe('bad');
-  });
-
-  it('is cleared when the view opens again', async () => {
-    await open();
-    view.setResult({ type: 'adminResult', action: 'checkGh', ok: true, message: 'done' });
-    view.close();
-    view.show();
-    expect($('settings-result').hidden).toBe(true);
+    expect(lastToast()).toEqual({ text: 'nope', kind: 'bad' });
   });
 });
 
@@ -359,7 +347,7 @@ describe('the cards', () => {
       expect(Object.keys(copied)).toEqual(['extension', 'helper', 'storage', 'sessions']);
       expect(copied.extension).toBe('1.2.3');
       expect(copied.sessions).toEqual([{ id: 'ws-00000001', pid: 100, status: null, cwdMissing: false }]);
-      expect($('settings-result').textContent).toBe('Debug info copied.');
+      expect(lastToast()?.text).toBe('Debug info copied.');
     });
 
     it('says unknown when the version is not known', async () => {
@@ -979,7 +967,7 @@ describe('the cards', () => {
       expect(copy.title).toContain('0b7c1b4a-6f3e-4c1a-9d2e-123456789abc');
       copy.click();
       expect(writeText).toHaveBeenCalledWith('0b7c1b4a-6f3e-4c1a-9d2e-123456789abc');
-      expect($('settings-result').textContent).toBe('Session id copied.');
+      expect(lastToast()?.text).toBe('Session id copied.');
     });
 
     it('cannot expand a session that is not running, so there is no restart to reach', async () => {
@@ -1158,7 +1146,7 @@ describe('the cards', () => {
       });
       expect(editor.querySelector('input')!.value).toBe('~/code');
       view.setConfigSaved({ type: 'configSaved', ok: true, message: 'Saved.', edit: null });
-      expect($('settings-result').textContent).toBe('Saved.');
+      expect(lastToast()?.text).toBe('Saved.');
       expect($('settings-body').hidden).toBe(false);
       button('Edit', card('Configuration')).click();
       view.close();

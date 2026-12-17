@@ -14,6 +14,7 @@ import { renderFile } from './file-view';
 import { wireSendToClaude } from './send-to-claude';
 import { type GitGroup, loadFolded } from './git-groups';
 import { openLink } from '../ui/open-link';
+import { toast } from '../ui/toast';
 
 export interface GitViewOptions {
   send(message: ControlToHelper): boolean;
@@ -110,14 +111,12 @@ const REFRESH_TIMEOUT_MS = 30_000;
 const CHECKS_MS = 60_000;
 // A discard button asks twice; it disarms after this long.
 const ARM_MS = 3000;
-const NOTICE_MS = 6000;
 // How long a file that just changed stays highlighted.
 const FRESH_MS = 5000;
 
 export function createGitView(options: GitViewOptions): GitView {
   const section = $<HTMLElement>('git');
   const errorEl = $<HTMLDivElement>('git-error');
-  const noticeEl = $<HTMLDivElement>('git-notice');
   const refreshButton = $<HTMLButtonElement>('git-refresh');
   const searchInput = $<HTMLInputElement>('git-search');
   createDiffResizer($<HTMLElement>('diff-files-resizer'), $<HTMLElement>('diff-layout'));
@@ -133,7 +132,6 @@ export function createGitView(options: GitViewOptions): GitView {
   let previous = new Map<string, string>();
   let freshTimer: ReturnType<typeof setTimeout> | undefined;
   let checksAt = 0;
-  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   const ctx: GitViewContext = {
     ...options,
@@ -193,11 +191,7 @@ export function createGitView(options: GitViewOptions): GitView {
   }
 
   function showNotice(text: string, ok: boolean): void {
-    noticeEl.hidden = false;
-    noticeEl.className = ok ? 'ok' : 'bad';
-    noticeEl.textContent = text;
-    clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => (noticeEl.hidden = true), NOTICE_MS);
+    toast(text, { kind: ok ? 'ok' : 'bad' });
   }
 
   function closeQuietly(): void {
@@ -280,7 +274,6 @@ export function createGitView(options: GitViewOptions): GitView {
       ctx.pushing = false;
       ctx.arming.clear();
       ctx.branches = [];
-      noticeEl.hidden = true;
       ctx.messageInput.value = '';
       ctx.filter = searchInput.value = '';
       loaded = false;

@@ -205,3 +205,14 @@ export function makeHistoryEntry(overrides: Partial<HistoryEntry> = {}): History
     ...overrides,
   };
 }
+
+/** The toasts showing, oldest first: what each says and its kind. */
+export function shownToasts(): { text: string; kind: string }[] {
+  return [...document.querySelectorAll<HTMLElement>('#toasts .toast')].map((node) => ({
+    text: node.querySelector('.toast-text')?.textContent ?? '',
+    kind: [...node.classList].find((name) => name !== 'toast') ?? '',
+  }));
+}
+
+/** The newest toast showing, or null. */
+export const lastToast = (): { text: string; kind: string } | null => shownToasts().at(-1) ?? null;
