@@ -1,4 +1,4 @@
-import type { CiState, MergeState, MyReview, ReviewRequest } from '../../../shared/protocol/pull-requests';
+import type { CiState, MergeState, MyReview, ReviewRequest, ReviewSource } from '../../../shared/protocol/pull-requests';
 
 const BLOCKED_REASONS: Record<string, string> = {
   BLOCKED: 'Blocked',
@@ -19,7 +19,7 @@ function standing(mergeStateStatus: string, reviewDecision: string | null): Stan
   return { merge: 'unknown', mergeReason: null };
 }
 
-export type Lookup = Standing & Pick<ReviewRequest, 'branch' | 'myReview' | 'ci'>;
+export type Lookup = Standing & Pick<ReviewRequest, 'branch' | 'myReview' | 'ci' | 'head'>;
 
 interface PullRequestNode {
   url: string;
@@ -75,6 +75,7 @@ export function parseMergeStatuses(json: string): Map<string, Lookup> {
       branch: pr.headRefName ?? '',
       myReview: myReview(pr, viewer),
       ci: ciOf(pr),
+      head: pr.headRefOid ?? '',
     });
   }
   return result;
@@ -97,14 +98,24 @@ export function ticketFromTitle(title: string): string | null {
   return (title.replace(/\[[^\]]*\]/g, ' ').match(TICKET) ?? title.match(TICKET))?.[0] ?? null;
 }
 
-/** Merges one or more gh search results; a PR found by more than one search appears once. */
-export function parseReviewRequests(jsons: readonly string[]): ReviewRequest[] {
+/**
+ * Merges one or more gh search results; a PR found by more than one search appears once. `sources` names what each
+ * result is, in the same order, and a PR carries every source that found it; a result past their end names none.
+ */
+export function parseReviewRequests(jsons: readonly string[], sources: readonly ReviewSource[] = []): ReviewRequest[] {
   const byUrl = new Map<string, GhPullRequest>();
-  for (const json of jsons) {
+  const found = new Map<string, ReviewSource[]>();
+  jsons.forEach((json, index) => {
     const raw = JSON.parse(json) as unknown;
     if (!Array.isArray(raw)) throw new Error(`unexpected gh output: ${json.slice(0, 200)}`);
-    for (const pr of raw as GhPullRequest[]) byUrl.set(pr.url, pr);
-  }
+    const source = sources[index];
+    for (const pr of raw as GhPullRequest[]) {
+      byUrl.set(pr.url, pr);
+      const known = found.get(pr.url) ?? [];
+      if (source && !known.includes(source)) known.push(source);
+      found.set(pr.url, known);
+    }
+  });
   return [...byUrl.values()]
     .map((pr) => ({
       repo: pr.repository.nameWithOwner,
@@ -120,6 +131,8 @@ export function parseReviewRequests(jsons: readonly string[]): ReviewRequest[] {
       mergeReason: null,
       myReview: 'none' as MyReview,
       ci: null,
+      found: found.get(pr.url) ?? [],
+      head: '',
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }

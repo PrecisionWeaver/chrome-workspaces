@@ -20,6 +20,8 @@ const review: ReviewRequest = {
   mergeReason: null,
   myReview: 'none',
   ci: null,
+  found: ['requested'],
+  head: '',
 };
 const defaultCwd = mkdtempSync(join(tmpdir(), 'cw-default-'));
 const repoDir = mkdtempSync(join(tmpdir(), 'cw-repo-'));

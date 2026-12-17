@@ -34,10 +34,12 @@ import { createRunStatus } from './loops/run-status';
 import { LoopHistoryStore } from './loops/history-store';
 import { trimReply } from '../../shared/workspaces/loop-history';
 import { createGitService } from './git/git';
+import type { ReviewSource } from '../../shared/protocol/pull-requests';
 import { createGh, newPullRequestUrl } from './git/gh';
 import { codeModeDefault } from './claude/code-mode-default';
 import { startSession, type StartSessionDeps } from './pty/start-session';
 import { BY_HAND, LoopScheduler } from './loops/scheduler';
+import { AutoTrigger, BY_PULL_REQUEST } from './loops/auto-trigger';
 import { prRunWorkspace } from './git/pr-workspace';
 import { SeenStore } from './store/seen-store';
 import { describeTrigger, readLoopsState, saveLoopEntry, writeWatcherSettings } from './loops/loops-editor';
@@ -139,16 +141,18 @@ const REVIEW_POLL_MS = 5 * 60_000;
 const gh = createGh(shell);
 // Your own PRs are searched in every repo you have configured, watched or not.
 const ownRepos = [...new Set([...config.watchRepos, ...Object.keys(config.repoDirs)])];
-const reviewSearches = [
-  GH_REVIEW_REQUESTS,
-  ...(config.watchRepos.length ? [ghWatchedPrs(config.watchRepos)] : []),
-  ...(ownRepos.length ? [ghOwnPrs(ownRepos)] : []),
+// Each search with what it finds, which the loop triggers read from a PR's `found`.
+const reviewSearches: [string, ReviewSource][] = [
+  [GH_REVIEW_REQUESTS, 'requested'],
+  ...(config.watchRepos.length ? [[ghWatchedPrs(config.watchRepos), 'watched'] as [string, ReviewSource]] : []),
+  ...(ownRepos.length ? [[ghOwnPrs(ownRepos), 'own'] as [string, ReviewSource]] : []),
 ];
 // gh exits non-zero when GraphQL reports an error for any PR, but its stdout still holds the rest.
 const ghMergeStates = (query: string) => gh('gh api graphql -f query="$CW_QUERY"', { env: { CW_QUERY: query }, keepStdout: true });
-const reviews = new ReviewsPoller(() => Promise.all(reviewSearches.map((search) => gh(search))), ghMergeStates, undefined, {
+const reviews = new ReviewsPoller(() => Promise.all(reviewSearches.map(([search]) => gh(search))), ghMergeStates, undefined, {
   // PRs you reviewed no longer match a review request, so they are looked for separately, in every repo.
   fetchReviewed: async () => [await gh(ghReviewedPrs)],
+  sources: reviewSearches.map(([, source]) => source),
 });
 const prompts = () => readAllPrompts([config.promptsFile, ...config.promptsFiles]);
 const templates = () => readTemplatesFile(config.templatesFile);
@@ -246,6 +250,7 @@ const control = new ControlHub({
       next: scheduler.upcoming(),
       queued: scheduler.queued(),
       history: loopHistory.all(),
+      repos: Object.entries(config.repoDirs).flatMap(([repo, dir]) => (isDirectory(dir) ? [repo] : [])),
     }),
     save: (previous, entry, version) => saveLoopEntry(config.loopsFile, previous, entry, version),
     trigger: (name, pr) => {
@@ -370,6 +375,20 @@ const scheduler = new LoopScheduler({
   log: console.log,
 });
 scheduleRuns = scheduler;
+// A loop's `on` starts it for pull request events the review poll finds, as `cw trigger --pr` would.
+const autoTrigger = new AutoTrigger({
+  loops: () => readLoopsFile(config.loopsFile),
+  reviews: () => reviews.state(),
+  hasFolder: (repo) => {
+    const dir = config.repoDirs[repo];
+    return dir !== undefined && isDirectory(dir);
+  },
+  hasWorkspace: (pr) => store.list().some((ws) => ws.pr === pr),
+  seen,
+  trigger: (loop, pr) => scheduler.trigger(loop, BY_PULL_REQUEST, pr),
+  log: console.log,
+});
+reviews.onChange(() => autoTrigger.check());
 
 const server = await startServer({
   host: HOST,

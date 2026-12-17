@@ -61,6 +61,16 @@ describe('wantsPullRequest and isPullRequestUrl', () => {
 });
 
 describe('parseLoops', () => {
+  it('reads the pull request events that start a loop, and leaves out one whose triggers cannot be read or that runs in a workspace of its own', () => {
+    const on = [{ event: 'review-requested', repos: ['acme/app'] }];
+    expect(parseLoops([{ name: 'PR review', steps: ['/code-review PR-URL'], on }])).toEqual([
+      { name: 'PR review', steps: [{ prompt: '/code-review PR-URL', gate: false }], on },
+    ]);
+    // Each run for a PR gets a workspace of its own, which a loop that names one could not give it.
+    expect(parseLoops([{ name: 'Pinned', steps: ['go'], workspace: 'Reviews', on }])).toEqual([]);
+    expect(parseLoops([{ name: 'Bad', steps: ['go'], on: [{ event: 'pushed', repos: ['acme/app'] }] }])).toEqual([]);
+  });
+
   it('reads steps written as text or as an object, and marks only an explicit gate', () => {
     expect(parseLoops([{ name: ' Review PR ', steps: ['/code-review PR-URL', { prompt: ' draft it ' }, { prompt: 'post it', gate: true }] }])).toEqual([
       {

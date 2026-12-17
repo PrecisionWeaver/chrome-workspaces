@@ -24,6 +24,14 @@ describe('a loop as the form edits it', () => {
       { name: 'Weekdays', steps: [{ prompt: 'a', gate: false }], schedule: { at: ['09:00', '14:30'], days: [1, 2, 3, 4, 5] } },
       { name: 'Everyday', steps: [{ prompt: 'a', gate: false }], schedule: { at: ['07:05'], days: [0, 1, 2, 3, 4, 5, 6] } },
       { name: 'Some days', steps: [{ prompt: 'a', gate: false }], schedule: { at: ['18:00'], days: [1, 4] } },
+      {
+        name: 'PR review',
+        steps: [{ prompt: '/code-review PR-URL', gate: false }],
+        on: [
+          { event: 'review-requested', repos: ['acme/app', 'acme/web'] },
+          { event: 'ci-failed', repos: ['acme/app'] },
+        ],
+      },
     ];
     expect(parseLoops(loops.map((loop) => entryFromDraft(draftFromLoop(loop))))).toEqual(loops);
   });
@@ -90,6 +98,31 @@ describe('what stops a loop from being saved', () => {
 
   it('lets a loop keep its own name when it is edited, since only the other loops count', () => {
     expect(draftProblems(draft({ name: 'Review' }), [])).toEqual([]);
+  });
+});
+
+describe('pull request triggers in the form', () => {
+  const turnOn = (event: string, repos: string) => (trigger: LoopDraft['triggers'][number]) =>
+    trigger.event === event ? { ...trigger, on: true, repos } : trigger;
+
+  it('writes only the events that are on, with their repos split on commas and spaces', () => {
+    const entry = entryFromDraft(draft({ triggers: emptyDraft().triggers.map(turnOn('new-pr', ' acme/app,  acme/web ')) }));
+    expect(entry.on).toEqual([{ event: 'new-pr', repos: ['acme/app', 'acme/web'] }]);
+    expect(entryFromDraft(draft()).on).toBeUndefined();
+  });
+
+  it('asks for repos written as owner/name, each with a folder to start in, and no workspace of its own', () => {
+    const problemsWith = (repos: string, over: Partial<LoopDraft> = {}) =>
+      draftProblems(draft({ triggers: emptyDraft().triggers.map(turnOn('review-requested', repos)), ...over }), [], ['acme/app']);
+    expect(problemsWith('acme/app')).toEqual([]);
+    expect(problemsWith('')).toContain('List the repos to watch for review requests.');
+    expect(problemsWith('acme app/x')).toContain('Write each repo as owner/name, like acme/app.');
+    expect(problemsWith('acme/web')).toContain('acme/web has no folder in repoDirs, so a run for its PRs has nowhere to start.');
+    expect(problemsWith('acme/app', { workspace: 'Reviews' })).toContain(
+      'A loop started for pull requests gets a workspace for each one; leave Workspace empty.',
+    );
+    // A helper that has not said which repos have folders is not second-guessed.
+    expect(draftProblems(draft({ triggers: emptyDraft().triggers.map(turnOn('review-requested', 'acme/web')) }), [])).toEqual([]);
   });
 });
 

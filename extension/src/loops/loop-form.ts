@@ -3,6 +3,7 @@ import type { ControlToClient } from '../../../shared/protocol/protocol';
 import type { SlashCommand } from '../../../shared/protocol/workspace';
 import { oneLine } from '../../../shared/sessions/timeline';
 import { DAY_NAMES, draftProblems, type IntervalUnit, type LoopDraft } from '../../../shared/workspaces/loop-draft';
+import type { TriggerEvent } from '../../../shared/workspaces/loop-triggers';
 import { MAX_LOOP_STEPS } from '../../../shared/workspaces/loops';
 import { describeStep, rankChoices, type StepChoice, stepChoices } from '../../../shared/workspaces/step-picker';
 import { el } from '../ui/dom';
@@ -10,6 +11,11 @@ import { button, checkbox, field, textInput } from '../ui/form';
 import { formFooter, type LoopFormState, type LoopsContext } from './loops-parts';
 
 const DAY_LABELS = DAY_NAMES.map((day) => day[0].toUpperCase() + day.slice(1));
+const TRIGGER_LABELS: Record<TriggerEvent, string> = {
+  'review-requested': 'A review is requested from you',
+  'new-pr': 'A new PR opens in a watched repo',
+  'ci-failed': 'Checks fail on one of your PRs',
+};
 
 export interface LoopForm {
   /** Opens the form on a loop (`previous` names the one it replaces; null for a new loop). */
@@ -53,7 +59,7 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
     const form = el('div', '', 'loops-form');
     const foot = formFooter(
       ctx,
-      () => draftProblems(draft, others),
+      () => draftProblems(draft, others, ctx.edit()?.repos),
       () => ctx.save(state.previous, draft),
       'Save',
     );
@@ -252,7 +258,7 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
     );
     form.append(stepsField);
 
-    form.append(scheduleFields(draft, changed));
+    form.append(scheduleFields(draft, changed), triggerFields(draft, changed));
 
     const fresh = checkbox('New conversation each run', draft.fresh, (checked) => {
       draft.fresh = checked;
@@ -368,6 +374,41 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
       });
       wrap.append(days);
     }
+    return wrap;
+  }
+
+  /** The pull request events that start the loop, each a checkbox with the repos it watches beside it. */
+  function triggerFields(draft: LoopDraft, changed: () => void): HTMLElement {
+    const wrap = el('fieldset', '', 'loops-triggers');
+    wrap.append(el('legend', 'Starts for pull requests'));
+    for (const trigger of draft.triggers) {
+      const row = el('div', '', 'loops-row loops-trigger');
+      const repos = textInput(trigger.repos, 'acme/app, acme/web', (value) => {
+        trigger.repos = value;
+        changed();
+      });
+      repos.setAttribute('aria-label', `Repos for: ${TRIGGER_LABELS[trigger.event]}`);
+      repos.disabled = !trigger.on;
+      row.append(
+        checkbox(TRIGGER_LABELS[trigger.event], trigger.on, (checked) => {
+          trigger.on = checked;
+          repos.disabled = !checked;
+          changed();
+        }),
+        repos,
+      );
+      wrap.append(row);
+    }
+    const folders = ctx.edit()?.repos ?? [];
+    wrap.append(
+      el(
+        'p',
+        `Each run gets a workspace of its own for the PR, with PR-URL filled in, once per PR (once per pushed commit for failing checks). Nothing starts for what is already open when you add one. ${
+          folders.length ? `Repos with a folder: ${folders.join(', ')}.` : 'Only repos with a folder in repoDirs can be watched.'
+        } A new PR is looked for in watchRepos only.`,
+        'config-hint',
+      ),
+    );
     return wrap;
   }
 

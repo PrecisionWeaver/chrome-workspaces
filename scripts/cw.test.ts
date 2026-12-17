@@ -37,6 +37,17 @@ async function cw(...args: string[]): Promise<{ code: number; out: string; err: 
 }
 
 describe('cw', () => {
+  it('lists each loop with what starts it on its own', async () => {
+    h.loopsFile.push(
+      { name: 'PR review', steps: [{ prompt: '/code-review PR-URL', gate: false }], on: [{ event: 'review-requested', repos: ['acme/app'] }] },
+      { name: 'Deploy check', steps: [{ prompt: 'check the deploy', gate: false }] },
+    );
+    const { code, out } = await cw('loops');
+    expect(code).toBe(0);
+    expect(out).toContain('PR review  (Starts for review requests in acme/app)');
+    expect(out).toContain('Deploy check\n');
+  });
+
   it('lists, finds and archives a workspace, then restores it', async () => {
     const made = h.store.create({ name: 'acme-app', ticket: 'PROJ-123', cwd: h.defaultCwd });
     h.statuses[made.id] = 'working';

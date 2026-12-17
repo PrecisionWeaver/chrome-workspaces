@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { DATA_DIR, HOST, PORT } from '../helper/src/platform/config';
 import { CONDUCTOR_BRIEF, CONDUCTOR_NAME } from '../shared/workspaces/conductor';
 import { findWorkspace, parseCommand } from './cw-args';
+import { describeTriggers } from '../shared/workspaces/loop-triggers';
 import type { Loop } from '../shared/workspaces/loops';
 import { describeSchedule } from '../shared/workspaces/schedule';
 
@@ -150,7 +151,11 @@ async function main(argv: string[]): Promise<void> {
       for (const loop of loops) {
         const at = next[loop.name] ? new Date(next[loop.name]).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : null;
         const where = loop.workspace ? `in ${loop.workspace}` : 'in a new workspace';
-        console.log(loop.schedule ? `${loop.name}  (${describeSchedule(loop.schedule)}, ${where}; next ${at})` : loop.name);
+        const starts = [
+          ...(loop.schedule ? [`${describeSchedule(loop.schedule)}, ${where}; next ${at}`] : []),
+          ...(describeTriggers(loop) ? [describeTriggers(loop)] : []),
+        ];
+        console.log(starts.length ? `${loop.name}  (${starts.join('; ')})` : loop.name);
         for (const [index, step] of loop.steps.entries()) console.log(`  ${index + 1}. ${step.gate ? '[gate] ' : ''}${step.prompt.replace(/\s+/g, ' ')}`);
       }
       if (queued.length) console.log(`Waiting for a run to finish: ${queued.join(', ')}`);

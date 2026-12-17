@@ -455,6 +455,53 @@ describe('picking steps', () => {
   });
 });
 
+describe('starting a loop for pull requests', () => {
+  const PR_REVIEW: Loop = {
+    name: 'PR review',
+    steps: [{ prompt: '/code-review PR-URL', gate: false }],
+    on: [{ event: 'review-requested', repos: ['acme/app'] }],
+  };
+  const rows = () => [...body().querySelectorAll<HTMLElement>('.loops-trigger')];
+  const toggle = (row: HTMLElement) => row.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  const repos = (row: HTMLElement) => row.querySelector<HTMLInputElement>('input[type="text"]')!;
+
+  it('says on the card what starts the loop', () => {
+    open(edit({ loops: [PR_REVIEW] }));
+    expect(card('PR review').textContent).toContain('Starts for review requests in acme/app');
+  });
+
+  it('turns an event on with its repos, suggests the repos that have folders, and saves them as the loop’s triggers', () => {
+    open(edit({ repos: ['acme/app', 'acme/web'] }));
+    click('Edit', card('Deploy check'));
+    expect(rows().map((row) => row.querySelector('span')?.textContent)).toEqual([
+      'A review is requested from you',
+      'A new PR opens in a watched repo',
+      'Checks fail on one of your PRs',
+    ]);
+    expect(body().querySelector('.loops-triggers')?.textContent).toContain('acme/app, acme/web');
+    expect(repos(rows()[0]).disabled).toBe(true);
+    toggle(rows()[0]).click();
+    expect(repos(rows()[0]).disabled).toBe(false);
+    expect(problems()).toEqual(['List the repos to watch for review requests.']);
+    type(repos(rows()[0]), 'acme/other');
+    expect(problems()).toEqual(['acme/other has no folder in repoDirs, so a run for its PRs has nowhere to start.']);
+    type(repos(rows()[0]), 'acme/app');
+    expect(problems()).toEqual([]);
+    saveButton().click();
+    expect(sent.at(-1)).toMatchObject({ type: 'saveLoop', loop: { name: 'Deploy check', on: [{ event: 'review-requested', repos: ['acme/app'] }] } });
+  });
+
+  it('opens a loop’s triggers as they are', () => {
+    open(edit({ loops: [PR_REVIEW], repos: ['acme/app'] }));
+    click('Edit', card('PR review'));
+    expect(rows().map((row) => [toggle(row).checked, repos(row).value])).toEqual([
+      [true, 'acme/app'],
+      [false, ''],
+      [false, ''],
+    ]);
+  });
+});
+
 describe('keyboard focus across redraws', () => {
   const fields = () => [...body().querySelectorAll<HTMLInputElement>('.config-field input')];
 

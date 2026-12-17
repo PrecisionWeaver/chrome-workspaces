@@ -1,6 +1,7 @@
 // Used by the extension bundle — keep this free of Node imports.
 import { MAX_PROMPT_LENGTH } from '../protocol/protocol';
 import type { LoopHistory } from './loop-history';
+import { isRepoName, type LoopTrigger, TRIGGER_EVENTS, type TriggerEvent } from './loop-triggers';
 import { type Loop, type LoopStep, MAX_CWD, MAX_LOOP_NAME, MAX_LOOP_STEPS, MAX_WORKSPACE_NAME, parseLoops } from './loops';
 import { MAX_EVERY_MINUTES, MAX_TIMES, MIN_EVERY_MINUTES, type LoopSchedule } from './schedule';
 
@@ -13,6 +14,7 @@ export interface LoopEntry {
   cwd?: string;
   fresh?: true;
   enabled?: false;
+  on?: LoopTrigger[];
 }
 
 export type IntervalUnit = 'm' | 'h' | 'd';
@@ -29,6 +31,15 @@ export interface LoopDraft {
   cwd: string;
   fresh: boolean;
   enabled: boolean;
+  /** One per event, in `TRIGGER_EVENTS` order: whether it starts the loop, and its repos as typed. */
+  triggers: TriggerDraft[];
+}
+
+/** A pull request event as the form edits it. */
+export interface TriggerDraft {
+  event: TriggerEvent;
+  on: boolean;
+  repos: string;
 }
 
 /** The loops file as the Loops view shows it. */
@@ -45,6 +56,8 @@ export interface LoopsEdit {
   queued: string[];
   /** The runs that have ended, newest first, by loop name in lower case. */
   history: LoopHistory;
+  /** The repos in `repoDirs` with a folder, which a loop's pull request triggers can watch. */
+  repos?: string[];
 }
 
 export const DAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
@@ -53,8 +66,27 @@ const UNIT_MINUTES: Record<IntervalUnit, number> = { m: 1, h: 60, d: 24 * 60 };
 const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 export function emptyDraft(): LoopDraft {
-  return { name: '', steps: [{ prompt: '', gate: false }], schedule: { kind: 'none' }, workspace: '', cwd: '', fresh: false, enabled: true };
+  return {
+    name: '',
+    steps: [{ prompt: '', gate: false }],
+    schedule: { kind: 'none' },
+    workspace: '',
+    cwd: '',
+    fresh: false,
+    enabled: true,
+    triggers: triggerDrafts(undefined),
+  };
 }
+
+/** A row for every event, filled from the loop's own triggers. */
+function triggerDrafts(on: readonly LoopTrigger[] | undefined): TriggerDraft[] {
+  return TRIGGER_EVENTS.map((event) => {
+    const trigger = on?.find((each) => each.event === event);
+    return { event, on: trigger !== undefined, repos: trigger?.repos.join(', ') ?? '' };
+  });
+}
+
+const splitRepos = (text: string): string[] => text.split(/[,\s]+/).filter(Boolean);
 
 function scheduleDraft(schedule: LoopSchedule | undefined): ScheduleDraft {
   if (!schedule) return { kind: 'none' };
@@ -74,6 +106,7 @@ export function draftFromLoop(loop: Loop): LoopDraft {
     cwd: loop.cwd ?? '',
     fresh: loop.fresh === true,
     enabled: loop.enabled !== false,
+    triggers: triggerDrafts(loop.on),
   };
 }
 
@@ -89,6 +122,7 @@ export function entryFromDraft(draft: LoopDraft): LoopEntry {
   const { schedule } = draft;
   const workspace = draft.workspace.trim();
   const cwd = draft.cwd.trim();
+  const on = draft.triggers.filter((trigger) => trigger.on).map(({ event, repos }) => ({ event, repos: splitRepos(repos) }));
   return {
     name: draft.name.trim(),
     steps: draft.steps.map((step) => (step.gate ? { prompt: step.prompt.trim(), gate: true as const } : step.prompt.trim())),
@@ -98,7 +132,27 @@ export function entryFromDraft(draft: LoopDraft): LoopEntry {
     ...(cwd ? { cwd } : {}),
     ...(draft.fresh && workspace ? { fresh: true as const } : {}),
     ...(draft.enabled ? {} : { enabled: false as const }),
+    ...(on.length ? { on } : {}),
   };
+}
+
+const EVENT_NAMES: Record<TriggerEvent, string> = { 'review-requested': 'review requests', 'new-pr': 'new PRs', 'ci-failed': 'failing checks' };
+
+/** What is wrong with a draft's pull request triggers; `folders` (the repos with a folder) is checked only when known. */
+function triggerProblems(draft: LoopDraft, folders: readonly string[] | undefined): string[] {
+  const problems: string[] = [];
+  const on = draft.triggers.filter((trigger) => trigger.on);
+  if (on.length && draft.workspace.trim()) problems.push('A loop started for pull requests gets a workspace for each one; leave Workspace empty.');
+  const known = folders && new Set(folders.map((repo) => repo.toLowerCase()));
+  for (const trigger of on) {
+    const repos = splitRepos(trigger.repos);
+    if (repos.length === 0) problems.push(`List the repos to watch for ${EVENT_NAMES[trigger.event]}.`);
+    else if (!repos.every(isRepoName)) problems.push('Write each repo as owner/name, like acme/app.');
+    else if (known)
+      for (const repo of repos)
+        if (!known.has(repo.toLowerCase())) problems.push(`${repo} has no folder in repoDirs, so a run for its PRs has nowhere to start.`);
+  }
+  return [...new Set(problems)];
 }
 
 /** A copy of a loop under a name no other loop has: "Name copy", then "Name copy 2". */
@@ -116,7 +170,7 @@ export function copyName(name: string, taken: readonly string[]): string {
  * What stops a draft from being saved, in words for the form; empty when it can be. `others` are the names of the
  * other loops, which it may not share.
  */
-export function draftProblems(draft: LoopDraft, others: readonly string[]): string[] {
+export function draftProblems(draft: LoopDraft, others: readonly string[], folders?: readonly string[]): string[] {
   const problems: string[] = [];
   const name = draft.name.trim();
   if (!name) problems.push('Give the loop a name.');
@@ -143,6 +197,7 @@ export function draftProblems(draft: LoopDraft, others: readonly string[]): stri
   if (draft.workspace.trim().length > MAX_WORKSPACE_NAME) problems.push(`The workspace name is longer than ${MAX_WORKSPACE_NAME} characters.`);
   if (draft.cwd.trim().length > MAX_CWD) problems.push('The folder path is too long.');
   if (draft.fresh && !draft.workspace.trim()) problems.push('A new conversation each run needs a workspace for the runs to go to.');
+  problems.push(...triggerProblems(draft, folders));
   // The helper reads the entry the same way it reads the file, so nothing the form lets through is left out there.
   if (problems.length === 0 && parseLoops([entryFromDraft(draft)]).length !== 1) problems.push('The helper could not read this loop.');
   return problems;
