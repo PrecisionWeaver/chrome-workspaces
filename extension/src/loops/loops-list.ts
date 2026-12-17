@@ -1,6 +1,6 @@
 import type { Workspace } from '../../../shared/protocol/workspace';
 import { oneLine } from '../../../shared/sessions/timeline';
-import { copyName, draftFromLoop, emptyDraft, type LoopDraft, type LoopsEdit } from '../../../shared/workspaces/loop-draft';
+import { copyName, draftFromLoop, type LoopDraft, type LoopsEdit } from '../../../shared/workspaces/loop-draft';
 import { type LoopRunRecord, runsOfLoop } from '../../../shared/workspaces/loop-history';
 import { describeTriggers } from '../../../shared/workspaces/loop-triggers';
 import {
@@ -347,19 +347,8 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
       body.replaceChildren(el('p', error ? `Could not read the loops file: ${error}` : 'Loading…', 'settings-note'));
       return;
     }
-    const top = el('div', '', 'loops-top');
-    top.append(
-      el('p', `Saved in ${current.path}. Steps marked "waits for you" stop the run until you send them.`, 'settings-note'),
-      (() => {
-        const actions = el('div', '', 'settings-actions');
-        actions.append(
-          button('New loop', () => openLoop(null, emptyDraft())),
-          button('New Teams watcher', () => ctx.setMode({ kind: 'watcher', draft: newWatcher(), allow: true })),
-        );
-        return actions;
-      })(),
-    );
-    const parts: HTMLElement[] = [top];
+    // The search and tabs lead; New loop is in the bar above, and where the file is goes at the foot.
+    const parts: HTMLElement[] = [];
     if (current.held) parts.push(el('p', `${current.held} Run now still starts a run.`, 'settings-note warn loops-held'));
     if (current.skipped > 0)
       parts.push(
@@ -386,7 +375,7 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
     const kinds = new Map(current.loops.map((loop) => [loop, kindsOf(loop, runsOf(loop.name).length > 0)]));
     const counts = new Map<LoopKind, number>();
     for (const list of kinds.values()) for (const k of list) counts.set(k, (counts.get(k) ?? 0) + 1);
-    if (current.loops.length > 1) top.append(filterBar(counts, current.loops.length));
+    if (current.loops.length > 1) parts.unshift(filterBar(counts, current.loops.length));
     const shown = current.loops.filter((loop) => (kind === 'all' || kinds.get(loop)?.includes(kind)) && matchesQuery(loop, query));
     if (current.loops.length > 0 && shown.length === 0) {
       const none = el('p', 'No loops match. ', 'settings-empty');
@@ -400,6 +389,12 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
       parts.push(none);
     }
     for (const loop of shown) parts.push(loopCard(loop, current));
+    const foot = el('div', '', 'loops-foot');
+    foot.append(
+      el('p', `Saved in ${current.path}. Steps marked "waits for you" stop the run until you send them.`, 'settings-note'),
+      button('New Teams watcher', () => ctx.setMode({ kind: 'watcher', draft: newWatcher(), allow: true })),
+    );
+    parts.push(foot);
     // The tabs are rebuilt on every redraw, the poll's included, so they keep the place they were scrolled to.
     const scrolled = body.querySelector('.loops-filter-tabs')?.scrollLeft ?? 0;
     body.replaceChildren(...parts);

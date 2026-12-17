@@ -1,5 +1,5 @@
 import type { ControlToClient } from '../../../shared/protocol/protocol';
-import { entryFromDraft, type LoopDraft, type LoopsEdit } from '../../../shared/workspaces/loop-draft';
+import { emptyDraft, entryFromDraft, type LoopDraft, type LoopsEdit } from '../../../shared/workspaces/loop-draft';
 import { $, createArming, wireBack } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
 import { createLoopForm } from './loop-form';
@@ -49,6 +49,7 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
   const { send, onToggle } = options;
   const section = $<HTMLElement>('loops');
   const openButton = $<HTMLButtonElement>('loops-open');
+  const newButton = $<HTMLButtonElement>('loops-new');
   const body = $<HTMLDivElement>('loops-body');
   const resultEl = $<HTMLDivElement>('loops-result');
 
@@ -101,6 +102,8 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
 
   function render(): void {
     if (!isOpen) return;
+    // New loop belongs to the list; a form has its own Save and Cancel.
+    newButton.hidden = mode.kind !== 'list';
     const scroll = body.scrollTop;
     // The poll, arming and the folder's commands all redraw; focus (and a field's caret) stays where it was.
     keepFocus(body, () => {
@@ -137,6 +140,7 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
 
   wireBack('loops-close', close, () => isOpen);
   $<HTMLButtonElement>('loops-refresh').addEventListener('click', refresh);
+  newButton.addEventListener('click', () => loopForm.open(null, emptyDraft()));
 
   return {
     get isOpen() {

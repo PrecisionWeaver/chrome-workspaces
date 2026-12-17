@@ -150,6 +150,18 @@ describe('the list of loops', () => {
     expect(sent.at(-1)).toEqual({ type: 'triggerLoop', name: 'Pinned review' });
   });
 
+  it('offers New loop in the bar on the list only, and New Teams watcher under the last card', () => {
+    open();
+    const newLoop = document.getElementById('loops-new') as HTMLButtonElement;
+    expect(newLoop.hidden).toBe(false);
+    expect(body().lastElementChild?.textContent).toContain('New Teams watcher');
+    expect(body().lastElementChild?.textContent).toContain('Saved in ~/.chrome-workspaces/loops.json');
+    newLoop.click();
+    expect(newLoop.hidden).toBe(true);
+    click('Cancel');
+    expect(newLoop.hidden).toBe(false);
+  });
+
   it('deletes a loop only on a second press', () => {
     open();
     const remove = click('Delete', card('Deploy check'));
@@ -399,7 +411,7 @@ describe('past runs', () => {
 describe('the loop form', () => {
   it('makes a loop: Save stays off while something is missing, and sends the entry the file gets', () => {
     open();
-    click('New loop');
+    click('New loop', document.getElementById('loops-bar') as HTMLElement);
     click('Advanced');
     expect(problems()).toEqual(['Give the loop a name.', 'Step 1 is empty.']);
     expect(saveButton().disabled).toBe(true);
@@ -487,7 +499,7 @@ describe('picking steps', () => {
   it('opens a new loop in Simple, asks for the default folder’s commands, and lists prompts and commands in the picker', () => {
     prompts = [{ section: 'Reviews', text: '/code-review PR-URL' }];
     open();
-    click('New loop');
+    click('New loop', document.getElementById('loops-bar') as HTMLElement);
     expect(modeButton('Simple').classList.contains('active')).toBe(true);
     expect(sent.at(-1)).toEqual({ type: 'listCommandsIn', cwd: '' });
     view.setCommands({ type: 'commandsIn', cwd: '', commands, error: null });
@@ -506,7 +518,7 @@ describe('picking steps', () => {
   it('moves through the picker with the arrow keys, and Custom text switches to Advanced with an empty step to type', () => {
     prompts = [{ section: 'Follow-ups', text: 'yes, continue' }];
     open();
-    click('New loop');
+    click('New loop', document.getElementById('loops-bar') as HTMLElement);
     click('Add step');
     search().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect([...body().querySelectorAll('.loops-picker-row')].map((row) => row.classList.contains('active'))).toEqual([false, true]);
