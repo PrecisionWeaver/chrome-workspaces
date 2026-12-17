@@ -321,7 +321,7 @@ export async function startHarness(): Promise<Harness> {
     codeModeDefault: () => fakes.codeModeDefault,
     workingDir: (id) => fakes.workingDirs[id] ?? null,
     activity: (id) => (fakes.activityFiles[id] ? readActivity(fakes.activityFiles[id]) : null),
-    searchConversations: (query) => {
+    searchConversations: async (query) => {
       fakes.conversationQueries.push(query);
       if (fakes.conversationHits === null) throw new Error('search failed');
       return fakes.conversationHits;

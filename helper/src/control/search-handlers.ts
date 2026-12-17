@@ -11,10 +11,10 @@ export function isSearchRequest(message: ControlToHelper): message is SearchRequ
 }
 
 /** Answers the command palette's search of what was said in the conversations, to the panel that asked. */
-export function handleSearch(hub: HubContext, message: SearchRequest, ws: WebSocket): void {
+export async function handleSearch(hub: HubContext, message: SearchRequest, ws: WebSocket): Promise<void> {
   let hits: ConversationHit[] = [];
   try {
-    hits = hub.options.searchConversations(message.query);
+    hits = await hub.options.searchConversations(message.query);
   } catch (error) {
     // The palette shows its other results either way; an answer still lets it stop waiting.
     console.error(`control: conversation search failed: ${errorMessage(error)}`);

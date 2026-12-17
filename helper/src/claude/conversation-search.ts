@@ -1,11 +1,11 @@
-import { statSync } from 'node:fs';
+import type { Stats } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { MIN_CONVERSATION_QUERY } from '../../../shared/protocol/protocol';
 import type { ConversationHit, HistoryEntry, Workspace } from '../../../shared/protocol/workspace';
 import { matchMessages, snippetAround } from '../../../shared/sessions/conversation-search';
 import { spokenFromLine, type Spoken } from '../../../shared/sessions/timeline';
 import { sessionTranscript, workspaceTranscripts } from './session-status';
-import { StatCache } from './stat-cache';
-import { tailLines } from './tail';
+import { tailLinesAsync } from './tail';
 
 /** A workspace, live or archived, and the transcripts of its conversations, newest first. */
 export interface ConversationSource {
@@ -27,47 +27,65 @@ export interface SearchLimits {
 const LIMITS: SearchLimits = { tailBytes: 1024 * 1024, maxFiles: 150, maxHits: 15 };
 
 /** What you typed and what claude said in a transcript, oldest first; only its last `bytes` are read. */
-export function readSpoken(path: string, bytes = LIMITS.tailBytes): Spoken[] {
-  return (tailLines(path, bytes) ?? []).flatMap(spokenFromLine);
+export async function readSpoken(path: string, bytes = LIMITS.tailBytes): Promise<Spoken[]> {
+  return ((await tailLinesAsync(path, bytes)) ?? []).flatMap(spokenFromLine);
 }
 
+/** `compute`'s value, worked out again only once `ttlMs` has passed since the last time. */
+export function cachedFor<T>(compute: () => T, ttlMs: number, now: () => number = Date.now): () => T {
+  let kept: { value: T; at: number } | null = null;
+  return () => {
+    if (!kept || now() - kept.at >= ttlMs) kept = { value: compute(), at: now() };
+    return kept.value;
+  };
+}
+
+const stampOf = (info: Stats): string => `${info.size}:${info.mtimeMs}:${info.ino}`;
+
 /**
- * Searches what was said in workspaces' conversations. What each transcript says is parsed once and kept until the
- * file changes, so typing in the palette re-reads only the transcript a running claude is writing to.
+ * Searches what was said in workspaces' conversations. Files are stat'ed and read without blocking, so the helper's
+ * terminals keep running through a first search that reads them all; what each transcript says is parsed once and kept
+ * until the file changes, so typing in the palette re-reads only the transcript a running claude is writing to. A
+ * search that a newer one has replaced stops where it is, since the palette would drop its answer.
  */
 export class ConversationSearch {
   private readonly limits: SearchLimits;
-  private readonly parsed: StatCache<Spoken[]>;
+  private readonly parsed = new Map<string, { stamp: string; messages: Spoken[] }>();
+  private generation = 0;
 
   constructor(
     limits: Partial<SearchLimits> = {},
-    private readonly read: (path: string, bytes: number) => Spoken[] = readSpoken,
+    private readonly read: (path: string, bytes: number) => Promise<Spoken[]> = readSpoken,
   ) {
     this.limits = { ...LIMITS, ...limits };
-    this.parsed = new StatCache<Spoken[]>(Number.POSITIVE_INFINITY, this.limits.maxFiles);
   }
 
   /** The newest messages that contain `query` (ignoring case), across every source; a transcript listed twice counts for the first source. */
-  search(query: string, sources: readonly ConversationSource[]): ConversationHit[] {
+  async search(query: string, sources: readonly ConversationSource[]): Promise<ConversationHit[]> {
+    const generation = ++this.generation;
     const needle = query.trim();
     if (needle.length < MIN_CONVERSATION_QUERY) return [];
-    const { maxFiles, maxHits, tailBytes } = this.limits;
+    const { maxFiles, maxHits } = this.limits;
     const owners = new Map<string, ConversationSource>();
     for (const source of sources) for (const path of source.transcripts) if (!owners.has(path)) owners.set(path, source);
-    const files = [...owners.keys()]
-      .flatMap((path) => {
-        try {
-          return [{ path, written: statSync(path).mtimeMs }];
-        } catch {
-          return [];
-        }
-      })
-      .sort((a, b) => b.written - a.written)
+    const stats = await Promise.all(
+      [...owners.keys()].map((path) =>
+        stat(path).then(
+          (info) => ({ path, info }),
+          () => null,
+        ),
+      ),
+    );
+    const files = stats
+      .filter((file): file is { path: string; info: Stats } => file !== null)
+      .sort((a, b) => b.info.mtimeMs - a.info.mtimeMs)
       .slice(0, maxFiles);
     const hits: ConversationHit[] = [];
-    for (const { path } of files) {
+    for (const { path, info } of files) {
+      if (generation !== this.generation) return [];
       const source = owners.get(path) as ConversationSource;
-      const messages = this.parsed.get(path, () => this.read(path, tailBytes));
+      const messages = await this.messages(path, info);
+      if (generation !== this.generation) return [];
       for (const message of matchMessages(messages, needle, maxHits)) {
         const snippet = snippetAround(message.text, needle);
         hits.push({
@@ -83,6 +101,18 @@ export class ConversationSearch {
       }
     }
     return hits.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, maxHits);
+  }
+
+  /** What a transcript says, from the cache while the file is as it was; the oldest entries go past `maxFiles` twice over. */
+  private async messages(path: string, info: Stats): Promise<Spoken[]> {
+    const stamp = stampOf(info);
+    const kept = this.parsed.get(path);
+    if (kept?.stamp === stamp) return kept.messages;
+    const messages = await this.read(path, this.limits.tailBytes);
+    this.parsed.delete(path);
+    this.parsed.set(path, { stamp, messages });
+    if (this.parsed.size > this.limits.maxFiles * 2) this.parsed.delete(this.parsed.keys().next().value as string);
+    return messages;
   }
 }
 

@@ -79,7 +79,7 @@ export interface ControlHubOptions {
   /** The recent turns of a workspace's claude session; null when it has no session. */
   activity: (id: string) => ActivityItem[] | null;
   /** The newest messages of every workspace's conversations, live and archived, that contain `query`. */
-  searchConversations: (query: string) => ConversationHit[];
+  searchConversations: (query: string) => Promise<ConversationHit[]>;
 }
 
 /** What a message handler outside the hub gets to work with: the hub's options and its ways of replying. */
@@ -262,7 +262,7 @@ export class ControlHub implements HubContext {
       return;
     }
     if (isSearchRequest(message)) {
-      handleSearch(this, message, ws);
+      void handleSearch(this, message, ws);
       return;
     }
     const { store } = this.options;
