@@ -88,6 +88,19 @@ function world(loops: Loop[] = [REVIEW], file = join(mkdtempSync(join(tmpdir(), 
 }
 
 describe('LoopEngine', () => {
+  it('looks again when the settle timer fires a moment early, rather than waiting for the next session change', async () => {
+    const w = world();
+    w.engine.start(WS, 'review pr');
+    w.engine.check();
+    // Node can fire a timer a millisecond before Date.now() says its time is up.
+    w.clock += 4;
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(w.written).toEqual([]);
+    w.clock += 10;
+    await waitFor(() => w.written.length === 2, 500);
+    expect(w.written).toEqual([PASTE(`/code-review ${PR}`), '\r']);
+  });
+
   it('sends each step once the one before it has been answered, and leaves a gate for the person', async () => {
     const w = world();
     w.engine.start(WS, 'review pr');

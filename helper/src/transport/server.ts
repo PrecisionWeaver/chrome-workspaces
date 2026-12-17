@@ -44,6 +44,9 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
+      // ws reports a bad frame (not UTF-8, over maxPayload) as an 'error' and closes the socket; with no listener
+      // Node throws it, and the helper, with every terminal, goes down.
+      ws.on('error', (error) => console.error(`socket: ${errorMessage(error)}`));
       const url = req.url ?? '/';
       if (options.control && new URL(url, 'http://localhost').pathname === '/control') options.control.add(ws);
       else handleConnection(ws, url, options);

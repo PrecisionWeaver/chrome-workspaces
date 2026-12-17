@@ -42,9 +42,10 @@ export function createSessionTerminal(send: (message: ClientMessage) => void): S
   term.unicode.activeVersion = '11';
   // Replayed scrollback can hold terminal queries (device attributes, say); xterm answers them through onData,
   // and the shell would read each answer as typed text. Whatever xterm emits while a replay is parsed is dropped.
-  let replaying = false;
+  // A count, not a flag: switching workspaces mid-replay queues a second one, and the first finishing must not end it.
+  let replaying = 0;
   term.onData((data) => {
-    if (!replaying) send({ type: 'input', data });
+    if (replaying === 0) send({ type: 'input', data });
   });
   // Chrome reclaims a WebGL context when the panel is hidden or the GPU resets (it logs "CONTEXT_LOST_WEBGL"). The dead renderer is
   // disposed, which leaves xterm's DOM renderer, and a fresh one is tried after a pause. A few tries, so a GPU that keeps
@@ -75,8 +76,8 @@ export function createSessionTerminal(send: (message: ClientMessage) => void): S
     output(message) {
       if (!message.replay) term.write(message.data);
       else {
-        replaying = true;
-        term.write(message.data, () => (replaying = false));
+        replaying++;
+        term.write(message.data, () => replaying--);
       }
     },
   };

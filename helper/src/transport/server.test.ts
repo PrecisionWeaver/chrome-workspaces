@@ -38,6 +38,14 @@ function closeCode(ws: WebSocket): Promise<number> {
   return new Promise((resolve) => ws.on('close', (code) => resolve(code)));
 }
 
+/** Writes a masked text frame whose payload is not UTF-8, which ws reports as an error on the server's socket. */
+function sendInvalidText(ws: WebSocket): void {
+  const payload = Buffer.from([0xff, 0xfe]);
+  const mask = Buffer.from([1, 2, 3, 4]);
+  const masked = payload.map((byte, i) => byte ^ mask[i % 4]);
+  (ws as unknown as { _socket: NodeJS.WritableStream })._socket.write(Buffer.concat([Buffer.from([0x81, 0x80 | payload.length]), mask, masked]));
+}
+
 beforeEach(() => {
   sessions = new SessionManager(10_000);
   sessions.create({ id: 'cat', command: '/bin/cat', args: [], cwd: tmpdir() });
@@ -49,6 +57,21 @@ afterEach(async () => {
 });
 
 describe('helper server', () => {
+  it.each([
+    ['/attach?session=cat', undefined],
+    ['/control', { add() {} } as unknown as ServerOptions['control']],
+  ])('survives a malformed frame on %s, closing only that socket', async (path, control) => {
+    server = await startServer({ host: '127.0.0.1', port: 0, auth: { token: TOKEN, allowedOrigins: [ORIGIN] }, sessions, control });
+    const ws = connect(path);
+    ws.on('error', () => {});
+    const closed = closeCode(ws);
+    ws.on('open', () => sendInvalidText(ws));
+    expect(await closed).toBe(1007);
+    const next = connect(path);
+    await new Promise<void>((resolve) => next.on('open', () => resolve()));
+    next.close();
+  });
+
   it('rejects a foreign origin with 401', async () => {
     await start();
     expect(await rejectionStatus(connect('/attach?session=cat', 'https://evil.example'))).toBe(401);
