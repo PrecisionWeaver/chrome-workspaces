@@ -139,6 +139,46 @@
   gap: 8px;
 }
 
+/* The chips that narrow the list to a kind of loop, and the search beside them. */
+.loops-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.loops-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.loops-filter .chip-count {
+  color: var(--faint);
+  font: 10px var(--mono);
+}
+
+.loops-filter .chip.selected .chip-count {
+  color: var(--muted);
+}
+
+.loops-search {
+  flex: 1 1 160px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.loops-search:focus {
+  border-color: var(--accent);
+}
+
 .loop-card,
 .loops-queue {
   display: flex;

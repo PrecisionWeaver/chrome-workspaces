@@ -28,6 +28,40 @@ export function seenKeyOf(loop: Loop): string | null {
   return null;
 }
 
+/** What the list can be narrowed to; a loop can be several, a watcher is also scheduled. */
+export type LoopKind = 'running' | 'scheduled' | 'triggered' | 'watcher' | 'manual' | 'off';
+
+const KIND_LABELS: [LoopKind, string][] = [
+  ['running', 'Running'],
+  ['scheduled', 'Scheduled'],
+  ['triggered', 'PR triggers'],
+  ['watcher', 'Watchers'],
+  ['manual', 'Manual'],
+  ['off', 'Off'],
+];
+
+/** The kinds a loop is listed under: manual when nothing starts it on its own. */
+export function kindsOf(loop: Loop, running: boolean): LoopKind[] {
+  const kinds: LoopKind[] = [];
+  if (running) kinds.push('running');
+  if (loop.schedule) kinds.push('scheduled');
+  if (loop.on?.length) kinds.push('triggered');
+  if (seenKeyOf(loop)) kinds.push('watcher');
+  if (!loop.schedule && !loop.on?.length && !seenKeyOf(loop)) kinds.push('manual');
+  if (loop.enabled === false) kinds.push('off');
+  return kinds;
+}
+
+/** Whether a loop's name or one of its steps has every word of `query` in it, ignoring case. */
+export function matchesQuery(loop: Loop, query: string): boolean {
+  const text = [loop.name, ...loop.steps.map((step) => step.prompt)].join('\n').toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => text.includes(word));
+}
+
 function when(at: string): string {
   return new Date(at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 }
@@ -48,6 +82,9 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
   const expandedHistory = new Set<string>();
   // The loop whose Run now is asking for a pull request link, and what is typed in it so far.
   let askingPr: { name: string; link: string } | null = null;
+  // What the list is narrowed to, kept while the panel is open.
+  let kind: LoopKind | 'all' = 'all';
+  let query = '';
 
   /** The runs of a loop under way, oldest workspace first. */
   function runsOf(name: string): [string, LoopRun][] {
@@ -254,6 +291,54 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
     return box;
   }
 
+  /** The chips that narrow the list to a kind of loop, each with how many there are, and a box that searches names and steps. */
+  function filterBar(counts: Map<LoopKind, number>, total: number): HTMLElement {
+    const bar = el('div', '', 'loops-filter');
+    const chips = el('div', '', 'loops-filter-chips');
+    chips.setAttribute('role', 'group');
+    chips.setAttribute('aria-label', 'Show');
+    const chip = (value: LoopKind | 'all', label: string, count: number) => {
+      const node = button(
+        '',
+        () => {
+          kind = value;
+          ctx.render();
+        },
+        value === kind ? 'chip selected' : 'chip',
+      );
+      node.setAttribute('aria-pressed', String(value === kind));
+      node.dataset.kind = value;
+      node.append(el('span', label), el('span', String(count), 'chip-count'));
+      return node;
+    };
+    chips.append(chip('all', 'All', total));
+    // A kind no loop is is left out, unless it is the one picked.
+    for (const [value, label] of KIND_LABELS) {
+      const count = counts.get(value) ?? 0;
+      if (count > 0 || value === kind) chips.append(chip(value, label, count));
+    }
+    const search = el('input', '', 'loops-search');
+    search.type = 'search';
+    search.placeholder = 'Search names and steps';
+    search.setAttribute('aria-label', 'Search loops');
+    search.autocomplete = 'off';
+    search.spellcheck = false;
+    search.value = query;
+    search.addEventListener('input', () => {
+      query = search.value;
+      ctx.render();
+    });
+    search.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !query) return;
+      // Clears the search before Escape closes the view.
+      event.stopPropagation();
+      query = '';
+      ctx.render();
+    });
+    bar.append(chips, search);
+    return bar;
+  }
+
   function render(): void {
     const current = ctx.edit();
     if (!current) {
@@ -297,7 +382,23 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
       parts.push(queue);
     }
     if (current.loops.length === 0) parts.push(el('p', 'No loops yet. A loop is a list of messages sent to Claude one after another.', 'settings-empty'));
-    for (const loop of current.loops) parts.push(loopCard(loop, current));
+    const kinds = new Map(current.loops.map((loop) => [loop, kindsOf(loop, runsOf(loop.name).length > 0)]));
+    const counts = new Map<LoopKind, number>();
+    for (const list of kinds.values()) for (const k of list) counts.set(k, (counts.get(k) ?? 0) + 1);
+    if (current.loops.length > 1) top.append(filterBar(counts, current.loops.length));
+    const shown = current.loops.filter((loop) => (kind === 'all' || kinds.get(loop)?.includes(kind)) && matchesQuery(loop, query));
+    if (current.loops.length > 0 && shown.length === 0) {
+      const none = el('p', 'No loops match. ', 'settings-empty');
+      none.append(
+        button('Show all', () => {
+          kind = 'all';
+          query = '';
+          ctx.render();
+        }),
+      );
+      parts.push(none);
+    }
+    for (const loop of shown) parts.push(loopCard(loop, current));
     body.replaceChildren(...parts);
   }
 
