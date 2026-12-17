@@ -87,6 +87,9 @@ describe('isControlToHelper', () => {
   it('limits mark to the known colours and a boolean pin', () => {
     ok({ type: 'mark', id: 'ws1', pinned: true });
     ok({ type: 'mark', id: 'ws1', color: null });
+    // A workspace can be taken out from under its parent, never put under one from here.
+    ok({ type: 'mark', id: 'ws1', parent: null });
+    bad({ type: 'mark', id: 'ws1', parent: 'ws2' });
     bad({ type: 'mark', id: 'ws1', pinned: 'yes' });
     bad({ type: 'mark', id: 'ws1', color: 'mauve' });
   });

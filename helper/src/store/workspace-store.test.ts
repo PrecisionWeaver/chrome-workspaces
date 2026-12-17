@@ -9,6 +9,16 @@ function tempFile(): string {
 }
 
 describe('WorkspaceStore', () => {
+  it('moves a nested workspace out from under its parent, and keeps it out across a restart', () => {
+    const file = tempFile();
+    const store = new WorkspaceStore(file);
+    const parent = store.create({ name: 'Conductor', cwd: '/tmp' });
+    const child = store.create({ name: 'app#4373', cwd: '/tmp', parent: parent.id });
+    store.mark(child.id, { parent: null });
+    expect(store.get(child.id)?.parent).toBeNull();
+    expect(new WorkspaceStore(file).get(child.id)?.parent).toBeNull();
+  });
+
   it('creates workspaces that persist across instances', () => {
     const file = tempFile();
     const created = new WorkspaceStore(file).create({ name: 'PROJ-1', ticket: 'PROJ-1', cwd: '/tmp', url: 'https://jira/PROJ-1' });

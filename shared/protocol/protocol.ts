@@ -209,7 +209,8 @@ export type ControlToHelper =
   | { type: 'remove'; id: string; closeTabs?: boolean }
   | { type: 'rename'; id: string; name: string }
   /** Pins or colors a workspace; a missing field is left as it is. */
-  | { type: 'mark'; id: string; pinned?: boolean; color?: WorkspaceColor | null }
+  /** `parent: null` moves a nested workspace out from under the one that started it; nothing here puts one under another. */
+  | { type: 'mark'; id: string; pinned?: boolean; color?: WorkspaceColor | null; parent?: null }
   /** `index` is the workspace's position in the list once moved. */
   | { type: 'move'; id: string; index: number }
   /** Sets the whole list order at once; ignored unless `ids` is exactly the current workspaces. */

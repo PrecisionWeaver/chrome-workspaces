@@ -117,7 +117,8 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
       return (
         typeof m.id === 'string' &&
         (m.pinned === undefined || typeof m.pinned === 'boolean') &&
-        (m.color === undefined || m.color === null || (WORKSPACE_COLORS as readonly string[]).includes(m.color as string))
+        (m.color === undefined || m.color === null || (WORKSPACE_COLORS as readonly string[]).includes(m.color as string)) &&
+        (m.parent === undefined || m.parent === null)
       );
     case 'sendText':
       return typeof m.id === 'string' && typeof m.text === 'string' && m.text.length > 0 && m.text.length <= 100_000;

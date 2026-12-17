@@ -396,6 +396,17 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
         menuItem('Archive', () => options.send({ type: 'remove', id: ws.id })),
         menuItem('Archive & close tabs', () => options.send({ type: 'remove', id: ws.id, closeTabs: true })),
         menuItem('Rename', () => rename(ws, nameEl)),
+        // A workspace a `cw trigger` in another's terminal made sits under that one; this lets it stand on its own.
+        ...(() => {
+          const parent = ws.parent ? options.state().workspaces.find((other) => other.id === ws.parent) : undefined;
+          return parent
+            ? [
+                menuItem(`Move out of “${parent.name}”`, () => options.send({ type: 'mark', id: ws.id, parent: null }), {
+                  title: 'Lists it on its own instead of under the workspace that started it',
+                }),
+              ]
+            : [];
+        })(),
         // A workspace with no window, one a loop started or whose window was closed, would open a window of its own; this adds it here instead.
         ...(ws.windowId === null && options.windowId() !== undefined
           ? [
