@@ -1,4 +1,4 @@
-import { type DiffGap, diffGaps, parseDiff } from '../../../shared/lib/diff-lines';
+import { type DiffGap, type DiffRow, diffGaps, parseDiff } from '../../../shared/lib/diff-lines';
 import { fileIcon } from '../../../shared/lib/file-icon';
 import { languageFor } from '../../../shared/lib/language';
 import type { GitCommit, GitCommitFile } from '../../../shared/protocol/git';
@@ -9,6 +9,12 @@ import type { GitViewContext } from './git-view';
 const MAX_DIFF_LINES = 4000;
 /** Lines shown per click on a hidden stretch, as GitHub shows them; a stretch this short or shorter opens whole. */
 const EXPAND_STEP = 20;
+
+/** The diff row each drawn line of code stands for, so a selection can be read back as rows. */
+const drawnRows = new WeakMap<Element, DiffRow>();
+
+/** The diff row a drawn line stands for: context, added or removed code with its number; none for headers and expanders. */
+export const drawnRow = (line: Element): DiffRow | undefined => drawnRows.get(line);
 
 export const LETTER_TONE: Record<string, string> = { M: 'mod', A: 'add', U: 'add', D: 'del', R: 'ren', C: 'ren', T: 'mod' };
 
@@ -125,6 +131,7 @@ function contextLine(number: number, code: string, language: string | null): HTM
   if (code) text.innerHTML = highlightCode(code, language);
   else text.textContent = ' ';
   line.append(el('span', String(number), 'diff-num'), text);
+  drawnRows.set(line, { kind: 'ctx', text: code, number });
   return line;
 }
 
@@ -217,6 +224,7 @@ export function renderDiff(ctx: GitViewContext, diff: string, truncated: boolean
     if (row.kind === 'hunk' || row.kind === 'meta' || !row.text) text.textContent = row.text || ' ';
     else text.innerHTML = highlightCode(row.text, language);
     line.append(el('span', row.number === null ? '' : String(row.number), 'diff-num'), text);
+    if (row.number !== null) drawnRows.set(line, row);
     gapAt(index, line);
     fragment.append(line);
   });

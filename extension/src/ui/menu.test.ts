@@ -116,6 +116,20 @@ describe('keyboard', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('keeps Escape to itself, so the view under it (which Escape also closes) stays open', () => {
+    const closedView: string[] = [];
+    const listener = (event: KeyboardEvent) => event.key === 'Escape' && closedView.push('view');
+    document.addEventListener('keydown', listener);
+    openMenu(0, 0, [menuItem('One', () => {})]);
+    press('Escape');
+    expect(document.querySelector('.popup-menu')).toBeNull();
+    expect(closedView).toEqual([]);
+    // With no menu open, Escape reaches the view.
+    press('Escape');
+    expect(closedView).toEqual(['view']);
+    document.removeEventListener('keydown', listener);
+  });
+
   it('closes on Tab', () => {
     openMenu(0, 0, [menuItem('One', () => {})]);
     press('Tab');

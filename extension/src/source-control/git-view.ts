@@ -11,6 +11,7 @@ import { createDiffResizer } from './diff-resizer';
 import { renderStatus } from './git-status';
 import { emptyTabs, openTab, renderTabs, syncTabs, type TabKind, type TabSet } from './git-tabs';
 import { renderFile } from './file-view';
+import { wireSendToClaude } from './send-to-claude';
 import { type GitGroup, loadFolded } from './git-groups';
 import { openLink } from '../ui/open-link';
 
@@ -233,6 +234,7 @@ export function createGitView(options: GitViewOptions): GitView {
   });
 
   wireBack('diff-close', close, () => ctx.isOpen);
+  wireSendToClaude(ctx);
   searchInput.addEventListener('input', () => {
     ctx.filter = searchInput.value.trim();
     render();
