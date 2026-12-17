@@ -392,7 +392,7 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-// From the page, or straight after switching to Chrome: the terminal when it is showing, else the workspace list.
+// From the page, straight after switching to Chrome, or after a switch shortcut: the terminal when it is showing, else the workspace list.
 onFocusCommand(
   () => state.windowId,
   () => {
