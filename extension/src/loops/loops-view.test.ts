@@ -455,6 +455,43 @@ describe('picking steps', () => {
   });
 });
 
+describe('keyboard focus across redraws', () => {
+  const fields = () => [...body().querySelectorAll<HTMLInputElement>('.config-field input')];
+
+  it('keeps focus on a card’s button when a refresh redraws the list', () => {
+    open();
+    const run = buttons(card('Review')).find((b) => b.textContent === 'Run now')!;
+    run.focus();
+    view.setEdit({ type: 'loopsEdit', edit: edit(), error: null });
+    expect(run.isConnected).toBe(false);
+    expect(document.activeElement?.textContent).toBe('Run now');
+    expect(card('Review').contains(document.activeElement)).toBe(true);
+  });
+
+  it('keeps focus and the caret in the field being typed in when the folder’s commands arrive', () => {
+    open();
+    click('Edit', card('Review'));
+    const name = fields()[0];
+    name.focus();
+    name.setSelectionRange(2, 2);
+    view.setCommands({ type: 'commandsIn', cwd: '', commands: [], error: null });
+    const now = document.activeElement as HTMLInputElement;
+    expect(name.isConnected).toBe(false);
+    expect(now.value).toBe('Review');
+    expect([now.selectionStart, now.selectionEnd]).toEqual([2, 2]);
+  });
+
+  it('does not redraw the form when the folder changes, so Tab moves on to the next field', () => {
+    open();
+    click('Edit', card('Deploy check'));
+    const folder = fields().find((i) => i.placeholder === 'the default directory')!;
+    type(folder, '~/code/app');
+    folder.dispatchEvent(new Event('change'));
+    expect(folder.isConnected).toBe(true);
+    expect(sent.at(-1)).toEqual({ type: 'listCommandsIn', cwd: '~/code/app' });
+  });
+});
+
 describe('the Teams watcher form', () => {
   it('saves the watcher loop, then allows exactly what it needs in its folder, and says both', () => {
     open();

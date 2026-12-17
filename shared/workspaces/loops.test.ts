@@ -229,6 +229,9 @@ describe('isLoopRun', () => {
       { ...run, steps: [{ prompt: 'a' }] },
       { ...run, sentAt: 3 },
       { ...run, startedAt: 3 },
+      // Running or at a gate means a step went; with none sent, the step it waits on would be steps[-1].
+      { ...run, sent: 0, state: 'running' },
+      { ...run, sent: 0, state: 'gate' },
     ])
       expect(isLoopRun(bad)).toBe(false);
   });
