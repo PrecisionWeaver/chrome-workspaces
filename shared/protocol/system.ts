@@ -132,6 +132,8 @@ export interface SystemSnapshot {
     loopsFile: string;
     /** How many loop runs may have claude working at once. */
     maxLoopRuns: number;
+    /** The plan usage percent at which scheduled and triggered loop runs are held; 100 never holds them. */
+    loopUsageLimit: number;
     defaultModel: string | null;
     claudeCommand: string;
     claudeArgs: string[];
@@ -194,6 +196,8 @@ export interface ConfigEditValues {
   defaultModel: string;
   claudeCommand: string;
   promptsFile: string;
+  /** The plan usage percent at which automatic loop runs are held, as digits. */
+  loopUsageLimit: string;
 }
 
 /** What the Settings editor opens with: the editable fields, and the text of the prompts note they name. */

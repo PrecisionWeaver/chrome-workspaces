@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PLAN_USAGE_FILE } from '../../shared/usage/plan-usage';
+import { loopHold } from '../../shared/usage/loop-hold';
 import { SAMPLE_INTERVAL_MS } from './store/resource-history';
 import { activityFile, readActivity } from './claude/activity';
 import { createAdmin } from './admin/admin';
@@ -251,6 +252,7 @@ const control = new ControlHub({
       queued: scheduler.queued(),
       history: loopHistory.all(),
       repos: Object.entries(config.repoDirs).flatMap(([repo, dir]) => (isDirectory(dir) ? [repo] : [])),
+      held: scheduler.held(),
     }),
     save: (previous, entry, version) => saveLoopEntry(config.loopsFile, previous, entry, version),
     trigger: (name, pr) => {
@@ -346,11 +348,14 @@ function launch(id: string): void {
   if (running) sessions.remove(id);
   startSession(id, sessionDeps());
 }
+/** Why scheduled and triggered loop runs wait for plan usage to drop; read each time, so a limit saved from Settings applies at once. */
+const loopHeld = () => loopHold(readPlanUsage(join(DATA_DIR, PLAN_USAGE_FILE)), config.loopUsageLimit);
 const scheduler = new LoopScheduler({
   file: join(DATA_DIR, 'loop-schedule.json'),
   loops: () => readLoopsFile(config.loopsFile),
   engine: loops,
   maxRuns: () => config.maxLoopRuns,
+  held: loopHeld,
   workspaces: store,
   // A getter on the config, so a save from Settings reaches the next run.
   defaultCwd: () => config.defaultCwd,
@@ -387,6 +392,7 @@ const autoTrigger = new AutoTrigger({
   seen,
   trigger: (loop, pr) => scheduler.trigger(loop, BY_PULL_REQUEST, pr),
   log: console.log,
+  held: loopHeld,
 });
 reviews.onChange(() => autoTrigger.check());
 

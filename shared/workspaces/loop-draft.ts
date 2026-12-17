@@ -58,6 +58,8 @@ export interface LoopsEdit {
   history: LoopHistory;
   /** The repos in `repoDirs` with a folder, which a loop's pull request triggers can watch. */
   repos?: string[];
+  /** Why scheduled and triggered runs are held for plan usage, a sentence; null or absent when they are not. */
+  held?: string | null;
 }
 
 export const DAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;

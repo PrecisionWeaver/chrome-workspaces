@@ -46,6 +46,14 @@ describe('cw', () => {
     expect(code).toBe(0);
     expect(out).toContain('PR review  (Starts for review requests in acme/app)');
     expect(out).toContain('Deploy check\n');
+    expect(out).not.toContain('held');
+  });
+
+  it('says when automatic loop runs are held for plan usage', async () => {
+    h.loopsFile.push({ name: 'Deploy check', steps: [{ prompt: 'check the deploy', gate: false }] });
+    h.loopHeld = 'Automatic runs are held: session usage is at 91%, at or above your 80% limit.';
+    const { out } = await cw('loops');
+    expect(out).toContain('Automatic runs are held: session usage is at 91%, at or above your 80% limit.\n');
   });
 
   it('says a scheduled loop that is turned off is turned off, not when it starts next', async () => {

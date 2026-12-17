@@ -21,11 +21,18 @@ export interface ConfigEditor {
   setSaved(message: Extract<ControlToClient, { type: 'configSaved' }>): void;
 }
 
-const FIELDS: { key: keyof ConfigEditValues; label: string; hint: string; placeholder: string }[] = [
+const FIELDS: { key: keyof ConfigEditValues; label: string; hint: string; placeholder: string; number?: boolean }[] = [
   { key: 'defaultCwd', label: 'Default directory', hint: 'Where a workspace starts when no repo is picked, e.g. ~/code.', placeholder: 'your home folder' },
   { key: 'defaultModel', label: 'Default model', hint: 'claude --model for workspaces that pick none, e.g. opus.', placeholder: "claude's own" },
   { key: 'claudeCommand', label: 'Command', hint: 'A bare command name that starts claude, e.g. a wrapper called hr.', placeholder: 'claude' },
   { key: 'promptsFile', label: 'Prompts file', hint: 'A markdown note of reusable prompts.', placeholder: '~/.chrome-workspaces/prompts.md' },
+  {
+    key: 'loopUsageLimit',
+    label: 'Hold loop runs at (%)',
+    hint: 'Scheduled and triggered loop runs wait while session or weekly plan usage is at or above this; 100 never holds them.',
+    placeholder: '80',
+    number: true,
+  },
 ];
 
 export function createConfigEditor({ host, cards, send, showResult }: ConfigEditorOptions): ConfigEditor {
@@ -36,9 +43,14 @@ export function createConfigEditor({ host, cards, send, showResult }: ConfigEdit
   const status = el('p', 'Loading…', 'settings-note');
   const inputs = new Map<keyof ConfigEditValues, HTMLInputElement>();
   const fields = el('div', '', 'config-fields');
-  for (const { key, label, hint, placeholder } of FIELDS) {
+  for (const { key, label, hint, placeholder, number } of FIELDS) {
     const input = el('input');
-    input.type = 'text';
+    input.type = number ? 'number' : 'text';
+    if (number) {
+      input.min = '1';
+      input.max = '100';
+      input.step = '1';
+    }
     input.placeholder = placeholder;
     input.spellcheck = false;
     input.autocomplete = 'off';

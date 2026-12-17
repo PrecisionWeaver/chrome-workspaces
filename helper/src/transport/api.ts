@@ -38,7 +38,7 @@ export interface ApiOptions {
   repoDirs: Record<string, string>;
   git: Pick<GitService, 'addWorktree'>;
   loops: LoopService;
-  scheduler: Pick<LoopScheduler, 'trigger' | 'upcoming' | 'queued'>;
+  scheduler: Pick<LoopScheduler, 'trigger' | 'upcoming' | 'queued' | 'held'>;
   seen: Pick<SeenStore, 'mark'>;
   /** What GitHub says of a pull request: `OPEN`, `MERGED` or `CLOSED`. */
   prState: (url: string) => Promise<string>;
@@ -135,7 +135,13 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
   }
 
   if (pathname === '/loops' && req.method === 'GET') {
-    return { status: 200, body: { loops: inLoops(() => options.loops.list()), next: options.scheduler.upcoming(), queued: options.scheduler.queued() } };
+    const body = {
+      loops: inLoops(() => options.loops.list()),
+      next: options.scheduler.upcoming(),
+      queued: options.scheduler.queued(),
+      held: options.scheduler.held(),
+    };
+    return { status: 200, body };
   }
 
   if (pathname === '/seen' && req.method === 'POST') {

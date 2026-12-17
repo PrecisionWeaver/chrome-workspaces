@@ -19,15 +19,15 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const write = (config: Record<string, unknown>) => writeFileSync(file, JSON.stringify({ extensionId: 'abc', promptsFile: notes, ...config }, null, 2));
 const load = () => parseConfig(readFileSync(file, 'utf8'), file);
-const blankValues = () => ({ defaultCwd: '', defaultModel: '', claudeCommand: '', promptsFile: notes });
+const blankValues = () => ({ defaultCwd: '', defaultModel: '', claudeCommand: '', promptsFile: notes, loopUsageLimit: '' });
 const saved = () => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
 
 describe('readConfigEdit', () => {
   it('returns the fields as the file spells them, and the note they name', () => {
     writeFileSync(notes, '**Review**\n- check it\n');
-    write({ defaultCwd: '~/code', defaultModel: 'opus', claudeCommand: 'hr' });
+    write({ defaultCwd: '~/code', defaultModel: 'opus', claudeCommand: 'hr', loopUsageLimit: 90 });
     expect(readConfigEdit(file, load())).toEqual({
-      values: { defaultCwd: '~/code', defaultModel: 'opus', claudeCommand: 'hr', promptsFile: notes },
+      values: { defaultCwd: '~/code', defaultModel: 'opus', claudeCommand: 'hr', promptsFile: notes, loopUsageLimit: '90' },
       promptsPath: notes,
       prompts: '**Review**\n- check it\n',
     });
@@ -36,7 +36,7 @@ describe('readConfigEdit', () => {
   it('reads an unset field as empty and a missing note as null', () => {
     write({ promptsFile: undefined });
     const edit = readConfigEdit(file, load());
-    expect(edit.values).toEqual({ defaultCwd: '', defaultModel: '', claudeCommand: '', promptsFile: '' });
+    expect(edit.values).toEqual({ defaultCwd: '', defaultModel: '', claudeCommand: '', promptsFile: '', loopUsageLimit: '' });
     expect(edit.prompts).toBeNull();
   });
 });
@@ -48,13 +48,21 @@ describe('configEditProblems', () => {
 
   it('names each field that would be dropped', () => {
     const problems = configEditProblems(
-      { defaultCwd: join(dir, 'missing'), defaultModel: 'not a model!', claudeCommand: '/bin/sh -c x', promptsFile: notes },
+      { defaultCwd: join(dir, 'missing'), defaultModel: 'not a model!', claudeCommand: '/bin/sh -c x', promptsFile: notes, loopUsageLimit: '' },
       null,
     );
     expect(problems).toHaveLength(3);
     expect(problems.join(' ')).toContain('is not a folder');
     expect(problems.join(' ')).toContain('is not a model name');
     expect(problems.join(' ')).toContain('bare command name');
+  });
+
+  it('accepts a loop usage limit that is a whole percent from 1 to 100, and nothing else', () => {
+    for (const ok of ['1', '80', '100']) expect(configEditProblems({ ...blankValues(), loopUsageLimit: ok }, null), ok).toEqual([]);
+    for (const bad of ['0', '101', '50.5', 'lots', '8e1'])
+      expect(configEditProblems({ ...blankValues(), loopUsageLimit: bad }, null), bad).toEqual([
+        `Loop usage limit "${bad}" must be a whole number from 1 to 100.`,
+      ]);
   });
 
   it('refuses a note that is too large or whose folder does not exist', () => {
@@ -71,38 +79,46 @@ describe('configEditProblems', () => {
 });
 
 describe('saveConfigEdit', () => {
-  it('writes the four fields, keeps every other entry, and applies them to the running config', () => {
+  it('writes the editable fields, keeps every other entry, and applies them to the running config', () => {
     write({ repoRoots: ['~/code'], somethingElse: { kept: true } });
     const config = load();
-    const result = saveConfigEdit(file, config, { defaultCwd: join(dir, 'code'), defaultModel: 'sonnet', claudeCommand: 'hr', promptsFile: notes }, null);
+    const result = saveConfigEdit(
+      file,
+      config,
+      { defaultCwd: join(dir, 'code'), defaultModel: 'sonnet', claudeCommand: 'hr', promptsFile: notes, loopUsageLimit: ' 90 ' },
+      null,
+    );
     expect(result.ok).toBe(true);
     expect(saved()).toMatchObject({
       extensionId: 'abc',
       defaultCwd: join(dir, 'code'),
       defaultModel: 'sonnet',
       claudeCommand: 'hr',
+      loopUsageLimit: 90,
       repoRoots: ['~/code'],
       somethingElse: { kept: true },
     });
-    expect(config).toMatchObject({ defaultCwd: join(dir, 'code'), defaultModel: 'sonnet', claudeCommand: 'hr', promptsFile: notes });
+    expect(config).toMatchObject({ defaultCwd: join(dir, 'code'), defaultModel: 'sonnet', claudeCommand: 'hr', promptsFile: notes, loopUsageLimit: 90 });
     expect(config.repoRoots).toEqual(['~/code'.replace('~', process.env.HOME ?? '~')]);
   });
 
   it('removes a field that is emptied, so its default applies again', () => {
-    write({ defaultModel: 'opus', claudeCommand: 'hr' });
+    write({ defaultModel: 'opus', claudeCommand: 'hr', loopUsageLimit: 50 });
     const config = load();
     saveConfigEdit(file, config, blankValues(), null);
     expect(saved()).not.toHaveProperty('defaultModel');
     expect(saved()).not.toHaveProperty('claudeCommand');
+    expect(saved()).not.toHaveProperty('loopUsageLimit');
     expect(config.defaultModel).toBeNull();
     expect(config.claudeCommand).toBe('claude');
+    expect(config.loopUsageLimit).toBe(80);
   });
 
   it('writes nothing, and leaves the config alone, while any value is invalid', () => {
     write({ defaultModel: 'opus' });
     const before = readFileSync(file, 'utf8');
     const config = load();
-    const result = saveConfigEdit(file, config, { ...blankValues(), claudeCommand: 'a b', defaultModel: 'sonnet' }, 'new note');
+    const result = saveConfigEdit(file, config, { ...blankValues(), claudeCommand: 'a b', defaultModel: 'sonnet', loopUsageLimit: '0' }, 'new note');
     expect(result).toMatchObject({ ok: false });
     expect(readFileSync(file, 'utf8')).toBe(before);
     expect(config.defaultModel).toBe('opus');

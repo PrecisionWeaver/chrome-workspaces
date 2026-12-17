@@ -41,6 +41,7 @@ function world(seenFile = join(mkdtempSync(join(tmpdir(), 'cw-auto-')), 'seen.js
     triggered: [] as string[],
     outcome: (): TriggerOutcome => ({ outcome: 'started', workspace: { id: 'ws-1', name: 'app#1' }, created: true }),
     logs: [] as string[],
+    held: null as string | null,
     /** A successful poll that found these PRs. */
     poll(...items: ReviewRequest[]) {
       w.items = items;
@@ -66,11 +67,38 @@ function world(seenFile = join(mkdtempSync(join(tmpdir(), 'cw-auto-')), 'seen.js
       return w.outcome();
     },
     log: (line) => void w.logs.push(line),
+    held: () => w.held,
   });
   return w;
 }
 
 describe('AutoTrigger', () => {
+  it('does nothing while runs are held for plan usage, then fires on the first poll after usage drops', () => {
+    const w = world();
+    w.poll(pr(1));
+    w.held = 'Automatic runs are held: session usage is at 92%, at or above your 80% limit.';
+    w.poll(pr(1), pr(2));
+    w.poll(pr(1), pr(2), pr(3));
+    expect(w.triggered).toEqual([]);
+    // Said once while it lasts, not on every poll.
+    expect(w.logs).toEqual([`loop triggers wait: ${w.held}`]);
+    w.held = null;
+    // The same fetch, looked at again once usage is down, is not passed over.
+    w.auto.check();
+    expect(w.triggered).toEqual([`PR review ${url(2)}`, `PR review ${url(3)}`]);
+  });
+
+  it('records what is open on a new trigger only once usage allows, so a held first look starts nothing later', () => {
+    const w = world();
+    w.held = 'Automatic runs are held: weekly usage is at 90%, at or above your 80% limit.';
+    w.poll(pr(1));
+    w.held = null;
+    w.poll(pr(1), pr(2));
+    expect(w.triggered).toEqual([]);
+    w.poll(pr(1), pr(2), pr(3));
+    expect(w.triggered).toEqual([`PR review ${url(3)}`]);
+  });
+
   it('starts nothing for what is already open when a trigger is new, then starts each PR that comes after, once', () => {
     const w = world();
     w.poll(pr(1), pr(2));

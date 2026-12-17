@@ -150,7 +150,12 @@ async function main(argv: string[]): Promise<void> {
       break;
     }
     case 'loops': {
-      const { loops, next, queued } = (await request('GET', '/loops')) as { loops: Loop[]; next: Record<string, string>; queued: string[] };
+      const { loops, next, queued, held } = (await request('GET', '/loops')) as {
+        loops: Loop[];
+        next: Record<string, string>;
+        queued: string[];
+        held?: string | null;
+      };
       for (const loop of loops) {
         const off = loop.enabled === false;
         // The scheduler leaves a turned-off loop out of `next`, so its absence alone says nothing about why.
@@ -170,6 +175,7 @@ async function main(argv: string[]): Promise<void> {
         for (const [index, step] of loop.steps.entries()) console.log(`  ${index + 1}. ${step.gate ? '[gate] ' : ''}${step.prompt.replace(/\s+/g, ' ')}`);
       }
       if (queued.length) console.log(`Waiting for a run to finish: ${queued.join(', ')}`);
+      if (held) console.log(held);
       break;
     }
     case 'loop': {

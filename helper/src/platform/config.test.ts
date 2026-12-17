@@ -17,6 +17,7 @@ describe('parseConfig', () => {
       templatesFile: null,
       loopsFile: join(homedir(), '.chrome-workspaces/loops.json'),
       maxLoopRuns: 3,
+      loopUsageLimit: 80,
       claudeArgs: [],
       defaultModel: null,
       problems: [],
@@ -76,6 +77,16 @@ describe('parseConfig', () => {
       expect(parse({ maxLoopRuns: bad }), String(bad)).toMatchObject({
         maxLoopRuns: 3,
         problems: ['maxLoopRuns must be a whole number from 1 to 20, so 3 is used.'],
+      });
+  });
+
+  it('holds loop runs at a whole percent from 1 to 100, and says so when the value is not one', () => {
+    expect(parse({ loopUsageLimit: 90 }).loopUsageLimit).toBe(90);
+    expect(parse({ loopUsageLimit: 100 }).loopUsageLimit).toBe(100);
+    for (const bad of [0, 101, 50.5, '90'])
+      expect(parse({ loopUsageLimit: bad }), String(bad)).toMatchObject({
+        loopUsageLimit: 80,
+        problems: ['loopUsageLimit must be a whole number from 1 to 100, so 80 is used.'],
       });
   });
 

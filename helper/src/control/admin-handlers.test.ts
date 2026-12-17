@@ -109,8 +109,8 @@ describe('handleAdmin', () => {
 });
 
 describe('handleAdmin config editor', () => {
-  const edit = { values: { defaultCwd: '', defaultModel: '', claudeCommand: '', promptsFile: '' }, promptsPath: '/p.md', prompts: null };
-  const values = { defaultCwd: '', defaultModel: 'opus', claudeCommand: '', promptsFile: '' };
+  const edit = { values: { defaultCwd: '', defaultModel: '', claudeCommand: '', promptsFile: '', loopUsageLimit: '' }, promptsPath: '/p.md', prompts: null };
+  const values = { defaultCwd: '', defaultModel: 'opus', claudeCommand: '', promptsFile: '', loopUsageLimit: '' };
 
   it('answers getConfigEdit with the fields, or why they could not be read', async () => {
     const good = fakeHub({}, [], { read: () => edit });

@@ -3,10 +3,12 @@ import { basename, dirname } from 'node:path';
 import type { ConfigEdit, ConfigEditValues } from '../../../shared/protocol/system';
 import { errorMessage } from '../../../shared/protocol/errors';
 import { MODEL_PATTERN } from '../../../shared/protocol/protocol';
-import { COMMAND_NAME, DEFAULT_PROMPTS_FILE, expandHome, type HelperConfig, isDirectory, parseConfig } from './config';
+import { COMMAND_NAME, DEFAULT_PROMPTS_FILE, expandHome, type HelperConfig, isDirectory, isLoopUsageLimit, parseConfig } from './config';
 
 /** The fields Settings edits, which a save applies to the running helper; everything else in the file is left as it was. */
-const EDITABLE = ['defaultCwd', 'defaultModel', 'claudeCommand', 'promptsFile'] as const;
+const EDITABLE = ['defaultCwd', 'defaultModel', 'claudeCommand', 'promptsFile', 'loopUsageLimit'] as const;
+// Digits only, so "8e1" or "50.5" is refused here rather than read as a number.
+const WHOLE = /^\d{1,3}$/;
 const PROMPTS_MAX_BYTES = 512 * 1024;
 
 export type SaveResult = { ok: true; message: string } | { ok: false; message: string };
@@ -35,6 +37,8 @@ function writeAtomic(file: string, text: string): void {
 export function readConfigEdit(file: string, config: HelperConfig): ConfigEdit {
   const raw = readRaw(file);
   const field = (key: (typeof EDITABLE)[number]) => (typeof raw[key] === 'string' ? raw[key] : '');
+  // The one number among them; a value the helper would drop shows as typed, so saving names what is wrong with it.
+  const limit = raw.loopUsageLimit;
   let prompts: string | null = null;
   try {
     prompts = readFileSync(config.promptsFile, 'utf8');
@@ -42,7 +46,13 @@ export function readConfigEdit(file: string, config: HelperConfig): ConfigEdit {
     // The note does not exist yet; saving text creates it.
   }
   return {
-    values: { defaultCwd: field('defaultCwd'), defaultModel: field('defaultModel'), claudeCommand: field('claudeCommand'), promptsFile: field('promptsFile') },
+    values: {
+      defaultCwd: field('defaultCwd'),
+      defaultModel: field('defaultModel'),
+      claudeCommand: field('claudeCommand'),
+      promptsFile: field('promptsFile'),
+      loopUsageLimit: typeof limit === 'number' || typeof limit === 'string' ? String(limit) : '',
+    },
     promptsPath: config.promptsFile,
     prompts,
   };
@@ -55,6 +65,8 @@ export function configEditProblems(values: ConfigEditValues, prompts: string | n
   if (values.defaultModel && !MODEL_PATTERN.test(values.defaultModel)) problems.push(`Default model "${values.defaultModel}" is not a model name.`);
   if (values.claudeCommand && !COMMAND_NAME.test(values.claudeCommand))
     problems.push(`Command "${values.claudeCommand}" must be a bare command name, with no spaces or path.`);
+  if (values.loopUsageLimit && !(WHOLE.test(values.loopUsageLimit) && isLoopUsageLimit(Number(values.loopUsageLimit))))
+    problems.push(`Loop usage limit "${values.loopUsageLimit}" must be a whole number from 1 to 100.`);
   if (prompts !== null) {
     if (Buffer.byteLength(prompts) > PROMPTS_MAX_BYTES) problems.push('The prompts note is over 512 KB.');
     const target = expandHome(values.promptsFile || DEFAULT_PROMPTS_FILE);
@@ -68,7 +80,7 @@ export function configEditProblems(values: ConfigEditValues, prompts: string | n
 }
 
 /**
- * Validates, then writes the four editable fields into config.json (an empty one is removed, so the default applies), writes the
+ * Validates, then writes the editable fields into config.json (an empty one is removed, so the default applies), writes the
  * prompts note if `prompts` is given, and applies the new values to `config` so the next workspace uses them.
  */
 export function saveConfigEdit(file: string, config: HelperConfig, values: ConfigEditValues, prompts: string | null): SaveResult {
@@ -77,14 +89,15 @@ export function saveConfigEdit(file: string, config: HelperConfig, values: Confi
     defaultModel: values.defaultModel.trim(),
     claudeCommand: values.claudeCommand.trim(),
     promptsFile: values.promptsFile.trim(),
+    loopUsageLimit: values.loopUsageLimit.trim(),
   };
   const problems = configEditProblems(trimmed, prompts);
   if (problems.length) return { ok: false, message: problems.join(' ') };
   try {
     const raw = readRaw(file);
     for (const key of EDITABLE) {
-      if (trimmed[key]) raw[key] = trimmed[key];
-      else delete raw[key];
+      if (!trimmed[key]) delete raw[key];
+      else raw[key] = key === 'loopUsageLimit' ? Number(trimmed[key]) : trimmed[key];
     }
     const text = `${JSON.stringify(raw, null, 2)}\n`;
     // Parsed before it is written, so a value the helper would drop never reaches the file.
@@ -94,6 +107,7 @@ export function saveConfigEdit(file: string, config: HelperConfig, values: Confi
     config.defaultModel = applied.defaultModel;
     config.claudeCommand = applied.claudeCommand;
     config.promptsFile = applied.promptsFile;
+    config.loopUsageLimit = applied.loopUsageLimit;
     config.problems = applied.problems;
   } catch (error) {
     return { ok: false, message: `Could not save ${file}: ${errorMessage(error)}` };
