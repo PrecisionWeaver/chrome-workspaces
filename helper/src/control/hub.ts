@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 import type { ActivityItem } from '../../../shared/sessions/activity';
 import { workspaceShellSession } from '../../../shared/protocol/protocol';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
-import type { PastSession, Prompt, Repo, SlashCommand, WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
+import type { ConversationHit, PastSession, Prompt, Repo, SlashCommand, WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { ReviewsState } from '../../../shared/protocol/pull-requests';
 import type { ConfigEdit, ConfigEditValues } from '../../../shared/protocol/system';
 import { expandHome, isDirectory } from '../platform/config';
@@ -23,6 +23,7 @@ import { handleGit, isGitRequest } from './git-handlers';
 import { handlePr, isPrRequest } from './pr-handlers';
 import { handleLoopEdit, isLoopEditRequest, type LoopsEditor } from './loop-handlers';
 import { handleWorkspace, isWorkspaceRequest, restoreWorkspace } from './workspace-handlers';
+import { handleSearch, isSearchRequest } from './search-handlers';
 
 export interface ReviewSource {
   state(): ReviewsState;
@@ -77,6 +78,8 @@ export interface ControlHubOptions {
   workingDir: (id: string) => string | null;
   /** The recent turns of a workspace's claude session; null when it has no session. */
   activity: (id: string) => ActivityItem[] | null;
+  /** The newest messages of every workspace's conversations, live and archived, that contain `query`. */
+  searchConversations: (query: string) => ConversationHit[];
 }
 
 /** What a message handler outside the hub gets to work with: the hub's options and its ways of replying. */
@@ -256,6 +259,10 @@ export class ControlHub implements HubContext {
     }
     if (isLoopEditRequest(message)) {
       handleLoopEdit(this, message, ws);
+      return;
+    }
+    if (isSearchRequest(message)) {
+      handleSearch(this, message, ws);
       return;
     }
     const { store } = this.options;

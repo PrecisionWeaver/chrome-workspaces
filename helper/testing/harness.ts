@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { git as runGit } from './git';
 import { PROTOCOL, TOKEN_PROTOCOL_PREFIX, type ControlToClient } from '../../shared/protocol/protocol';
-import type { PastSession, Prompt, Repo, SlashCommand, WaitingOn, WorkspaceStatus } from '../../shared/protocol/workspace';
+import type { ConversationHit, PastSession, Prompt, Repo, SlashCommand, WaitingOn, WorkspaceStatus } from '../../shared/protocol/workspace';
 import type { ReviewRequest } from '../../shared/protocol/pull-requests';
 import { createApi } from '../src/transport/api';
 import { readActivity } from '../src/claude/activity';
@@ -101,6 +101,9 @@ export interface Harness {
   /** What the fake `gh pr view` returns; null makes it fail with "gh failed". */
   prDetailsJson: string | null;
   prDetailsRequests: string[];
+  /** What a conversation search finds; null makes it throw. */
+  conversationHits: ConversationHit[] | null;
+  conversationQueries: string[];
   url(path: string): string;
   close(): Promise<void>;
 }
@@ -150,6 +153,8 @@ export async function startHarness(): Promise<Harness> {
     dataDir: dir,
     prDetailsJson: null as string | null,
     prDetailsRequests: [] as string[],
+    conversationHits: [] as ConversationHit[] | null,
+    conversationQueries: [] as string[],
   };
   const prDetails = async (url: string) => {
     fakes.prDetailsRequests.push(url);
@@ -316,6 +321,11 @@ export async function startHarness(): Promise<Harness> {
     codeModeDefault: () => fakes.codeModeDefault,
     workingDir: (id) => fakes.workingDirs[id] ?? null,
     activity: (id) => (fakes.activityFiles[id] ? readActivity(fakes.activityFiles[id]) : null),
+    searchConversations: (query) => {
+      fakes.conversationQueries.push(query);
+      if (fakes.conversationHits === null) throw new Error('search failed');
+      return fakes.conversationHits;
+    },
   });
   const auth = { token: TOKEN, allowedOrigins: [ORIGIN] };
   const server = await startServer({

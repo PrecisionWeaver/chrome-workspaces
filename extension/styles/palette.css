@@ -80,6 +80,22 @@
   font-size: 11px;
 }
 
+/* The heading over results found elsewhere (the conversations), drawn as a section header. */
+.palette-group {
+  padding: 10px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.palette-label mark {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .palette-empty {
   padding: 12px 10px;
   color: var(--faint);

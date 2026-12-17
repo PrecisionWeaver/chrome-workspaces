@@ -111,6 +111,16 @@ describe('isControlToHelper', () => {
     ok({ type: 'listSessions', id: 'ws1' });
   });
 
+  it('takes a conversation search of three to 200 characters, not counting the space around it', () => {
+    ok({ type: 'searchConversations', query: 'PROJ-123' });
+    ok({ type: 'searchConversations', query: 'x'.repeat(200) });
+    bad({ type: 'searchConversations', query: 'ab' });
+    bad({ type: 'searchConversations', query: '  ab  ' });
+    bad({ type: 'searchConversations', query: 'x'.repeat(201) });
+    bad({ type: 'searchConversations', query: 42 });
+    bad({ type: 'searchConversations' });
+  });
+
   it('accepts only the admin actions it knows, with their arguments', () => {
     ok({ type: 'admin', request: { action: 'restartHelper' } });
     ok({ type: 'admin', request: { action: 'restartSession', id: 'ws1' } });
@@ -240,6 +250,7 @@ const CONTROL_SAMPLES: { [T in ControlToHelper['type']]: Extract<ControlToHelper
   forgetAll: { type: 'forgetAll' },
   sendText: { type: 'sendText', id: WS, text: 'hello' },
   listSessions: { type: 'listSessions', id: WS },
+  searchConversations: { type: 'searchConversations', query: 'acme/app' },
   resumeSession: { type: 'resumeSession', id: WS, sessionId: '11111111-2222-3333-4444-555555555555' },
   switchCodeMode: { type: 'switchCodeMode', id: WS, codeMode: true },
   ping: { type: 'ping' },

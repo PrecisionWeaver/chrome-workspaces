@@ -39,6 +39,7 @@ const views = {
   activity: { setActivity: vi.fn() },
   workspaceList: { render: vi.fn(), showSessions: vi.fn() },
   loopsView: { setEdit: vi.fn(), setResult: vi.fn(), setRuns: vi.fn(), setCommands: vi.fn() },
+  conversations: { receive: vi.fn() },
 };
 const session = { attachedId: () => attachedId, detach: vi.fn() };
 const tiling = { workspacesChanged: vi.fn() };
@@ -79,6 +80,7 @@ describe('routing', () => {
     [{ type: 'loopsResult', ok: true, message: 'Saved.' }, () => views.loopsView.setResult, [{ type: 'loopsResult', ok: true, message: 'Saved.' }]],
     [{ type: 'templates', templates: [], error: 'bad' }, () => views.creator.setTemplates, [[], 'bad']],
     [{ type: 'repos', repos: [] }, () => views.creator.setRepos, [[]]],
+    [{ type: 'conversationResults', query: 'proj', hits: [] }, () => views.conversations.receive, [{ type: 'conversationResults', query: 'proj', hits: [] }]],
     [{ type: 'prDetails', url: 'u', details: null, error: 'gone' }, () => views.creator.setPrDetails, ['u', null, 'gone']],
     [{ type: 'adminResult', action: 'restartHelper', ok: true, message: 'done' }, () => views.settings.setResult, undefined as unknown as unknown[]],
     [{ type: 'systemLog', text: 'log' }, () => views.settings.setLog, ['log']],

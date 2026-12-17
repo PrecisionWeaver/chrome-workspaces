@@ -6,7 +6,18 @@ import type { TimelineEvent } from '../sessions/timeline';
 import type { BranchPr, GitBranch, GitCommitFile, GitCompare, GitResultAction, GitState } from './git';
 import type { PrDetails, PrThread, ReviewsState } from './pull-requests';
 import type { ConfigEdit, ConfigEditValues, SystemSnapshot, UpdateStatus } from './system';
-import type { HistoryEntry, PastSession, Prompt, Repo, SlashCommand, WaitingOn, Workspace, WorkspaceColor, WorkspaceStatus } from './workspace';
+import type {
+  ConversationHit,
+  HistoryEntry,
+  PastSession,
+  Prompt,
+  Repo,
+  SlashCommand,
+  WaitingOn,
+  Workspace,
+  WorkspaceColor,
+  WorkspaceStatus,
+} from './workspace';
 
 // The messages the helper and the extension exchange, and the constants both sides agree on; the data they carry is in the files beside this one.
 // Shared by the helper and the extension bundle — keep this free of Node imports.
@@ -20,6 +31,10 @@ export const NATIVE_HOST_NAME = 'com.chrome_workspaces.helper';
 export const MAX_PROMPT_LENGTH = 8000;
 
 export const MAX_TAB_URLS = 20;
+
+/** The shortest query the palette sends to search the conversations, and the longest the helper takes. */
+export const MIN_CONVERSATION_QUERY = 3;
+export const MAX_CONVERSATION_QUERY = 200;
 
 /** The largest file that can be dropped or pasted into a terminal. */
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -134,6 +149,8 @@ export type ControlToClient =
   | { type: 'sessionReset'; id: string }
   /** A workspace's sessions, newest first, in answer to `listSessions`. */
   | { type: 'sessions'; id: string; sessions: PastSession[] }
+  /** Reply to `searchConversations`, sent only to the client that asked; `query` as it was asked, so a late answer can be told apart. */
+  | { type: 'conversationResults'; query: string; hits: ConversationHit[] }
   /** Reply to `listRepos`, sent only to the client that asked. */
   | { type: 'repos'; repos: Repo[] }
   /** Reply to `git`, to the client that asked; `state` is null when the workspace is not in a git repository. */
@@ -206,6 +223,8 @@ export type ControlToHelper =
   /** Pastes text into the workspace's terminal without submitting it; answered with `sent`. */
   | { type: 'sendText'; id: string; text: string }
   | { type: 'listSessions'; id: string }
+  /** Searches what was said in every workspace's conversations, archived ones and earlier sessions included; answered with `conversationResults`. */
+  | { type: 'searchConversations'; query: string }
   /** Ends the workspace's terminal and starts it again on this earlier session. */
   | { type: 'resumeSession'; id: string; sessionId: string }
   /**

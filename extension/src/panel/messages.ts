@@ -11,6 +11,7 @@ import { formatCpu, formatKb, formatUsageShort, resourceTitle, resourceTotal } f
 import type { Tiling } from '../tiling/tiling';
 import type { WorkspaceList } from '../workspace-list/workspace-list';
 import type { SessionAttachment } from './attach';
+import type { ConversationSearch } from './conversation-search';
 import type { PanelState } from './state';
 
 /** The views a control message can be for. */
@@ -25,6 +26,8 @@ export interface MessageViews {
   activity: Pick<ActivitySection, 'setActivity'>;
   workspaceList: Pick<WorkspaceList, 'render' | 'showSessions'>;
   loopsView: Pick<LoopsView, 'setEdit' | 'setResult' | 'setRuns' | 'setCommands'>;
+  /** The palette's search of the conversations. */
+  conversations: Pick<ConversationSearch, 'receive'>;
 }
 
 export interface MessageHandlerOptions {
@@ -39,7 +42,7 @@ export interface MessageHandlerOptions {
 
 /** Routes each message from the helper's control connection to the view it is for, and keeps the state current. */
 export function createMessageHandler({ state, views, session, tiling, showNotice, render }: MessageHandlerOptions): (message: ControlToClient) => void {
-  const { creator, git, files, settings, activity, workspaceList, loopsView } = views;
+  const { creator, git, files, settings, activity, workspaceList, loopsView, conversations } = views;
 
   return (message) => {
     if (message.type === 'prompts') {
@@ -63,6 +66,7 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
     if (message.type === 'sent' && !message.ok) showNotice(message.message);
     if (message.type === 'templates') creator.setTemplates(message.templates, message.error);
     if (message.type === 'repos') creator.setRepos(message.repos);
+    if (message.type === 'conversationResults') conversations.receive(message);
     if (message.type === 'history') {
       state.history = message.entries;
       workspaceList.render();

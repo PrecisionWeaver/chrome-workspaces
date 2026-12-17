@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +12,9 @@ import {
   pruneSessions,
   readSessionStatus,
   sameStatuses,
+  sessionTranscript,
   watchSessionStatus,
+  workspaceTranscripts,
   type WorkspaceSession,
 } from './session-status';
 import { existsSync, utimesSync } from 'node:fs';
@@ -411,6 +414,79 @@ describe('listWorkspaceSessions', () => {
     ]);
     expect(listWorkspaceSessions(dir, 'ws-c', '/repo')).toEqual([]);
     expect(listWorkspaceSessions('/no/such/dir', 'ws-a', '/repo')).toEqual([]);
+  });
+});
+
+describe('workspaceTranscripts and sessionTranscript', () => {
+  const ID_OTHER = '77777777-7777-7777-7777-777777777777';
+  const ID_STRAY = '44444444-4444-4444-4444-444444444444';
+  const ID_NONE = '55555555-5555-5555-5555-555555555555';
+  // A gone transcript is looked for in the folders beside its own, the temp folder here, so its id must be one no other test uses.
+  const gone = randomUUID();
+
+  it('finds every transcript of each workspace asked for, newest session first, leaving out strays and transcripts that are gone', () => {
+    const files = mkdtempSync(join(tmpdir(), 'cw-transcripts-'));
+    const transcript = (id: string) => {
+      const path = join(files, `${id}.jsonl`);
+      writeFileSync(path, '{}\n');
+      return path;
+    };
+    const dir = stateDir({
+      [`${ID_OLD}.json`]: {
+        session_id: ID_OLD,
+        cw_workspace_id: 'ws-a',
+        cwd: '/repo',
+        started_at: '2026-01-01T10:00:00Z',
+        transcript_path: transcript(ID_OLD),
+      },
+      [`${ID_NEW}.json`]: {
+        session_id: ID_NEW,
+        cw_workspace_id: 'ws-a',
+        cwd: '/repo/sub',
+        started_at: '2026-02-01T10:00:00Z',
+        transcript_path: transcript(ID_NEW),
+      },
+      [`${ID_OTHER}.json`]: {
+        session_id: ID_OTHER,
+        cw_workspace_id: 'ws-b',
+        cwd: '/other',
+        started_at: '2026-02-01T10:00:00Z',
+        transcript_path: transcript(ID_OTHER),
+      },
+      [`${ID_STRAY}.json`]: {
+        session_id: ID_STRAY,
+        cw_workspace_id: 'ws-a',
+        cwd: '/elsewhere',
+        started_at: '2026-03-01T10:00:00Z',
+        transcript_path: transcript(ID_STRAY),
+      },
+      [`${gone}.json`]: {
+        session_id: gone,
+        cw_workspace_id: 'ws-a',
+        cwd: '/repo',
+        started_at: '2026-03-01T10:00:00Z',
+        transcript_path: join(files, 'gone.jsonl'),
+      },
+      [`${ID_NONE}.json`]: { session_id: ID_NONE, cw_workspace_id: 'ws-a', cwd: '/repo', started_at: '2026-03-01T10:00:00Z' },
+      'junk.json': 'not json',
+    });
+    const found = workspaceTranscripts(
+      dir,
+      new Map([
+        ['ws-a', '/repo'],
+        ['ws-b', null],
+        ['ws-c', '/repo'],
+      ]),
+    );
+    expect(found.get('ws-a')).toEqual([join(files, `${ID_NEW}.jsonl`), join(files, `${ID_OLD}.jsonl`)]);
+    expect(found.get('ws-b')).toEqual([join(files, `${ID_OTHER}.jsonl`)]);
+    expect(found.has('ws-c')).toBe(false);
+    expect(workspaceTranscripts('/no/such/dir', new Map([['ws-a', null]])).size).toBe(0);
+
+    expect(sessionTranscript(dir, ID_OLD)).toBe(join(files, `${ID_OLD}.jsonl`));
+    expect(sessionTranscript(dir, gone)).toBeNull();
+    expect(sessionTranscript(dir, '66666666-6666-6666-6666-666666666666')).toBeNull();
+    expect(sessionTranscript(dir, '../escape')).toBeNull();
   });
 });
 
