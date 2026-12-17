@@ -81,6 +81,12 @@ describe('parseCommand', () => {
     expect(parseCommand(['restore'])).toEqual({ error: 'restore needs a workspace: its id, name or ticket.' });
   });
 
+  it('reads a request for help as help, not as an unknown command', () => {
+    expect(parseCommand(['help'])).toEqual({ command: 'help' });
+    expect(parseCommand(['--help'])).toEqual({ command: 'help' });
+    expect(parseCommand(['-h'])).toEqual({ command: 'help' });
+  });
+
   it('says what is wrong with a command it cannot read', () => {
     expect(parseCommand([])).toEqual({ error: usage });
     expect(parseCommand(['dance'])).toEqual({ error: `Unknown command "dance".\n${usage}` });

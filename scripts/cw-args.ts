@@ -13,7 +13,7 @@ export interface CreateBody {
 }
 
 export type Command =
-  | { command: 'list' | 'archived' | 'loops' | 'conductor' }
+  | { command: 'help' | 'list' | 'archived' | 'loops' | 'conductor' }
   | { command: 'loop'; ref: string; action: 'start'; name: string }
   | { command: 'loop'; ref: string; action: 'stop' | 'resume' | 'approve' }
   | { command: 'trigger'; name: string; pr: string | null }
@@ -49,6 +49,7 @@ export const usage = [
   '  rm <workspace>                         end its session and archive it',
   '  archived                               every archived workspace',
   '  restore <archived workspace>           bring one back, resuming its conversation',
+  '  help                                   this list (also --help or -h)',
   'A workspace is its id, ticket or name.',
 ].join('\n');
 
@@ -66,6 +67,10 @@ export function parseCommand(argv: readonly string[]): Command {
   switch (command) {
     case undefined:
       return { error: usage };
+    case 'help':
+    case '--help':
+    case '-h':
+      return { command: 'help' };
     case 'list':
     case 'archived':
     case 'loops':

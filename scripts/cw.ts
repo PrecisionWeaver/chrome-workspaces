@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA_DIR, HOST, PORT } from '../helper/src/platform/config';
 import { CONDUCTOR_BRIEF, CONDUCTOR_NAME } from '../shared/workspaces/conductor';
-import { findWorkspace, parseCommand } from './cw-args';
+import { findWorkspace, parseCommand, usage } from './cw-args';
 import { describeTriggers } from '../shared/workspaces/loop-triggers';
 import type { Loop } from '../shared/workspaces/loops';
 import { describeSchedule } from '../shared/workspaces/schedule';
@@ -80,6 +80,9 @@ async function main(argv: string[]): Promise<void> {
   const parsed = parseCommand(argv);
   if ('error' in parsed) throw new Error(parsed.error);
   switch (parsed.command) {
+    case 'help':
+      console.log(usage);
+      break;
     case 'list': {
       const { workspaces, statuses } = (await request('GET', '/workspaces')) as { workspaces: Listed[]; statuses: Record<string, string | null> };
       for (const ws of workspaces)
@@ -149,11 +152,19 @@ async function main(argv: string[]): Promise<void> {
     case 'loops': {
       const { loops, next, queued } = (await request('GET', '/loops')) as { loops: Loop[]; next: Record<string, string>; queued: string[] };
       for (const loop of loops) {
-        const at = next[loop.name] ? new Date(next[loop.name]).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+        const off = loop.enabled === false;
+        // The scheduler leaves a turned-off loop out of `next`, so its absence alone says nothing about why.
+        const when = off
+          ? null
+          : next[loop.name]
+            ? `next ${new Date(next[loop.name]).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`
+            : 'next start not known';
         const where = loop.workspace ? `in ${loop.workspace}` : 'in a new workspace';
         const starts = [
-          ...(loop.schedule ? [`${describeSchedule(loop.schedule)}, ${where}; next ${at}`] : []),
+          ...(loop.schedule ? [`${describeSchedule(loop.schedule)}, ${where}${when ? `; ${when}` : ''}`] : []),
           ...(describeTriggers(loop) ? [describeTriggers(loop)] : []),
+          // Turned off stops its triggers as well as its schedule.
+          ...(off && (loop.schedule || loop.on) ? ['turned off'] : []),
         ];
         console.log(starts.length ? `${loop.name}  (${starts.join('; ')})` : loop.name);
         for (const [index, step] of loop.steps.entries()) console.log(`  ${index + 1}. ${step.gate ? '[gate] ' : ''}${step.prompt.replace(/\s+/g, ' ')}`);

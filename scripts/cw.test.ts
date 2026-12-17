@@ -48,6 +48,18 @@ describe('cw', () => {
     expect(out).toContain('Deploy check\n');
   });
 
+  it('says a scheduled loop that is turned off is turned off, not when it starts next', async () => {
+    h.loopsFile.push(
+      { name: 'Nightly', steps: [{ prompt: 'tidy up', gate: false }], schedule: { every: 60 }, workspace: 'acme-app', enabled: false },
+      { name: 'Hourly', steps: [{ prompt: 'check in', gate: false }], schedule: { every: 60 }, workspace: 'acme-app' },
+    );
+    const { code, out } = await cw('loops');
+    expect(code).toBe(0);
+    expect(out).toContain('Nightly  (every hour, in acme-app; turned off)');
+    expect(out).toMatch(/Hourly {2}\(every hour, in acme-app; next \S/);
+    expect(out).not.toContain('null');
+  });
+
   it('lists, finds and archives a workspace, then restores it', async () => {
     const made = h.store.create({ name: 'acme-app', ticket: 'PROJ-123', cwd: h.defaultCwd });
     h.statuses[made.id] = 'working';
@@ -81,6 +93,15 @@ describe('cw', () => {
 
     const unknown = await cw('frobnicate');
     expect(unknown.code).toBe(1);
+    expect(unknown.err).toContain('Unknown command "frobnicate".');
+  });
+
+  it('prints the usage to stdout and exits 0 when asked for help', async () => {
+    for (const ask of ['--help', '-h', 'help']) {
+      const result = await cw(ask);
+      expect(result).toMatchObject({ code: 0, err: '' });
+      expect(result.out).toMatch(/^Usage: cw <command>/);
+    }
   });
 
   it('exits 2 when a wait times out, so a script can tell it from a finished turn', async () => {

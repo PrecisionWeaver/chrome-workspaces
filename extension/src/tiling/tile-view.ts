@@ -17,6 +17,7 @@ import {
 } from '../../../shared/workspaces/layout';
 import { connectSession, createSessionTerminal, type SessionTerminal, shiftEnterNewline, type SessionLink } from '../terminal/terminal-session';
 import { isShortcut } from '../ui/dom';
+import { keepFocus } from '../ui/focus';
 import { PANE_DRAG, WORKSPACE_DRAG } from './drag-types';
 
 /** How long a dropped connection waits before trying again; the same as the pop-out's. */
@@ -24,6 +25,15 @@ const RETRY_MS = 2000;
 
 /** Ctrl+Alt+arrow moves focus between panes; ⌘⌥ arrows are Chrome's own tab switching. */
 const NAVIGATION: Record<string, Edge> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'top', ArrowDown: 'bottom' };
+
+/** How far one arrow press moves a divider, as a fraction of its split. */
+const DIVIDER_STEP = 0.05;
+
+/** The keys that move a divider, by the way its split runs; Home and End go as far as `resize` allows. */
+const DIVIDER_KEYS: Record<Split['direction'], Record<string, number>> = {
+  row: { ArrowLeft: -DIVIDER_STEP, ArrowRight: DIVIDER_STEP, Home: -1, End: 1 },
+  column: { ArrowUp: -DIVIDER_STEP, ArrowDown: DIVIDER_STEP, Home: -1, End: 1 },
+};
 
 export interface TileViewOptions {
   /** Where the panes are drawn; it fills it. */
@@ -77,6 +87,12 @@ function shape(node: LayoutNode): string {
 
 const pathKey = (path: readonly number[]): string => path.join('.');
 
+/** The share the first of a divider's two neighbours has of the pair, as a whole percentage, for a screen reader. */
+function setDividerValue(bar: HTMLElement, sizes: readonly number[], index: number): void {
+  const pair = sizes[index] + sizes[index + 1];
+  bar.setAttribute('aria-valuenow', String(Math.round((sizes[index] / pair) * 100)));
+}
+
 function button(label: string, title: string, className: string): HTMLButtonElement {
   const node = document.createElement('button');
   node.type = 'button';
@@ -98,6 +114,8 @@ export function createTileView(options: TileViewOptions): TileView {
   const panes = new Map<string, Pane>();
   /** Each split and pane element, by its path from the root, so a redraw that changes only sizes can find them. */
   const slots = new Map<string, HTMLElement>();
+  /** Each divider, by its split's path and its index there, so a redraw that changes only sizes can update its value. */
+  const bars = new Map<string, HTMLElement>();
   let layout: Layout = emptyLayout();
   let builtShape = '';
   let theme: ITheme | null = null;
@@ -291,6 +309,24 @@ export function createTileView(options: TileViewOptions): TileView {
     const bar = document.createElement('div');
     bar.className = `tile-divider ${parent.direction}`;
     bar.setAttribute('role', 'separator');
+    // A row's divider is an upright line between panes side by side.
+    bar.setAttribute('aria-orientation', parent.direction === 'row' ? 'vertical' : 'horizontal');
+    bar.setAttribute('aria-label', parent.direction === 'row' ? 'Resize the panes either side' : 'Resize the panes above and below');
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', '100');
+    setDividerValue(bar, parent.sizes, index);
+    bar.tabIndex = 0;
+    // So focus finds it again when a redraw builds the panes afresh.
+    bar.dataset.focus = `divider:${pathKey(path)}:${index}`;
+    bars.set(`${pathKey(path)}:${index}`, bar);
+    bar.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const delta = DIVIDER_KEYS[parent.direction][event.key];
+      if (delta === undefined) return;
+      event.preventDefault();
+      // The same pure resize a drag uses, so the minimum holds and the host saves the layout the same way.
+      commit(resize(layout, path, index, delta));
+    });
     bar.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       bar.setPointerCapture?.(event.pointerId);
@@ -339,6 +375,8 @@ export function createTileView(options: TileViewOptions): TileView {
     node.children.forEach((child, i) => {
       const slot = slots.get(pathKey([...path, i])) as HTMLElement;
       slot.style.flex = `${node.sizes[i]} 1 0px`;
+      const bar = bars.get(`${pathKey(path)}:${i}`);
+      if (bar) setDividerValue(bar, node.sizes, i);
       applySizes(child, [...path, i]);
     });
   }
@@ -354,12 +392,18 @@ export function createTileView(options: TileViewOptions): TileView {
     if (layout.root === null) {
       container.replaceChildren();
       slots.clear();
+      bars.clear();
       builtShape = '';
     } else if (shape(layout.root) === builtShape) applySizes(layout.root, []);
     else {
-      slots.clear();
-      container.replaceChildren(build(layout.root, [], null));
-      builtShape = shape(layout.root);
+      const root = layout.root;
+      // A divider being moved from the keyboard is rebuilt with the rest, so focus is put back on its successor.
+      keepFocus(container, () => {
+        slots.clear();
+        bars.clear();
+        container.replaceChildren(build(root, [], null));
+      });
+      builtShape = shape(root);
     }
     for (const pane of panes.values()) {
       pane.open();
