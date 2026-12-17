@@ -23,6 +23,8 @@ interface World {
   logs: string[];
   clock: number;
   max: number;
+  /** Why automatic runs are held for plan usage, or null. */
+  held: string | null;
   /** A fresh scheduler on the same file, as after a helper restart. */
   restart(): void;
 }
@@ -40,6 +42,7 @@ function world(loops: Loop[], file = join(mkdtempSync(join(tmpdir(), 'cw-schedul
     logs: [],
     clock: START,
     max: 3,
+    held: null,
   } as unknown as World;
   const run = (name: string, state: LoopRun['state']): LoopRun => ({ loop: name, steps: [step('x')], sent: state === 'ready' ? 0 : 1, state, sentAt: '' });
   w.restart = () => {
@@ -55,6 +58,7 @@ function world(loops: Loop[], file = join(mkdtempSync(join(tmpdir(), 'cw-schedul
         },
       },
       maxRuns: () => w.max,
+      held: () => w.held,
       workspaces: {
         list: () => w.workspaces.map((ws) => ({ ...ws, pr: null, ticket: null })),
         create: (input) => {
@@ -322,6 +326,61 @@ describe('LoopScheduler: the cap', () => {
     w.scheduler.check();
     expect(w.workspaces).toHaveLength(1);
     expect(w.logs.at(-1)).toBe('loop: B did not start: No loop is called "B".');
+  });
+});
+
+describe('LoopScheduler: held for plan usage', () => {
+  const HELD = 'Automatic runs are held: weekly usage is at 86%, at or above your 80% limit.';
+
+  it('lets a scheduled start pass while held, logs it, and waits for the next time rather than catching up', () => {
+    const w = world([{ name: 'Sweep', steps: [step('a')], schedule: { every: 120 } }]);
+    w.scheduler.tick();
+    w.held = HELD;
+    w.clock += 2 * HOUR;
+    w.scheduler.tick();
+    expect(w.workspaces).toEqual([]);
+    expect(w.logs).toContain(`loop: Sweep did not start on its schedule: ${HELD}`);
+    w.held = null;
+    w.clock += 60_000;
+    w.scheduler.tick();
+    expect(w.workspaces).toEqual([]);
+    w.clock += 2 * HOUR;
+    w.scheduler.tick();
+    expect(w.workspaces).toHaveLength(1);
+  });
+
+  it('skips a start from the API or a pull request trigger with the reason, and still starts one by hand', () => {
+    const w = world([{ name: 'Review', steps: [step('a')] }]);
+    w.held = HELD;
+    expect(w.scheduler.held()).toBe(HELD);
+    expect(w.scheduler.trigger('Review', 'API')).toEqual({ outcome: 'skipped', reason: HELD });
+    expect(w.scheduler.trigger('Review', 'pull request', 'https://github.com/acme/shop/pull/1')).toEqual({ outcome: 'skipped', reason: HELD });
+    expect(w.scheduler.trigger('Review', BY_HAND)).toMatchObject({ outcome: 'started' });
+    w.held = null;
+    expect(w.scheduler.held()).toBeNull();
+  });
+
+  it('keeps an automatic run in the line while held, letting one started by hand past it, and starts it once usage drops', () => {
+    const w = world([
+      { name: 'A', steps: [step('a')] },
+      { name: 'B', steps: [step('b')] },
+      { name: 'C', steps: [step('c')] },
+    ]);
+    w.max = 1;
+    w.scheduler.trigger('A', BY_HAND);
+    w.scheduler.trigger('B', 'API');
+    w.scheduler.trigger('C', BY_HAND);
+    w.held = HELD;
+    delete w.runs['ws-00000000'];
+    w.scheduler.check();
+    expect(w.workspaces.map((ws) => ws.name)).toEqual(['A 12/10 08:00', 'C 12/10 08:00']);
+    expect(w.scheduler.queued()).toEqual(['B']);
+    delete w.runs['ws-00000001'];
+    w.scheduler.check();
+    expect(w.scheduler.queued()).toEqual(['B']);
+    w.held = null;
+    w.scheduler.check();
+    expect(w.workspaces.map((ws) => ws.name)).toEqual(['A 12/10 08:00', 'C 12/10 08:00', 'B 12/10 08:00']);
   });
 });
 

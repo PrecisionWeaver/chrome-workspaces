@@ -103,6 +103,17 @@ describe('the list of loops', () => {
     expect(body().textContent).toContain('2 entries in the file cannot be read');
   });
 
+  it('warns at the top of the list while automatic runs are held for plan usage, and not otherwise', () => {
+    const held = 'Automatic runs are held: weekly usage is at 86%, at or above your 80% limit.';
+    open(edit({ held }));
+    const note = body().querySelector('.loops-held') as HTMLElement;
+    expect(note.textContent).toBe(`${held} Run now still starts a run.`);
+    expect(note.classList.contains('warn')).toBe(true);
+    expect(body().children[1]).toBe(note);
+    view.setEdit({ type: 'loopsEdit', edit: edit({ held: null }), error: null });
+    expect(body().querySelector('.loops-held')).toBeNull();
+  });
+
   it('runs a loop now, and lists what waits for a slot with a way to take it out', () => {
     open(edit({ queued: ['Deploy check'] }));
     click('Run now', card('Deploy check'));

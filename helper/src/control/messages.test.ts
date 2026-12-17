@@ -155,7 +155,7 @@ describe('isControlToHelper', () => {
   });
 
   it('validates a config save: four short single-line strings, and prompts text or null', () => {
-    const values = { defaultCwd: '~/code', defaultModel: 'opus', claudeCommand: 'claude', promptsFile: '' };
+    const values = { defaultCwd: '~/code', defaultModel: 'opus', claudeCommand: 'claude', promptsFile: '', loopUsageLimit: '' };
     ok({ type: 'saveConfigEdit', values, prompts: null });
     ok({ type: 'saveConfigEdit', values, prompts: '**Review**\n- check it' });
     bad({ type: 'saveConfigEdit', values, prompts: 5 });
@@ -264,7 +264,11 @@ const CONTROL_SAMPLES: { [T in ControlToHelper['type']]: Extract<ControlToHelper
   systemLog: { type: 'systemLog' },
   checkUpdates: { type: 'checkUpdates' },
   getConfigEdit: { type: 'getConfigEdit' },
-  saveConfigEdit: { type: 'saveConfigEdit', values: { defaultCwd: '', defaultModel: '', claudeCommand: '', promptsFile: '' }, prompts: null },
+  saveConfigEdit: {
+    type: 'saveConfigEdit',
+    values: { defaultCwd: '', defaultModel: '', claudeCommand: '', promptsFile: '', loopUsageLimit: '' },
+    prompts: null,
+  },
   timeline: { type: 'timeline', id: WS },
   activity: { type: 'activity', id: null },
   exportData: { type: 'exportData' },

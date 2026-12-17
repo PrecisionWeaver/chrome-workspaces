@@ -64,6 +64,8 @@ export interface Harness {
   restarted: [string, string | null][];
   /** How many runs may work at once; tests set it. */
   maxLoopRuns: number;
+  /** Why automatic loop runs are held for plan usage; tests set it. */
+  loopHeld: string | null;
   repoDirs: Record<string, string>;
   repos: Repo[];
   /** Where each workspace's claude reports working, by workspace id. */
@@ -125,6 +127,7 @@ export async function startHarness(): Promise<Harness> {
     launched: [] as string[],
     restarted: [] as [string, string | null][],
     maxLoopRuns: 3,
+    loopHeld: null as string | null,
     repoDirs: {} as Record<string, string>,
     repos: [] as Repo[],
     workingDirs: {} as Record<string, string>,
@@ -188,6 +191,7 @@ export async function startHarness(): Promise<Harness> {
       templatesFile: '/team/templates.json',
       loopsFile: '/team/loops.json',
       maxLoopRuns: 3,
+      loopUsageLimit: 80,
       claudeArgs: ['--permission-mode', 'acceptEdits'],
       problems: fakes.configProblems,
     },
@@ -235,6 +239,7 @@ export async function startHarness(): Promise<Harness> {
     loops: () => fakes.loopsFile,
     engine: loops,
     maxRuns: () => fakes.maxLoopRuns,
+    held: () => fakes.loopHeld,
     workspaces: store,
     defaultCwd: () => defaultCwd,
     prWorkspace: (url) => prRunWorkspace(url, { reviews: fakes.reviews, repoDirs: fakes.repoDirs, defaultCwd }),
@@ -282,6 +287,7 @@ export async function startHarness(): Promise<Harness> {
         next: scheduler.upcoming(),
         queued: scheduler.queued(),
         history: {},
+        held: scheduler.held(),
       }),
       save: (previous, entry, version) => {
         if (version !== 'v1') return { ok: false, message: 'The loops file changed since this was opened.' };
@@ -294,7 +300,11 @@ export async function startHarness(): Promise<Harness> {
       writeWatcherSettings: () => ({ ok: true, message: 'Allowed.' }),
     },
     configEdit: {
-      read: () => ({ values: { defaultCwd: '', defaultModel: '', claudeCommand: '', promptsFile: '' }, promptsPath: join(dir, 'prompts.md'), prompts: null }),
+      read: () => ({
+        values: { defaultCwd: '', defaultModel: '', claudeCommand: '', promptsFile: '', loopUsageLimit: '' },
+        promptsPath: join(dir, 'prompts.md'),
+        prompts: null,
+      }),
       save: () => ({ ok: true, message: 'Saved.' }),
     },
     history,

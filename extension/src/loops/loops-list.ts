@@ -264,6 +264,7 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
       })(),
     );
     const parts: HTMLElement[] = [top];
+    if (current.held) parts.push(el('p', `${current.held} Run now still starts a run.`, 'settings-note warn loops-held'));
     if (current.skipped > 0)
       parts.push(
         el(

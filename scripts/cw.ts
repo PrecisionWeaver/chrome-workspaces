@@ -147,7 +147,12 @@ async function main(argv: string[]): Promise<void> {
       break;
     }
     case 'loops': {
-      const { loops, next, queued } = (await request('GET', '/loops')) as { loops: Loop[]; next: Record<string, string>; queued: string[] };
+      const { loops, next, queued, held } = (await request('GET', '/loops')) as {
+        loops: Loop[];
+        next: Record<string, string>;
+        queued: string[];
+        held?: string | null;
+      };
       for (const loop of loops) {
         const at = next[loop.name] ? new Date(next[loop.name]).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : null;
         const where = loop.workspace ? `in ${loop.workspace}` : 'in a new workspace';
@@ -159,6 +164,7 @@ async function main(argv: string[]): Promise<void> {
         for (const [index, step] of loop.steps.entries()) console.log(`  ${index + 1}. ${step.gate ? '[gate] ' : ''}${step.prompt.replace(/\s+/g, ' ')}`);
       }
       if (queued.length) console.log(`Waiting for a run to finish: ${queued.join(', ')}`);
+      if (held) console.log(held);
       break;
     }
     case 'loop': {

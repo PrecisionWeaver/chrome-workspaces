@@ -253,7 +253,18 @@ describe('HTTP API: loops', () => {
 
   it('lists the loops in the loops file', async () => {
     h.loopsFile.push(REVIEW);
-    expect(await (await call('/loops')).json()).toEqual({ loops: [REVIEW], next: {}, queued: [] });
+    expect(await (await call('/loops')).json()).toEqual({ loops: [REVIEW], next: {}, queued: [], held: null });
+  });
+
+  it('skips a trigger while runs are held for plan usage, and says why in the list', async () => {
+    const held = 'Automatic runs are held: weekly usage is at 86%, at or above your 80% limit.';
+    h.loopsFile.push({ name: 'Triage', steps: [{ prompt: 'look at new issues', gate: false }], cwd: '/tmp' });
+    h.loopHeld = held;
+    const res = await call('/loops/trigger', { method: 'POST', body: { name: 'triage' } });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ outcome: 'skipped', reason: held });
+    expect(h.launched).toEqual([]);
+    expect(((await (await call('/loops')).json()) as { held: string | null }).held).toBe(held);
   });
 
   it('starts a loop on a trigger in a new workspace, its claude started with no panel open', async () => {

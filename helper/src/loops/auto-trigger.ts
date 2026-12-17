@@ -20,6 +20,8 @@ export interface AutoTriggerOptions {
   /** Starts the loop for the PR, as `cw trigger --pr` does. */
   trigger: (loop: string, pr: string) => TriggerOutcome;
   log: (line: string) => void;
+  /** Why automatic runs are held for plan usage, or null. */
+  held?: () => string | null;
 }
 
 /**
@@ -44,6 +46,7 @@ const describe = (outcome: TriggerOutcome): string =>
  */
 export class AutoTrigger {
   private lastFetch: string | null = null;
+  private lastHeld: string | null = null;
 
   constructor(private readonly options: AutoTriggerOptions) {}
 
@@ -51,6 +54,11 @@ export class AutoTrigger {
   check(): void {
     const { fetchedAt, items } = this.options.reviews();
     if (!fetchedAt || fetchedAt === this.lastFetch) return;
+    // Held, nothing is marked seen and the fetch is not used up, so the PRs fire on the first look once usage drops.
+    const held = this.options.held?.() ?? null;
+    if (held !== this.lastHeld && held) this.options.log(`loop triggers wait: ${held}`);
+    this.lastHeld = held;
+    if (held) return;
     this.lastFetch = fetchedAt;
     let loops: Loop[];
     try {

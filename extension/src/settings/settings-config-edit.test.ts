@@ -5,7 +5,7 @@ import type { ConfigEdit } from '../../../shared/protocol/system';
 import { type ConfigEditor, createConfigEditor } from './settings-config-edit';
 
 const edit: ConfigEdit = {
-  values: { defaultCwd: '~/code', defaultModel: 'opus', claudeCommand: '', promptsFile: '' },
+  values: { defaultCwd: '~/code', defaultModel: 'opus', claudeCommand: '', promptsFile: '', loopUsageLimit: '' },
   promptsPath: '/Users/me/.chrome-workspaces/prompts.md',
   prompts: '**Review**\n- check it\n',
 };
@@ -53,6 +53,20 @@ describe('the config editor', () => {
     expect(button('Save').disabled).toBe(false);
   });
 
+  it('edits the loop usage limit as a number field, and sends it with the rest', () => {
+    editor.open('/c.json');
+    editor.setEdit({ type: 'configEdit', edit: { ...edit, values: { ...edit.values, loopUsageLimit: '90' } }, error: null });
+    const limit = input('Hold loop runs at');
+    expect(limit.value).toBe('90');
+    expect(limit.type).toBe('number');
+    expect(limit.placeholder).toBe('80');
+    expect(form().textContent).toContain('100 never holds them');
+    limit.value = '70';
+    sent.length = 0;
+    submit();
+    expect(sent[0]).toMatchObject({ type: 'saveConfigEdit', values: { loopUsageLimit: '70' } });
+  });
+
   it('says so when the config cannot be read, and keeps Save off', () => {
     editor.open('/c.json');
     editor.setEdit({ type: 'configEdit', edit: null, error: 'config.json is not valid JSON' });
@@ -73,7 +87,11 @@ describe('the config editor', () => {
     input('Default model').value = 'sonnet';
     submit();
     expect(sent).toEqual([
-      { type: 'saveConfigEdit', values: { defaultCwd: '~/code', defaultModel: 'sonnet', claudeCommand: '', promptsFile: '' }, prompts: null },
+      {
+        type: 'saveConfigEdit',
+        values: { defaultCwd: '~/code', defaultModel: 'sonnet', claudeCommand: '', promptsFile: '', loopUsageLimit: '' },
+        prompts: null,
+      },
     ]);
     expect(button('Saving').disabled).toBe(true);
     editor.setSaved({ type: 'configSaved', ok: false, message: 'refused', edit: null });

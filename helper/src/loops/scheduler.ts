@@ -18,6 +18,8 @@ export interface LoopSchedulerOptions {
   engine: Pick<LoopService, 'runs' | 'start' | 'prepare'>;
   /** How many runs may have claude working at once; a trigger past it waits for one to finish. */
   maxRuns: () => number;
+  /** Why automatic starts are held for plan usage, or null; a start by hand is never held. */
+  held?: () => string | null;
   workspaces: {
     list(): Pick<Workspace, 'id' | 'name' | 'pr' | 'ticket'>[];
     create(input: {
@@ -89,6 +91,11 @@ export class LoopScheduler {
     return at ?? new Date(this.now() - FIRST_LOOK_BACK_MS).toISOString();
   }
 
+  /** Why scheduled and triggered starts are held for plan usage right now, or null when they may go ahead. */
+  held(): string | null {
+    return this.options.held?.() ?? null;
+  }
+
   /** Notes that a run of a loop started, however it was started. */
   recordStart(name: string, at: string): void {
     this.started[name.toLowerCase()] = at;
@@ -114,6 +121,9 @@ export class LoopScheduler {
   trigger(name: string, by: string, pr: string | null = null, parent: string | null = null): TriggerOutcome {
     const loop = this.find(name);
     if (loop.enabled === false && by !== BY_HAND) return { outcome: 'skipped', reason: `"${loop.name}" is turned off.` };
+    // Refused rather than queued, so a spell of high usage does not build a backlog that all starts once it drops.
+    const held = by === BY_HAND ? null : this.held();
+    if (held) return { outcome: 'skipped', reason: held };
     if (pr) {
       if (loop.workspace)
         throw new Error(`"${loop.name}" runs in "${loop.workspace}", so it cannot take a pull request; a run for one gets a workspace of its own.`);
@@ -169,8 +179,12 @@ export class LoopScheduler {
     if (this.draining) return;
     this.draining = true;
     try {
-      while (this.queue.length && this.workingCount() < this.options.maxRuns()) {
-        const { name, by, pr, parent } = this.queue.shift() as { name: string; by: string; pr: string | null; parent: string | null };
+      while (this.workingCount() < this.options.maxRuns()) {
+        // While usage is high only a run started by hand leaves the line; the others keep their place until it drops.
+        const held = this.held() !== null;
+        const index = this.queue.findIndex((entry) => !held || entry.by === BY_HAND);
+        if (index < 0) break;
+        const [{ name, by, pr, parent }] = this.queue.splice(index, 1);
         try {
           const loop = this.find(name);
           const busy = this.busy(loop);

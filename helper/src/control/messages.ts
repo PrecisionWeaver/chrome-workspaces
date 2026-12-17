@@ -35,7 +35,7 @@ function isPathList(value: unknown): boolean {
 function isConfigEditValues(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  return ['defaultCwd', 'defaultModel', 'claudeCommand', 'promptsFile'].every(
+  return ['defaultCwd', 'defaultModel', 'claudeCommand', 'promptsFile', 'loopUsageLimit'].every(
     (key) => typeof v[key] === 'string' && (v[key] as string).length <= 1024 && !/[\r\n]/.test(v[key] as string),
   );
 }

@@ -47,6 +47,8 @@ export interface HelperConfig {
   loopsFile: string;
   /** How many loop runs may have claude working at once; a scheduled or triggered run past it waits for one to finish. */
   maxLoopRuns: number;
+  /** The plan usage percent, session or weekly, at which scheduled and triggered loop runs are held; 100 never holds them. */
+  loopUsageLimit: number;
   /** Arguments every workspace's claude starts with, e.g. `--permission-mode acceptEdits`; each a plain word. */
   claudeArgs: string[];
   /** Config entries that were ignored, and why, so Settings and the log can say so. */
@@ -57,6 +59,10 @@ export const DEFAULT_PROMPTS_FILE = '~/.chrome-workspaces/prompts.md';
 export const DEFAULT_LOOPS_FILE = '~/.chrome-workspaces/loops.json';
 export const DEFAULT_MAX_LOOP_RUNS = 3;
 const MAX_LOOP_RUNS = 20;
+export const DEFAULT_LOOP_USAGE_LIMIT = 80;
+
+/** A `loopUsageLimit` the helper takes: a whole percent from 1 to 100. */
+export const isLoopUsageLimit = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 100;
 
 const KNOWN_KEYS = new Set([
   'extensionId',
@@ -74,6 +80,7 @@ const KNOWN_KEYS = new Set([
   'templatesFile',
   'loopsFile',
   'maxLoopRuns',
+  'loopUsageLimit',
   'claudeArgs',
 ]);
 // Repo names reach a `gh` command line, so only plain `owner/name` is accepted.
@@ -148,6 +155,11 @@ export function parseConfig(text: string, file: string): HelperConfig {
       maxLoopRuns = raw.maxLoopRuns as number;
     else problems.push(`maxLoopRuns must be a whole number from 1 to ${MAX_LOOP_RUNS}, so ${DEFAULT_MAX_LOOP_RUNS} is used.`);
   }
+  let loopUsageLimit = DEFAULT_LOOP_USAGE_LIMIT;
+  if (raw.loopUsageLimit !== undefined) {
+    if (isLoopUsageLimit(raw.loopUsageLimit)) loopUsageLimit = raw.loopUsageLimit;
+    else problems.push(`loopUsageLimit must be a whole number from 1 to 100, so ${DEFAULT_LOOP_USAGE_LIMIT} is used.`);
+  }
   const limits = (typeof raw.limits === 'object' && raw.limits !== null ? raw.limits : {}) as Partial<Limits>;
 
   return {
@@ -169,6 +181,7 @@ export function parseConfig(text: string, file: string): HelperConfig {
     templatesFile: templatesFile ? expandHome(templatesFile) : null,
     loopsFile: expandHome(string('loopsFile') ?? DEFAULT_LOOPS_FILE),
     maxLoopRuns,
+    loopUsageLimit,
     claudeArgs: (stringList('claudeArgs', (arg) => CLAUDE_ARG.test(arg)) ?? []).map(expandHome),
     problems,
   };

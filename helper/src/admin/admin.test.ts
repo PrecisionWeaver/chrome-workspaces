@@ -63,6 +63,7 @@ describe('system snapshot', () => {
       templatesFile: '/team/templates.json',
       loopsFile: '/team/loops.json',
       maxLoopRuns: 3,
+      loopUsageLimit: 80,
       claudeArgs: ['--permission-mode', 'acceptEdits'],
     });
     expect(snapshot.storage.uploadsBytes).toBe(5);

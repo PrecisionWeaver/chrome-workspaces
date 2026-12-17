@@ -1149,7 +1149,11 @@ describe('the cards', () => {
       expect(editor.hidden).toBe(false);
       view.setConfigEdit({
         type: 'configEdit',
-        edit: { values: { defaultCwd: '~/code', defaultModel: '', claudeCommand: '', promptsFile: '' }, promptsPath: '/p.md', prompts: null },
+        edit: {
+          values: { defaultCwd: '~/code', defaultModel: '', claudeCommand: '', promptsFile: '', loopUsageLimit: '' },
+          promptsPath: '/p.md',
+          prompts: null,
+        },
         error: null,
       });
       expect(editor.querySelector('input')!.value).toBe('~/code');
@@ -1185,6 +1189,14 @@ describe('the cards', () => {
       const facts = kv(card('Configuration'));
       expect(facts.Jira).toBe('https://acme.atlassian.net');
       expect(facts['Ignored entries']).toBe('watchRepos entry "x" is ignored.\ndefaultModel is not a model name.');
+    });
+
+    it('shows the plan usage loop runs are held at, or that they never are', async () => {
+      const snapshot = makeSnapshot();
+      await open(snapshot);
+      expect(kv(card('Configuration'))['Hold loop runs at']).toBe('80% plan usage');
+      await open({ ...snapshot, config: { ...snapshot.config, loopUsageLimit: 100 } });
+      expect(kv(card('Configuration'))['Hold loop runs at']).toBe('never');
     });
 
     it('shows the claude arguments and the team files', async () => {
