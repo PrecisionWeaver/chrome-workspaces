@@ -22,7 +22,11 @@ export interface AutoTriggerOptions {
   log: (line: string) => void;
   /** Why automatic runs are held for plan usage, or null. */
   held?: () => string | null;
+  now?: () => number;
 }
+
+/** How far back a trigger's first look starts runs: a review asked for just before the trigger was added still gets one. */
+export const FIRST_LOOK_BACK_MS = 60 * 60_000;
 
 /**
  * Where a loop's event keeps what it has fired for, in `seen.json`. The store keeps only short plain keys, so the loop's
@@ -41,8 +45,9 @@ const describe = (outcome: TriggerOutcome): string =>
 
 /**
  * Starts loops for pull request events the review poll finds. Each loop's event fires once per PR (once per head commit
- * for failing checks); the first look at a new trigger only records what is already open, so adding one does not start
- * a run for every PR there is. What a turned-off loop would have started is recorded too, and not made up later.
+ * for failing checks); the first look at a new trigger records what is already open and starts only what changed within
+ * the last hour, so adding one does not start a run for every PR there is. What a turned-off loop would have started is
+ * recorded too, and not made up later.
  */
 export class AutoTrigger {
   private lastFetch: string | null = null;
@@ -82,8 +87,11 @@ export class AutoTrigger {
             ids.map((run) => run.id),
           ),
         );
-        if (first || off) continue;
-        for (const run of ids) if (fresh.has(run.id)) this.start(run);
+        if (off) continue;
+        // A first look records what is open; of that, only what changed within the look back starts, not every PR there is.
+        const since = (this.options.now?.() ?? Date.now()) - FIRST_LOOK_BACK_MS;
+        const recent = (run: DueRun) => Date.parse(items.find((item) => item.url === run.pr)?.updatedAt ?? '') >= since;
+        for (const run of ids) if (fresh.has(run.id) && (!first || recent(run))) this.start(run);
       }
     }
   }

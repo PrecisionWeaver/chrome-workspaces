@@ -68,11 +68,22 @@ function world(seenFile = join(mkdtempSync(join(tmpdir(), 'cw-auto-')), 'seen.js
     },
     log: (line) => void w.logs.push(line),
     held: () => w.held,
+    // Noon, so the PRs these tests make (updated at midnight) are well past a new trigger's look back.
+    now: () => Date.parse('2026-12-17T12:00:00Z'),
   });
   return w;
 }
 
 describe('AutoTrigger', () => {
+  it('starts what changed in the hour before a trigger was added, as well as what comes after, but not older requests', () => {
+    const w = world();
+    // A review asked for twenty minutes before the trigger's first look, and one asked for yesterday.
+    w.poll(pr(1, { updatedAt: '2026-12-17T11:40:00Z' }), pr(2));
+    expect(w.triggered).toEqual([`PR review ${url(1)}`]);
+    w.poll(pr(1, { updatedAt: '2026-12-17T11:40:00Z' }), pr(2));
+    expect(w.triggered).toHaveLength(1);
+  });
+
   it('does nothing while runs are held for plan usage, then fires on the first poll after usage drops', () => {
     const w = world();
     w.poll(pr(1));
