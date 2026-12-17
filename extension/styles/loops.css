@@ -133,10 +133,70 @@
   overflow-y: auto;
 }
 
-.loops-top {
+/* Where the file is, and the less used way to make a loop, under the last card. */
+.loops-foot {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
+  padding-top: 4px;
+}
+
+.loops-foot .settings-note {
+  margin: 0;
+}
+
+/* The search and the tabs that narrow the list to a kind of loop: the workspace filter's box, the prompt picker's tabs. */
+.loops-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.loops-search {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+  font-size: 12.5px;
+}
+
+.loops-search:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* The prompt picker's tabs, wrapped onto a second line rather than scrolled, so no kind is out of sight in a narrow panel. */
+.loops-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: stretch;
+  gap: 2px;
+  box-sizing: border-box;
+}
+
+.loops-filter-tabs button {
+  flex: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+}
+
+.loops-filter-tabs .count {
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.loops-filter-tabs button.active .count {
+  background: var(--bg);
 }
 
 .loop-card,
@@ -527,8 +587,19 @@
   box-shadow: 0 0 0 2px var(--list-bg);
 }
 
-/* The refresh button sits at the far end of the bar, as in Settings. */
-#loops-refresh {
+/* New loop and refresh sit at the far end of the bar; New loop is the view's main action, coloured as New workspace's Create. */
+#loops-new {
+  margin-left: auto;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+#loops-new:hover {
+  filter: brightness(1.08);
+}
+
+#loops-new[hidden] + #loops-refresh {
   margin-left: auto;
 }
 

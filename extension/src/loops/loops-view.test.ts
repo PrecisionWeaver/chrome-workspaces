@@ -6,6 +6,7 @@ import type { LoopRunRecord } from '../../../shared/workspaces/loop-history';
 import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
 import type { Prompt, Workspace } from '../../../shared/protocol/workspace';
 import { loadPanelHtml, makeWorkspace } from '../../testing/fixtures';
+import { kindsOf } from './loops-list';
 import { createLoopsView, describeRecord, type LoopsView, seenKeyOf } from './loops-view';
 
 const REVIEW: Loop = {
@@ -149,6 +150,18 @@ describe('the list of loops', () => {
     expect(sent.at(-1)).toEqual({ type: 'triggerLoop', name: 'Pinned review' });
   });
 
+  it('offers New loop in the bar on the list only, and New Teams watcher under the last card', () => {
+    open();
+    const newLoop = document.getElementById('loops-new') as HTMLButtonElement;
+    expect(newLoop.hidden).toBe(false);
+    expect(body().lastElementChild?.textContent).toContain('New Teams watcher');
+    expect(body().lastElementChild?.textContent).toContain('Saved in ~/.chrome-workspaces/loops.json');
+    newLoop.click();
+    expect(newLoop.hidden).toBe(true);
+    click('Cancel');
+    expect(newLoop.hidden).toBe(false);
+  });
+
   it('deletes a loop only on a second press', () => {
     open();
     const remove = click('Delete', card('Deploy check'));
@@ -171,6 +184,86 @@ describe('the list of loops', () => {
     expect(buttons(card('Review')).some((b) => b.textContent === 'Forget handled posts')).toBe(false);
     click('Forget handled posts', card('Teams watch'));
     expect(sent.at(-1)).toEqual({ type: 'forgetSeen', key: 'teams-watch' });
+  });
+});
+
+describe('filtering the list', () => {
+  const WATCHER: Loop = {
+    name: 'Teams watch',
+    steps: [{ prompt: 'run `cw seen teams-watch <id> ...` then', gate: false }],
+    schedule: { every: 15 },
+    workspace: 'Teams watch',
+    enabled: false,
+  };
+  const TRIGGERED: Loop = {
+    name: 'PR trigger',
+    steps: [{ prompt: '/code-review PR-URL', gate: false }],
+    on: [{ event: 'review-requested', repos: ['acme/app'] }],
+  };
+  const shown = () => [...body().querySelectorAll<HTMLElement>('.loop-card')].map((node) => node.dataset.loop);
+  const chip = (kind: string) => body().querySelector(`.loops-filter [data-kind="${kind}"]`) as HTMLButtonElement | null;
+  const search = () => body().querySelector('.loops-search') as HTMLInputElement;
+
+  it('sorts loops into kinds, a watcher being scheduled too and a loop with nothing to start it manual', () => {
+    expect(kindsOf(WATCHER, false)).toEqual(['scheduled', 'watcher', 'off']);
+    expect(kindsOf(TRIGGERED, true)).toEqual(['running', 'triggered']);
+    expect(kindsOf(DEPLOY, false)).toEqual(['manual']);
+  });
+
+  it('shows a chip for each kind there is, with its count, and narrows the list to the one picked', () => {
+    open(edit({ loops: [REVIEW, DEPLOY, WATCHER, TRIGGERED] }));
+    expect([...body().querySelectorAll('.loops-filter-tabs button')].map((node) => node.textContent)).toEqual([
+      'All4',
+      'Scheduled2',
+      'PR triggers1',
+      'Watchers1',
+      'Manual1',
+      'Off1',
+    ]);
+    chip('scheduled')!.click();
+    expect(shown()).toEqual(['Review', 'Teams watch']);
+    expect(chip('scheduled')!.getAttribute('aria-pressed')).toBe('true');
+    chip('triggered')!.click();
+    expect(shown()).toEqual(['PR trigger']);
+    chip('all')!.click();
+    expect(shown()).toEqual(['Review', 'Deploy check', 'Teams watch', 'PR trigger']);
+  });
+
+  it('keeps the tabs where they were scrolled to when the list redraws', () => {
+    open(edit({ loops: [REVIEW, DEPLOY, WATCHER, TRIGGERED] }));
+    (body().querySelector('.loops-filter-tabs') as HTMLElement).scrollLeft = 40;
+    view.setRuns();
+    expect((body().querySelector('.loops-filter-tabs') as HTMLElement).scrollLeft).toBe(40);
+  });
+
+  it('counts the loops with a run under way, and keeps a picked chip once its kind has none', () => {
+    runs = { 'ws-1': { loop: 'Deploy check', steps: DEPLOY.steps, sent: 1, state: 'running', sentAt: '2026-12-10T15:00:00.000Z' } };
+    open();
+    chip('running')!.click();
+    expect(shown()).toEqual(['Deploy check']);
+    runs = {};
+    view.setRuns();
+    expect(chip('running')!.textContent).toBe('Running0');
+    expect(body().textContent).toContain('No loops match.');
+    click('Show all');
+    expect(shown()).toEqual(['Review', 'Deploy check']);
+  });
+
+  it('searches names and steps for every word typed, and Escape clears the search before closing the view', () => {
+    open(edit({ loops: [REVIEW, DEPLOY, TRIGGERED] }));
+    type(search(), 'code-review');
+    expect(shown()).toEqual(['Review', 'PR trigger']);
+    type(search(), 'DEPLOY check');
+    expect(shown()).toEqual(['Deploy check']);
+    search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(view.isOpen).toBe(true);
+    expect(search().value).toBe('');
+    expect(shown()).toHaveLength(3);
+  });
+
+  it('leaves the filter out when there is only one loop to show', () => {
+    open(edit({ loops: [DEPLOY] }));
+    expect(body().querySelector('.loops-filter')).toBeNull();
   });
 });
 
@@ -318,7 +411,7 @@ describe('past runs', () => {
 describe('the loop form', () => {
   it('makes a loop: Save stays off while something is missing, and sends the entry the file gets', () => {
     open();
-    click('New loop');
+    click('New loop', document.getElementById('loops-bar') as HTMLElement);
     click('Advanced');
     expect(problems()).toEqual(['Give the loop a name.', 'Step 1 is empty.']);
     expect(saveButton().disabled).toBe(true);
@@ -406,7 +499,7 @@ describe('picking steps', () => {
   it('opens a new loop in Simple, asks for the default folder’s commands, and lists prompts and commands in the picker', () => {
     prompts = [{ section: 'Reviews', text: '/code-review PR-URL' }];
     open();
-    click('New loop');
+    click('New loop', document.getElementById('loops-bar') as HTMLElement);
     expect(modeButton('Simple').classList.contains('active')).toBe(true);
     expect(sent.at(-1)).toEqual({ type: 'listCommandsIn', cwd: '' });
     view.setCommands({ type: 'commandsIn', cwd: '', commands, error: null });
@@ -425,7 +518,7 @@ describe('picking steps', () => {
   it('moves through the picker with the arrow keys, and Custom text switches to Advanced with an empty step to type', () => {
     prompts = [{ section: 'Follow-ups', text: 'yes, continue' }];
     open();
-    click('New loop');
+    click('New loop', document.getElementById('loops-bar') as HTMLElement);
     click('Add step');
     search().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect([...body().querySelectorAll('.loops-picker-row')].map((row) => row.classList.contains('active'))).toEqual([false, true]);
