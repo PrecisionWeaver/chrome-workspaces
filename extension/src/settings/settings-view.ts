@@ -254,7 +254,7 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
     download(json) {
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-      link.download = `chrome-workspaces-${new Date().toISOString().slice(0, 10)}.json`;
+      link.download = `ultron-${new Date().toISOString().slice(0, 10)}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     },
