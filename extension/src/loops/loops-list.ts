@@ -11,16 +11,20 @@ import {
   type Loop,
   type LoopRun,
   loopOutline,
+  stepPlaces,
   wantsPullRequest,
 } from '../../../shared/workspaces/loops';
 import { confirmButton, el, icon } from '../ui/dom';
 import { button, checkbox } from '../ui/form';
 import { formatDuration } from '../ui/format';
 import { renderMarkdown } from '../ui/markdown-view';
+import { stepChips } from './loop-strip';
 import type { LoopsContext } from './loops-parts';
 
 // How long a working run's pulse takes, as `loop-run-pulse` in loops.css.
 const PULSE_MS = 2400;
+// How long a run that has just ended stands out, as `loop-run-fresh` in loops.css.
+const FRESH_MS = 5000;
 
 /** The `cw seen` key a watcher's step uses, for its Forget button; null for a loop that is not a watcher. */
 export function seenKeyOf(loop: Loop): string | null {
@@ -88,6 +92,14 @@ export function createLoopsList(
   const expandedHistory = new Set<string>();
   // The loop whose Run now is asking for a pull request link, and what is typed in it so far.
   let askingPr: { name: string; link: string } | null = null;
+  // Where each run's steps stood when its row was last drawn, by workspace, so a step that has just moved on is marked.
+  const placesSeen = new Map<string, string[]>();
+  // The past runs already shown, so one that has just ended stands out; null until the first list is drawn.
+  let recordsSeen: Set<string> | null = null;
+  // When each run that ended while the list was open was first shown, so it stands out for a while across redraws.
+  const freshSince = new Map<string, number>();
+  // What the list was last drawn from and as, so a redraw that would change nothing (most polls) leaves it, and a selection in it, alone.
+  let drawnAs = '';
   // What the list is narrowed to, kept while the panel is open.
   let kind: LoopKind | 'all' = 'all';
   let query = '';
@@ -109,10 +121,12 @@ export function createLoopsList(
     const list = el('ul', '', 'loop-runs');
     for (const [id, run] of live) {
       const row = el('li', '', `loop-run ${run.state}`);
-      // On the clock rather than from when the row was drawn, so a poll's redraw does not restart the pulse.
-      row.style.animationDelay = `-${Date.now() % PULSE_MS}ms`;
-      const where = el('span', '', 'loop-run-text');
-      where.append(el('strong', options.workspaceName(id) ?? id), document.createTextNode(`: ${describeRun(run)}`));
+      const where = el('div', '', 'loop-run-text');
+      const line = el('div');
+      line.append(el('strong', options.workspaceName(id) ?? id), document.createTextNode(`: ${describeRun(run)}`));
+      const places = stepPlaces(run);
+      where.append(line, stepChips(run, placesSeen.get(id) ?? null));
+      placesSeen.set(id, places);
       row.append(
         where,
         button('Open', () => options.open(id)),
@@ -151,8 +165,16 @@ export function createLoopsList(
     const list = el('ul', '', 'loop-runs');
     const known = new Set(options.workspaces().map((ws) => ws.id));
     const newestIn = new Set<string>();
+    let fresh = false;
     for (const record of past) {
-      const row = el('li', '', `loop-run past ${record.outcome}`);
+      const key = `${record.workspaceId}|${record.startedAt}`;
+      if (recordsSeen !== null && !recordsSeen.has(key) && !freshSince.has(key)) freshSince.set(key, Date.now());
+      shownRecords.add(key);
+      const since = freshSince.get(key);
+      const isNew = since !== undefined && Date.now() - since < FRESH_MS;
+      fresh ||= isNew;
+      const row = el('li', '', `loop-run past ${record.outcome}${isNew ? ' fresh' : ''}`);
+      if (isNew) row.dataset.since = String(since);
       const text = el('div', '', 'loop-run-text');
       const where = !loop.workspace && record.workspace ? ` · ${record.workspace}` : '';
       text.append(el('div', `${when(record.startedAt)}${where} · ${describeRecord(record)}`, 'loop-run-when'));
@@ -192,6 +214,11 @@ export function createLoopsList(
       list.append(row);
     }
     details.append(list);
+    // Folded, the run that has just ended is pointed out on the summary instead.
+    if (fresh) {
+      details.classList.add('fresh');
+      details.dataset.since = String(Math.max(...[...list.querySelectorAll<HTMLElement>('[data-since]')].map((row) => Number(row.dataset.since))));
+    }
     return details;
   }
 
@@ -430,11 +457,15 @@ export function createLoopsList(
     return bar;
   }
 
+  // The past runs drawn this time, which become the seen ones once the list is put in place.
+  let shownRecords = new Set<string>();
+
   function render(): void {
     const current = ctx.edit();
     if (!current) {
       const error = ctx.error();
       body.replaceChildren(el('p', error ? `Could not read the loops file: ${error}` : 'Loading…', 'settings-note'));
+      drawnAs = '';
       return;
     }
     // The search and tabs lead; New loop and Watcher are in the bar above, and where the file is goes at the foot.
@@ -481,10 +512,19 @@ export function createLoopsList(
     for (const loop of shown) parts.push(loopCard(loop, current));
     parts.push(el('p', `Saved in ${current.path}. Steps marked "waits for you" stop the run until you send them.`, 'settings-note loops-foot'));
     // The tabs are rebuilt on every redraw, the poll's included, so they keep the place they were scrolled to.
+    const as = JSON.stringify([current, options.runs()]) + parts.map((part) => part.outerHTML).join('');
+    recordsSeen = shownRecords;
+    shownRecords = new Set();
+    if (as === drawnAs && body.querySelector('.loops-foot')) return;
+    drawnAs = as;
     const scrolled = body.querySelector('.loops-filter-tabs')?.scrollLeft ?? 0;
     body.replaceChildren(...parts);
     const tabs = body.querySelector('.loops-filter-tabs');
     if (tabs) tabs.scrollLeft = scrolled;
+    // On the clock rather than from when the row was drawn, so a redraw does not restart a working run's pulse.
+    for (const row of body.querySelectorAll<HTMLElement>('.loop-run:not(.past)')) row.style.animationDelay = `-${Date.now() % PULSE_MS}ms`;
+    // A run that has just ended carries on standing out from where it had got to.
+    for (const node of body.querySelectorAll<HTMLElement>('.fresh[data-since]')) node.style.animationDelay = `-${Date.now() - Number(node.dataset.since)}ms`;
   }
 
   return {

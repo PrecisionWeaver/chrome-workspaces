@@ -6,6 +6,7 @@ import { type HistoryEntry, type WaitingOn, type Workspace, type WorkspaceStatus
 import { describeRun, type LoopRun, runStep } from '../../../shared/workspaces/loops';
 import { $, caret, confirmButton, createArming, el, icon } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
+import { slide } from '../ui/motion';
 import { closeMenu, menuItem, openMenu } from '../ui/menu';
 import { createWorkspaceDrag } from './workspace-drag';
 import { startRename } from './workspace-rename';
@@ -142,7 +143,10 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     const reuse = (id: string, inputs: unknown, build: () => HTMLLIElement): HTMLLIElement => {
       const key = JSON.stringify(inputs);
       const old = drawn.get(id);
-      const row = old && old.key === key ? old.row : build();
+      const kept = old && old.key === key ? old.row : null;
+      const row = kept ?? build();
+      // Followed across redraws, so a row that moves is seen moving; a kept row has its key already.
+      if (!kept) row.dataset.flip = id;
       next.set(id, { key, row });
       return row;
     };
@@ -186,7 +190,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     const same = children.length === rows.length && rows.every((row, i) => children[i] === row);
     // Status updates redraw the list constantly; a row being navigated to, or a button waiting for its second press, must keep focus through that.
     // Rows are put in place one by one, so a row that is kept is moved at most, never rebuilt.
-    if (!same)
+    const place = () =>
       keepFocus(listEl, () => {
         // Rows that go are taken out first, so the rows after a replaced one stay where they are.
         const kept = new Set<Node>(rows);
@@ -196,6 +200,8 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
           if (at !== row) listEl.insertBefore(row, at ?? null);
         });
       });
+    // Rows slide to a new order and a new one fades in; not while filtering, where every key press would set the list moving.
+    if (!same) listSearch.value ? place() : slide(listEl, place);
     // One row is a tab stop (the current one, else the first), and the arrow keys move among the rest.
     const stops = [...listEl.querySelectorAll<HTMLElement>('.ws[data-id]')];
     const stop = stops.find((row) => row.classList.contains('current')) ?? stops[0];

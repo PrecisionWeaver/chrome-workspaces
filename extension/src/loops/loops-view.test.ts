@@ -385,10 +385,18 @@ describe('the runs under way', () => {
     runs = { 'ws-1': run('running'), 'ws-2': run('paused') };
     view.setRuns();
     const rows = [...card('Review').querySelectorAll('.loop-run')];
-    expect(rows.map((row) => row.querySelector('.loop-run-text')?.textContent)).toEqual([
+    expect(rows.map((row) => row.querySelector('.loop-run-text > div')?.textContent)).toEqual([
       'pec-platform#4260: Step 1 of 2 is with Claude',
       expect.stringMatching(/^ws-2: /),
     ]);
+    // Each run's steps as the strip shows them; a step that has just moved on is marked for its animation.
+    const chips = () => [...card('Review').querySelectorAll('.loop-run')][0].querySelectorAll('.loop-step');
+    expect([...chips()].map((chip) => chip.className)).toEqual(['loop-step current', 'loop-step pending gate']);
+    runs = { ...runs, 'ws-1': run('gate', 2) };
+    view.setRuns();
+    expect([...chips()].map((chip) => chip.className)).toEqual(['loop-step done moved', 'loop-step current gate moved']);
+    runs = { ...runs, 'ws-1': run('running') };
+    view.setRuns();
     click('Open', rows[0]);
     expect(opened).toEqual(['ws-1']);
     click('Stop', rows[0]);
@@ -473,6 +481,23 @@ describe('past runs', () => {
     history().dispatchEvent(new Event('toggle'));
     view.setEdit({ type: 'loopsEdit', edit: edit({ history: { review: [record()] } }), error: null });
     expect(history().open).toBe(true);
+  });
+
+  it('points out a run that ends while the list is open, on its row or on the folded summary, and only for a while', () => {
+    vi.useFakeTimers();
+    try {
+      open(edit({ history: { review: [record()] } }));
+      expect(card('Review').querySelectorAll('.fresh')).toHaveLength(0);
+      const ended = record({ startedAt: '2026-12-10T16:00:00.000Z', endedAt: '2026-12-10T16:00:21.000Z' });
+      view.setEdit({ type: 'loopsEdit', edit: edit({ history: { review: [ended, record()] } }), error: null });
+      expect(rows().map((row) => row.classList.contains('fresh'))).toEqual([true, false]);
+      expect(history().classList.contains('fresh')).toBe(true);
+      vi.advanceTimersByTime(6000);
+      view.setEdit({ type: 'loopsEdit', edit: edit({ history: { review: [ended, record()] }, version: 'v2' }), error: null });
+      expect(card('Review').querySelectorAll('.fresh')).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opens the newest run in a workspace as it is, and resumes an older one, but not while a run is under way there', () => {
@@ -753,10 +778,21 @@ describe('keyboard focus across redraws', () => {
     open();
     const run = buttons(card('Review')).find((b) => b.textContent === 'Run now')!;
     run.focus();
-    view.setEdit({ type: 'loopsEdit', edit: edit(), error: null });
+    view.setEdit({ type: 'loopsEdit', edit: edit({ next: {} }), error: null });
     expect(run.isConnected).toBe(false);
     expect(document.activeElement?.textContent).toBe('Run now');
     expect(card('Review').contains(document.activeElement)).toBe(true);
+  });
+
+  it('leaves the list, and a selection in it, alone when a refresh changes nothing', () => {
+    open();
+    const before = card('Review');
+    view.setEdit({ type: 'loopsEdit', edit: edit(), error: null });
+    view.setRuns();
+    expect(card('Review')).toBe(before);
+    // A change to what the card does not show still redraws it, so its buttons act on the loop as it is now.
+    view.setEdit({ type: 'loopsEdit', edit: edit({ version: 'v2' }), error: null });
+    expect(card('Review')).not.toBe(before);
   });
 
   it('keeps focus and the caret in the field being typed in when the folder’s commands arrive', () => {

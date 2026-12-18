@@ -14,6 +14,22 @@ export interface LoopStrip {
   render(workspace: Workspace | undefined): void;
 }
 
+/**
+ * A run's steps as numbered chips, each marked done, current or pending, and a gate dashed. `was` is where they stood
+ * when last drawn: a chip whose place has changed since is marked `moved`, which animates it into its new look.
+ */
+export function stepChips(run: LoopRun, was: readonly string[] | null): HTMLOListElement {
+  const steps = el('ol', '', 'loop-steps');
+  const places = stepPlaces(run);
+  run.steps.forEach((step, index) => {
+    const moved = was && was[index] !== places[index] ? ' moved' : '';
+    const chip = el('li', String(index + 1), `loop-step ${places[index]}${step.gate ? ' gate' : ''}${moved}`);
+    chip.title = `${step.gate ? 'Gate: pasted for you to send\n' : ''}${step.prompt}`;
+    steps.append(chip);
+  });
+  return steps;
+}
+
 /** The strip above the terminal while its workspace runs a loop: the steps, where the run is, and Stop or Resume. */
 export function createLoopStrip({ send, run }: LoopStripOptions): LoopStrip {
   const strip = $<HTMLDivElement>('loop-strip');
@@ -34,16 +50,9 @@ export function createLoopStrip({ send, run }: LoopStripOptions): LoopStrip {
         return;
       }
       const { id } = workspace;
-      const steps = el('ol', '', 'loop-steps');
       const places = stepPlaces(current);
-      const was = placed?.id === id ? placed.places : null;
+      const steps = stepChips(current, placed?.id === id ? placed.places : null);
       placed = { id, places };
-      current.steps.forEach((step, index) => {
-        const moved = was && was[index] !== places[index] ? ' moved' : '';
-        const chip = el('li', String(index + 1), `loop-step ${places[index]}${step.gate ? ' gate' : ''}${moved}`);
-        chip.title = `${step.gate ? 'Gate: pasted for you to send\n' : ''}${step.prompt}`;
-        steps.append(chip);
-      });
       const stop = el('button', 'Stop', 'settings-btn');
       stop.type = 'button';
       stop.title = 'Send no more steps; what Claude is doing carries on';
