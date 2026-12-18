@@ -55,9 +55,8 @@
   --row-pad: 6px;
   --row-pad-lg: 8px;
   --row-pad-sm: 2px;
-  /* A section of the list: room above its header's title, below it, and at the foot of its body. */
-  --header-pad-top: 10px;
-  --header-pad-bottom: 6px;
+  /* A section of the list: room above and below its header's title, and at the foot of its body. */
+  --header-pad-y: 8px;
   --section-foot: 8px;
   /* The loop strip above the terminal, and the step chips and buttons in it. */
   --bar-h: 40px;
@@ -113,8 +112,7 @@
   --row-pad: 4px;
   --row-pad-lg: 4px;
   --row-pad-sm: 1px;
-  --header-pad-top: 6px;
-  --header-pad-bottom: 6px;
+  --header-pad-y: 6px;
   --section-foot: 6px;
   --bar-h: 28px;
   --chip-h: 18px;

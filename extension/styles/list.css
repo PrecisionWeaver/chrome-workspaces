@@ -16,7 +16,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: var(--header-pad-top) 8px var(--header-pad-bottom) 14px;
+  padding: var(--header-pad-y) 8px var(--header-pad-y) 14px;
 }
 
 /*
@@ -194,11 +194,6 @@
   opacity: 0.4;
   cursor: default;
   pointer-events: none;
-}
-
-/* With its body hidden a collapsed header stands alone, so it gets the same room above and below. */
-.section.collapsed .section-header {
-  padding-bottom: var(--header-pad-top);
 }
 
 /* One icon size for every glyph button, drawn from the sprite in panel.html. */
