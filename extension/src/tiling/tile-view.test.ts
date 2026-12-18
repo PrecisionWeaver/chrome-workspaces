@@ -254,6 +254,26 @@ describe('fitting', () => {
   });
 });
 
+describe('attaching', () => {
+  it('has the program draw the replayed screen afresh, with a size a row short before the real one', async () => {
+    const { view, container } = await make();
+    view.render(singleLayout(A));
+    const body = tile(container, A).querySelector('.tile-term') as HTMLElement;
+    Object.defineProperty(body, 'clientWidth', { value: 400 });
+    Object.defineProperty(body, 'clientHeight', { value: 300 });
+    await flush();
+    sockets()[0].onopen?.();
+    expect(
+      sockets()[0]
+        .sent.map((message) => JSON.parse(message))
+        .filter((message) => message.type === 'resize'),
+    ).toEqual([
+      { type: 'resize', cols: 80, rows: 23 },
+      { type: 'resize', cols: 80, rows: 24 },
+    ]);
+  });
+});
+
 describe('window focus', () => {
   it('refits every pane, as another view may have set the session’s size', async () => {
     const { view, container } = await make();

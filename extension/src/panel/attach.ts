@@ -28,8 +28,8 @@ export function createSessionAttachment({ terminal, terminalEl, windowId, showNo
   let link: SessionLink | null = null;
   let attachedId: string | null = null;
 
-  function fitTerminal(): void {
-    if (!terminalEl.hidden) terminal.refit();
+  function fitTerminal(repaint = false): void {
+    if (!terminalEl.hidden) terminal.refit(repaint);
   }
 
   function detach(): void {
@@ -47,7 +47,7 @@ export function createSessionAttachment({ terminal, terminalEl, windowId, showNo
 
     link = connectSession(workspace.id, terminal, {
       onOpen() {
-        fitTerminal();
+        fitTerminal(true);
         term.focus();
       },
       onMessage(message) {
@@ -77,6 +77,6 @@ export function createSessionAttachment({ terminal, terminalEl, windowId, showNo
     attach,
     detach,
     send: (message) => link?.send(message) ?? false,
-    fit: fitTerminal,
+    fit: () => fitTerminal(),
   };
 }

@@ -188,10 +188,10 @@ export function createTileView(options: TileViewOptions): TileView {
     });
 
     // A pane that is hidden, or not yet laid out, has no size to fit to.
-    const refit = (): void => {
-      if (opened && body.clientWidth > 0 && body.clientHeight > 0) terminal.refit();
+    const refit = (repaint = false): void => {
+      if (opened && body.clientWidth > 0 && body.clientHeight > 0) terminal.refit(repaint);
     };
-    const observer = new ResizeObserver(refit);
+    const observer = new ResizeObserver(() => refit());
 
     function retry(notice: string): void {
       link = null;
@@ -206,7 +206,7 @@ export function createTileView(options: TileViewOptions): TileView {
         onOpen() {
           // The helper replays the session's scrollback on attach, so what is on screen starts over.
           if (reconnecting) term.reset();
-          refit();
+          refit(true);
           if (layout.focused === id) term.focus();
         },
         // The session ended (the shell exited), so the pane has nothing left to show.
