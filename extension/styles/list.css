@@ -20,10 +20,13 @@
   padding-left: 14px;
 }
 
-/* The leading chevron sits in the 18px column of a workspace's badge and New workspace's +, so its title starts where their names do. */
+/*
+ * The leading chevron, a 24px square, is centred on the 18px column of a workspace's badge and New workspace's +
+ * (3px either side), so its title starts where their names do.
+ */
 .section-header > .icon-btn:first-child {
-  min-width: 18px;
-  margin-right: 4px;
+  margin-left: -3px;
+  margin-right: 1px;
 }
 
 /* A section's header folds it from anywhere on its title, so it reads as a control as a git group's heading does: the
