@@ -50,7 +50,7 @@ function attach(workspace: string): void {
   link = connectSession(workspace, terminal, {
     onOpen() {
       term.reset();
-      terminal.refit();
+      terminal.refit(true);
       term.focus();
     },
     onMessage: (message) => message.type === 'exit' && finish('Workspace closed'),

@@ -66,7 +66,8 @@ describe('attaching', () => {
   it('fits and focuses the terminal when the session opens', () => {
     attachment.attach(ws('a'));
     last().handlers.onOpen();
-    expect(terminal.refit).toHaveBeenCalled();
+    // Drawn afresh, since the replay can leave Claude's screen in pieces.
+    expect(terminal.refit).toHaveBeenCalledWith(true);
     expect(term.focus).toHaveBeenCalled();
   });
 
@@ -77,6 +78,7 @@ describe('attaching', () => {
     terminalEl.hidden = false;
     attachment.fit();
     expect(terminal.refit).toHaveBeenCalledTimes(1);
+    expect(terminal.refit).toHaveBeenCalledWith(false);
   });
 });
 

@@ -571,12 +571,15 @@ describe('the terminal', () => {
     expect(first.closed).toBe(true);
   });
 
-  it('fits and sends its size when connected', async () => {
+  it('fits and sends its size when connected, a row short first so the replayed screen is drawn afresh', async () => {
     await boot();
     state([ws('a')]);
     await flush();
     socket().onopen!();
-    expect(socket().sent).toEqual([{ type: 'resize', cols: 80, rows: 24 }]);
+    expect(socket().sent).toEqual([
+      { type: 'resize', cols: 80, rows: 23 },
+      { type: 'resize', cols: 80, rows: 24 },
+    ]);
   });
 
   it('writes output, and drops the terminal’s replies to replayed output', async () => {

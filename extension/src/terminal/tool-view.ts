@@ -58,10 +58,10 @@ export function createToolView({ onToggle }: ToolViewOptions): ToolView {
   let current: Target | null = null;
   let link: SessionLink | null = null;
 
-  function resize(): void {
-    if (current) terminal.refit();
+  function resize(repaint = false): void {
+    if (current) terminal.refit(repaint);
   }
-  new ResizeObserver(resize).observe(holder);
+  new ResizeObserver(() => resize()).observe(holder);
 
   function detach(): void {
     const old = link;
@@ -85,7 +85,7 @@ export function createToolView({ onToggle }: ToolViewOptions): ToolView {
       onOpen() {
         // The helper replays the session's scrollback on attach, so what is on screen starts over.
         if (reconnecting) term.reset();
-        resize();
+        resize(true);
         term.focus();
       },
       // The program quit (q in btop) or the shell exited, so go back to the workspace.

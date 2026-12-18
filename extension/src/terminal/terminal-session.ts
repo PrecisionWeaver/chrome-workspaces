@@ -12,8 +12,11 @@ export interface SessionTerminal {
   readonly term: Terminal;
   /** Opens the terminal in `parent` and switches to the GPU renderer where there is one. */
   open(parent: HTMLElement): void;
-  /** Fits the terminal to its container and tells the session its new size. */
-  refit(): void;
+  /**
+   * Fits the terminal to its container and tells the session its new size. `repaint` also has the session's program
+   * draw its whole screen again, for a view that has just attached and been replayed its scrollback.
+   */
+  refit(repaint?: boolean): void;
   /** Writes an `output` message from the session. */
   output(message: Extract<ServerMessage, { type: 'output' }>): void;
 }
@@ -69,8 +72,12 @@ export function createSessionTerminal(send: (message: ClientMessage) => void): S
       term.open(parent);
       attachWebgl();
     },
-    refit() {
+    refit(repaint = false) {
       fit.fit();
+      // The replay on attach is raw output, and a TUI like Claude's redraws its foot by moving the cursor relative to what
+      // it last drew, so the replayed screen can be left in pieces. A program redraws in full only when its size changes,
+      // and a resize to the size it already has is not passed on, so it is sent one row short first.
+      if (repaint && term.rows > 1) send({ type: 'resize', cols: term.cols, rows: term.rows - 1 });
       send({ type: 'resize', cols: term.cols, rows: term.rows });
     },
     output(message) {

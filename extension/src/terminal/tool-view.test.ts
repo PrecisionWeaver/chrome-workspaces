@@ -228,12 +228,15 @@ describe('closing', () => {
 });
 
 describe('the connection', () => {
-  it('fits the terminal and sends its size, and focuses it, once open', async () => {
+  it('fits the terminal and sends its size, a row short first so the program draws afresh, and focuses it, once open', async () => {
     const { view, term } = await make();
     view.show('shell');
     await flush();
     socket().onopen!();
-    expect(JSON.parse(socket().sent[0]!)).toEqual({ type: 'resize', cols: 80, rows: 24 });
+    expect(socket().sent.map((message) => JSON.parse(message))).toEqual([
+      { type: 'resize', cols: 80, rows: 23 },
+      { type: 'resize', cols: 80, rows: 24 },
+    ]);
     expect(term.focused).toBe(1);
   });
 

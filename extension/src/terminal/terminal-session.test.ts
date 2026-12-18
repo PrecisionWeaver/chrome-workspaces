@@ -171,6 +171,21 @@ describe('createSessionTerminal', () => {
     expect(terminal.term).toBe(term());
   });
 
+  it('has the program draw its whole screen again on a repaint, by a size one row short before the real one', () => {
+    const terminal = createSessionTerminal(send);
+    term().cols = 100;
+    term().rows = 30;
+    terminal.refit(true);
+    expect(sent).toEqual([
+      { type: 'resize', cols: 100, rows: 29 },
+      { type: 'resize', cols: 100, rows: 30 },
+    ]);
+    sent.length = 0;
+    term().rows = 1;
+    terminal.refit(true);
+    expect(sent).toEqual([{ type: 'resize', cols: 100, rows: 1 }]);
+  });
+
   it('opens a link clicked in the terminal in a tab of its own, since a side panel cannot open windows', async () => {
     createSessionTerminal(send);
     expect(term().addons).toHaveLength(3);

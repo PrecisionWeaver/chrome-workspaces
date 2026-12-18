@@ -135,7 +135,11 @@ describe('attaching', () => {
     socket().onopen?.();
     expect(term.resets).toBe(1);
     expect(term.focused).toBe(1);
-    expect(JSON.parse(socket().sent.at(-1)!)).toEqual({ type: 'resize', cols: 80, rows: 24 });
+    // A row short first, so the program draws the replayed screen afresh.
+    expect(socket().sent.map((line) => JSON.parse(line))).toEqual([
+      { type: 'resize', cols: 80, rows: 23 },
+      { type: 'resize', cols: 80, rows: 24 },
+    ]);
   });
 
   it('sends typing as input, but drops what xterm answers while replayed output is parsed', async () => {
