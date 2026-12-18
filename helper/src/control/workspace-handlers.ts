@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path';
 import type { WebSocket } from 'ws';
+import { nameTicket } from '../../../shared/lib/jira';
 import { errorMessage } from '../../../shared/protocol/errors';
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { Workspace } from '../../../shared/protocol/workspace';
@@ -80,8 +81,10 @@ async function makeWorkspace(hub: HubContext, message: Extract<ControlToHelper, 
   // A PR workspace starts in its repo's configured directory unless one was picked.
   const base = message.pr ? prWorkspace(message.pr, { reviews: reviews.state().items, repoDirs, defaultCwd }) : { cwd: defaultCwd };
   if (chosen) base.cwd = chosen;
+  // The pull request's ticket, or else the key the name starts with, so a loop's PROJ-XXX is filled for `PROJ-123` too.
+  const ticket = ('ticket' in base && base.ticket) || nameTicket(message.name);
   // Found before anything is made, so a loop that does not exist leaves no worktree behind; the failure is reported by the caller.
-  const loop = message.loop ? hub.options.loops.prepare(message.loop, { prUrl: message.pr ?? null, ticket: ('ticket' in base && base.ticket) || null }) : null;
+  const loop = message.loop ? hub.options.loops.prepare(message.loop, { prUrl: message.pr ?? null, ticket }) : null;
   if (message.worktree) {
     try {
       base.cwd = await git.addWorktree(base.cwd, message.worktree);
@@ -93,6 +96,7 @@ async function makeWorkspace(hub: HubContext, message: Extract<ControlToHelper, 
   }
   const workspace = store.create({
     ...base,
+    ticket,
     name: message.name.trim(),
     // A loop's first step is the first message.
     prompt: loop ? loop.prompt : message.prompt?.trim() || null,

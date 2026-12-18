@@ -311,6 +311,24 @@ describe('creating a workspace that runs a loop', () => {
     ws.close();
   });
 
+  it("fills in the ticket from a key in the name when there is no pull request, and keeps it as the workspace's", async () => {
+    h.loopsFile.push({
+      name: 'Quest ticket',
+      steps: [
+        { prompt: '/ai-tooling:quest PROJ-XXX --autonomous', gate: true },
+        { prompt: 'check PROJ-XXX in the browser', gate: false },
+      ],
+    });
+    const { ws } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'create', name: 'PROJ-123', windowId: null, loop: 'Quest ticket' }));
+    await waitFor(() => h.store.list().length === 1);
+    const made = h.store.list()[0];
+    expect(made.ticket).toBe('PROJ-123');
+    expect(h.loops.get(made.id)?.steps.map((step) => step.prompt)).toEqual(['/ai-tooling:quest PROJ-123 --autonomous', 'check PROJ-123 in the browser']);
+    ws.close();
+  });
+
   it('makes nothing, and says so, for a loop that does not exist', async () => {
     const { ws, messages } = connectControl(h);
     await opened(ws);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findTicketKey, normalizeJiraBase, ticketUrl } from './jira';
+import { findTicketKey, nameTicket, normalizeJiraBase, ticketUrl } from './jira';
 
 describe('normalizeJiraBase', () => {
   it('keeps an https site, dropping trailing slashes, and keeps a path for a Jira that lives under one', () => {
@@ -51,5 +51,18 @@ describe('findTicketKey', () => {
     ['PROJ-123x', null],
   ])('finds the key in %j', (text, key) => {
     expect(findTicketKey(text)).toBe(key);
+  });
+});
+
+describe('nameTicket', () => {
+  it.each<[string, string | null]>([
+    ['PROJ-123', 'PROJ-123'],
+    ['  PROJ-123 fix login', 'PROJ-123'],
+    ['proj-123', null],
+    ['app-2', null],
+    ['fix PROJ-123', null],
+    ['PROJ-123x', null],
+  ])('reads %j', (name, ticket) => {
+    expect(nameTicket(name)).toBe(ticket);
   });
 });
