@@ -1,4 +1,5 @@
 import { popoutWorkspaceId } from '../../shared/workspaces/popout';
+import { shownStatus } from '../../shared/workspaces/attention';
 import type { ClientMessage, ControlToClient } from '../../shared/protocol/protocol';
 import { followAppearance } from './app/appearance';
 import { $ } from './ui/dom';
@@ -70,7 +71,7 @@ if (id === null) {
     if (!ws) return finish('Workspace closed');
     nameEl.textContent = ws.name;
     document.title = ws.name;
-    const status = message.statuses[workspace];
+    const status = shownStatus(message.statuses[workspace], message.waiting[workspace]);
     if (status) statusEl.dataset.status = status;
     else delete statusEl.dataset.status;
   });

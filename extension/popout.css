@@ -43,6 +43,10 @@ body {
   background: var(--working);
 }
 
+#status[data-status='finished'] {
+  background: var(--accent);
+}
+
 #status[data-status='needs_input'] {
   background: var(--needs-input);
 }

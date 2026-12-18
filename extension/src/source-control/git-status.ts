@@ -1,4 +1,4 @@
-import { describeWaiting, statusLabel } from '../../../shared/workspaces/attention';
+import { describeWaiting, shownStatus, statusLabel } from '../../../shared/workspaces/attention';
 import { caret, confirmButton, el, icon } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
 import { openBranchMenu } from './git-commits';
@@ -101,8 +101,9 @@ function drawStatus(ctx: GitViewContext): void {
   const live = ctx.status(ctx.workspaceId);
   if (live) {
     const wanted = live === 'needs_input' ? (ctx.waiting?.(ctx.workspaceId) ?? null) : null;
-    const chip = el('span', `Claude ${live === 'needs_input' ? '' : 'is '}${statusLabel(live, wanted)}`, 'git-claude');
-    chip.dataset.status = live;
+    const shown = shownStatus(live, wanted);
+    const chip = el('span', `Claude ${shown === 'needs_input' ? '' : 'is '}${statusLabel(live, wanted)}`, 'git-claude');
+    chip.dataset.status = shown ?? live;
     if (wanted) chip.title = describeWaiting('Claude', wanted).message;
     branchEl.append(chip);
   }

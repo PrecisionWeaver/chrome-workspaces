@@ -1,4 +1,4 @@
-import { describeWaiting, needsInputCount, statusLabel } from '../../../shared/workspaces/attention';
+import { describeWaiting, needsInputCount, shownStatus, statusLabel } from '../../../shared/workspaces/attention';
 import { nextIndex } from '../../../shared/lib/keynav';
 import { filterList, type ListRow } from '../../../shared/workspaces/list-filter';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
@@ -314,7 +314,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     badge.className = 'badge';
     // A nested workspace goes by its parent, so it has no number of its own.
     badge.textContent = nested ? '' : number === null ? '–' : String(number);
-    const status = statuses[ws.id];
+    const status = shownStatus(statuses[ws.id], waiting[ws.id]);
     if (status) badge.dataset.status = status;
     // A workspace in a tab group wears the group's color; otherwise the one it was marked with.
     const color = (ws.groupId === null ? undefined : groupColors.get(ws.groupId)) ?? ws.color ?? undefined;

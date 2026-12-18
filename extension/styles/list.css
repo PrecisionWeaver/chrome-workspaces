@@ -428,6 +428,7 @@ body.collapsed #new .label {
 }
 
 .ws .badge[data-status='needs_input']::after,
+.ws .badge[data-status='finished']::after,
 .ws .badge[data-status='working']::after {
   content: '';
   position: absolute;
@@ -445,6 +446,11 @@ body.collapsed #new .label {
 
 .ws .badge[data-status='working']::after {
   background: var(--working);
+}
+
+/* Done, and the turn is yours when you like: not red, which is for a question or a permission Claude is held on. */
+.ws .badge[data-status='finished']::after {
+  background: var(--accent);
 }
 
 .ws .name {

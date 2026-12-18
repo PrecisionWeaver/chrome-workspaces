@@ -127,6 +127,11 @@
   animation: git-pulse 1.4s ease-in-out infinite;
 }
 
+.git-claude[data-status='finished'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .git-claude[data-status='needs_input'] {
   background: color-mix(in srgb, var(--needs-input) 16%, transparent);
   color: var(--needs-input);
