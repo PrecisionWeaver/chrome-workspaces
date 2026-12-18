@@ -1,9 +1,10 @@
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { Workspace } from '../../../shared/protocol/workspace';
 import type { ReviewRequest } from '../../../shared/protocol/pull-requests';
-import { ticketUrl } from '../../../shared/lib/jira';
+import { fuzzyRank } from '../../../shared/lib/fuzzy';
+import { findTicketKey, ticketUrl } from '../../../shared/lib/jira';
 import { CONDUCTOR_BRIEF, CONDUCTOR_NAME } from '../../../shared/workspaces/conductor';
-import { loopOutline } from '../../../shared/workspaces/loops';
+import { loopOutline, wantsTicket } from '../../../shared/workspaces/loops';
 import { commandText, fillPrompt } from '../../../shared/workspaces/prompts';
 import { statusLabel } from '../../../shared/workspaces/attention';
 import type { ActivitySection } from '../activity/activity-section';
@@ -23,7 +24,7 @@ export interface PaletteItemsOptions {
     'workspaces' | 'statuses' | 'waiting' | 'history' | 'prompts' | 'commands' | 'loops' | 'loopRuns' | 'reviews' | 'jiraBase' | 'current'
   >;
   send: (message: ControlToHelper) => void;
-  creator: Pick<CreateView, 'show'>;
+  creator: Pick<CreateView, 'show' | 'startLoop'>;
   tools: Pick<ToolView, 'show'>;
   activity: Pick<ActivitySection, 'expand'>;
   settings: Pick<SettingsView, 'show'>;
@@ -192,4 +193,22 @@ export function createPaletteItems({
     }
     return items;
   };
+}
+
+/**
+ * What ⌘K makes of a ticket key typed into it: each loop for a ticket (its steps use `PROJ-XXX`), started in a new
+ * workspace named for the key, so `quest PROJ-123` is two keys from a running quest. The other words pick the loop.
+ */
+export function ticketLoopItems(state: Pick<PanelState, 'loops'>, creator: Pick<CreateView, 'startLoop'>, query: string): PaletteItem[] {
+  const ticket = findTicketKey(query);
+  if (!ticket) return [];
+  const loops = state.loops.filter(wantsTicket);
+  const rest = query.replace(new RegExp(`(^|[^\\w./-])${ticket}(?![\\w-])`, 'i'), ' ').trim();
+  const picked = rest ? fuzzyRank(rest, loops, (loop) => loop.name).map((r) => r.item) : loops;
+  return picked.map((loop) => ({
+    // What it makes is the kind, and the label has no hint beside it, so at the side panel's width the loop's name still fits.
+    kind: 'New workspace',
+    label: `${ticket} · ${loop.name}`,
+    run: () => void creator.startLoop(ticket, loop.name),
+  }));
 }

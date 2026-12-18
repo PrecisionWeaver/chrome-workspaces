@@ -3,6 +3,7 @@ import type { ActivityItem, ActivityTurn } from '../sessions/activity';
 import {
   isPullRequestUrl,
   wantsPullRequest,
+  wantsTicket,
   delivered,
   describeRun,
   describeRunWait,
@@ -54,6 +55,14 @@ describe('wantsPullRequest and isPullRequestUrl', () => {
     expect(wantsPullRequest({ steps, workspace: 'Reviews' })).toBe(false);
     expect(wantsPullRequest({ steps: [{ prompt: 'PR-URLS are fine', gate: false }] })).toBe(false);
     expect(wantsPullRequest({ steps: [{ prompt: 'check the deploy', gate: false }] })).toBe(false);
+  });
+
+  it('wants a ticket when a step uses a PROJ-XXX placeholder and the loop has no workspace of its own', () => {
+    const steps = [{ prompt: '/ai-tooling:quest PROJ-XXX --autonomous', gate: true }];
+    expect(wantsTicket({ steps })).toBe(true);
+    expect(wantsTicket({ steps, workspace: 'Quests' })).toBe(false);
+    expect(wantsTicket({ steps: [{ prompt: 'PROJ-123 is done', gate: false }] })).toBe(false);
+    expect(wantsTicket({ steps: [{ prompt: 'PROJ-XXXL', gate: false }] })).toBe(false);
   });
 
   it('takes only a GitHub pull request link', () => {

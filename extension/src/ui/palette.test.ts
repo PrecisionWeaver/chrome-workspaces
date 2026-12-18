@@ -94,6 +94,15 @@ describe('searching', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('puts what it makes of the typed text first, as it is', () => {
+    const typed = vi.fn((query: string) => (query.includes('PROJ-1') ? [item('Start Quest for PROJ-1', vi.fn(), { kind: 'Loop' })] : []));
+    createPalette(() => [item('docs'), item('PROJ-1 notes')], onClose, undefined, typed).open();
+    type('PROJ-1');
+    expect(labels()).toEqual(['Start Quest for PROJ-1', 'PROJ-1 notes']);
+    type('docs');
+    expect(labels()).toEqual(['docs']);
+  });
+
   it('shows at most sixty results', () => {
     createPalette(() => Array.from({ length: 100 }, (_, index) => item(`workspace ${index}`)), onClose).open();
     expect(rows()).toHaveLength(60);

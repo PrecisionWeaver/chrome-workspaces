@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installChrome } from '../../testing/chrome-mock';
 import { loadPanelHtml, makeHistoryEntry, makeReview, makeWorkspace } from '../../testing/fixtures';
-import { createPaletteItems } from './palette-items';
+import { createPaletteItems, ticketLoopItems } from './palette-items';
 import { createPanelState, type PanelState } from './state';
 
 let fake: ReturnType<typeof installChrome>;
@@ -11,7 +11,7 @@ let items: ReturnType<typeof createPaletteItems>;
 const windowId = 1;
 const deps = {
   send: vi.fn(() => true),
-  creator: { show: vi.fn() },
+  creator: { show: vi.fn(), startLoop: vi.fn(async () => {}) },
   tools: { show: vi.fn() },
   activity: { expand: vi.fn() },
   settings: { show: vi.fn() },
@@ -266,5 +266,28 @@ describe('the conductor', () => {
     expect(deps.send).toHaveBeenCalledWith({ type: 'create', name: 'Conductor', windowId: null, prompt: expect.stringContaining('cw list'), remote: true });
     state.workspaces = [ws('a', { name: 'Conductor' })];
     expect(labels()).not.toContain('Action: Start conductor');
+  });
+});
+
+describe('a ticket key typed in', () => {
+  const quest = { name: 'Quest ticket', steps: [{ prompt: '/ai-tooling:quest PROJ-XXX --autonomous', gate: true }] };
+  const plan = { name: 'Plan ticket', steps: [{ prompt: 'plan PROJ-XXX', gate: false }] };
+  const review = { name: 'PR review', steps: [{ prompt: '/code-review PR-URL', gate: false }] };
+  const typed = (query: string) => ticketLoopItems(state, deps.creator, query).map((item) => item.label);
+
+  it('offers each loop for a ticket, started in a new workspace named for the key', () => {
+    state.loops = [quest, review, plan, { ...quest, name: 'Quests here', workspace: 'Quests' }];
+    expect(typed('proj-123')).toEqual(['PROJ-123 · Quest ticket', 'PROJ-123 · Plan ticket']);
+    expect(typed('quest PROJ-123')).toEqual(['PROJ-123 · Quest ticket']);
+    expect(typed('PROJ-123 plan')).toEqual(['PROJ-123 · Plan ticket']);
+    ticketLoopItems(state, deps.creator, 'quest proj-123')[0]!.run();
+    expect(deps.creator.startLoop).toHaveBeenCalledWith('PROJ-123', 'Quest ticket');
+  });
+
+  it('offers nothing without a key, or with no loop for a ticket', () => {
+    state.loops = [quest];
+    expect(typed('quest')).toEqual([]);
+    state.loops = [review];
+    expect(typed('PROJ-123')).toEqual([]);
   });
 });

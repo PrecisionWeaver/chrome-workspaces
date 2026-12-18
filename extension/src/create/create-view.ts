@@ -33,6 +33,8 @@ export interface CreateView {
   close(): void;
   /** The review request being created a workspace for, if any. */
   readonly review: ReviewRequest | null;
+  /** Makes a workspace called `name` running `loop`, as the form would with the choices it last remembered, without showing it. */
+  startLoop(name: string, loop: string): Promise<void>;
   setPrompts(prompts: Prompt[], error: string | null): void;
   /** The loops from the loops file, offered as a way to start. */
   setLoops(loops: Loop[], error: string | null): void;
@@ -414,11 +416,36 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
     close();
   });
 
+  async function startLoop(name: string, loop: string): Promise<void> {
+    const { windowId, workspace } = here();
+    const { useThisWindow, newRepo, newModel, newCodeMode, newWorktree } = await chrome.storage.local.get([
+      'useThisWindow',
+      'newRepo',
+      'newModel',
+      'newCodeMode',
+      'newWorktree',
+    ]);
+    const useHere = useThisWindow !== false && windowId !== undefined;
+    const sent = send({
+      type: 'create',
+      name,
+      windowId: useHere ? windowId : null,
+      ...(useHere && workspace ? { group: true } : {}),
+      ...(typeof newModel === 'string' && newModel ? { model: newModel } : {}),
+      ...(newCodeMode === 'on' || newCodeMode === 'off' ? { codeMode: newCodeMode === 'on' } : {}),
+      ...(typeof newRepo === 'string' && newRepo ? { cwd: newRepo } : {}),
+      ...(newWorktree === true ? { worktree: slugBranch(name) } : {}),
+      loop,
+    });
+    if (!sent) toast('The helper is not connected, so the workspace was not created. Try again once it is.', { kind: 'bad' });
+  }
+
   return {
     get isOpen() {
       return isOpen;
     },
     show: (request) => show(request ?? null),
+    startLoop,
     close,
     setPrompts(next, error) {
       errorEl.hidden = error === null;
