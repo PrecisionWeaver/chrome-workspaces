@@ -55,7 +55,13 @@
   --row-pad: 6px;
   --row-pad-lg: 8px;
   --row-pad-sm: 2px;
-  --header-pad: 10px 8px 6px;
+  /* A section of the list: room above its header's title, below it, and at the foot of its body. */
+  --header-pad-top: 10px;
+  --header-pad-bottom: 6px;
+  --section-foot: 8px;
+  /* The loop strip above the terminal, and the step chips and buttons in it. */
+  --bar-h: 40px;
+  --chip-h: 22px;
 }
 
 /* Light palette. Every color the panel uses is a variable, so this is the whole difference. */
@@ -107,7 +113,11 @@
   --row-pad: 4px;
   --row-pad-lg: 4px;
   --row-pad-sm: 1px;
-  --header-pad: 6px 8px 4px;
+  --header-pad-top: 6px;
+  --header-pad-bottom: 6px;
+  --section-foot: 6px;
+  --bar-h: 28px;
+  --chip-h: 18px;
 }
 
 html,

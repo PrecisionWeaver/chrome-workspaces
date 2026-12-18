@@ -31,12 +31,18 @@ select,
   padding-bottom: 0;
 }
 
-/* The small buttons inside a row: a loop's strip and step tools, a session's and a process's actions. */
-#loop-strip .settings-btn,
+/* The small buttons inside a row: a loop step's tools, a session's and a process's actions. */
 .loops-step-card .loops-step-tools .settings-btn,
 .session-actions .settings-btn,
 .proc-actions .settings-btn {
   min-height: var(--control-h-sm);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* The loop strip's Stop and Resume, as tall as its step chips. */
+#loop-strip .settings-btn {
+  min-height: var(--chip-h);
   padding-top: 0;
   padding-bottom: 0;
 }

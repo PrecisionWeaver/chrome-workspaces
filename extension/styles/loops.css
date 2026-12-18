@@ -4,7 +4,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 8px;
+  box-sizing: border-box;
+  min-height: var(--bar-h);
+  padding: 0 var(--page-pad);
   background: var(--raised);
   border-bottom: 1px solid var(--border);
   font-size: 12.5px;
@@ -29,13 +31,14 @@
 }
 
 #loop-strip .loop-step {
-  min-width: 18px;
-  padding: 0 4px;
+  min-width: var(--chip-h);
+  padding: 0 6px;
   border: 1px solid var(--border-strong);
-  border-radius: 9px;
+  border-radius: calc(var(--chip-h) / 2);
+  box-sizing: border-box;
   color: var(--muted);
   font-size: 11px;
-  line-height: 16px;
+  line-height: calc(var(--chip-h) - 2px);
   text-align: center;
 }
 

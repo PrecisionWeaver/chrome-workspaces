@@ -44,7 +44,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 6px 8px;
+  padding: 0 6px var(--section-foot);
 }
 
 #git-branch {
