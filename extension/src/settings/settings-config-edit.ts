@@ -36,7 +36,7 @@ const FIELDS: { key: keyof ConfigEditValues; label: string; hint: string; placeh
 ];
 
 export function createConfigEditor({ host, cards, send, showResult }: ConfigEditorOptions): ConfigEditor {
-  const form = el('form', '', 'config-editor');
+  const form = el('form', '', 'config-editor settings-card');
   form.hidden = true;
   form.noValidate = true;
   const note = el('p', '', 'settings-note');
