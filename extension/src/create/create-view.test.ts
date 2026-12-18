@@ -710,6 +710,36 @@ describe('creating', () => {
   });
 });
 
+describe('starting a loop from ⌘K', () => {
+  it('makes the workspace as the form last was, without opening it', async () => {
+    here = { windowId: 7, workspace: makeWorkspace({ id: 'a', windowId: 7 }) };
+    Object.assign(fake.storage.local, { useThisWindow: true, newRepo: '/Users/me/app', newModel: 'opus', newCodeMode: 'off', newWorktree: true });
+    await view.startLoop('PROJ-123', 'Quest ticket');
+    expect(created()).toEqual({
+      type: 'create',
+      name: 'PROJ-123',
+      windowId: 7,
+      group: true,
+      model: 'opus',
+      codeMode: false,
+      cwd: '/Users/me/app',
+      worktree: 'PROJ-123',
+      loop: 'Quest ticket',
+    });
+    expect(view.isOpen).toBe(false);
+  });
+
+  it('opens a new window when that was the last choice, and says so when the helper is away', async () => {
+    here = { windowId: 7, workspace: undefined };
+    fake.storage.local.useThisWindow = false;
+    await view.startLoop('PROJ-123', 'Quest ticket');
+    expect(created()).toEqual({ type: 'create', name: 'PROJ-123', windowId: null, loop: 'Quest ticket' });
+    connected = false;
+    await view.startLoop('PROJ-124', 'Quest ticket');
+    expect(lastToast()?.kind).toBe('bad');
+  });
+});
+
 describe('templates', () => {
   const template = {
     id: 't1',

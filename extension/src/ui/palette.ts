@@ -38,8 +38,14 @@ function labelText(item: PaletteItem): HTMLElement {
 /**
  * A ⌘K box that filters everything the panel can do or open. `items` is read each time it opens; `onQuery` is told
  * each search as it is typed ('' when the palette opens or closes), for a caller that looks further and answers with `showGroup`.
+ * `typed` makes items out of what is typed itself (a ticket key, say), shown first and not filtered again.
  */
-export function createPalette(items: () => PaletteItem[], onClose: () => void, onQuery: (query: string) => void = () => {}): Palette {
+export function createPalette(
+  items: () => PaletteItem[],
+  onClose: () => void,
+  onQuery: (query: string) => void = () => {},
+  typed: (query: string) => PaletteItem[] = () => [],
+): Palette {
   const root = document.getElementById('palette') as HTMLElement;
   const input = document.getElementById('palette-input') as HTMLInputElement;
   const list = document.getElementById('palette-results') as HTMLUListElement;
@@ -69,9 +75,12 @@ export function createPalette(items: () => PaletteItem[], onClose: () => void, o
   }
 
   function render(): void {
-    const matched = fuzzyRank(input.value, all, (item) => `${item.label} ${item.kind}`)
-      .slice(0, MAX_RESULTS)
-      .map((r) => r.item);
+    const matched = [
+      ...typed(input.value),
+      ...fuzzyRank(input.value, all, (item) => `${item.label} ${item.kind}`)
+        .slice(0, MAX_RESULTS)
+        .map((r) => r.item),
+    ];
     const extra = group?.items ?? [];
     shown = [...matched, ...extra];
     active = Math.min(active, Math.max(shown.length - 1, 0));

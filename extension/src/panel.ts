@@ -20,7 +20,7 @@ import { createConversationSearch } from './panel/conversation-search';
 import { createMessageHandler } from './panel/messages';
 import { createNotices } from './panel/notices';
 import { attachWorkspaceDrop, createPanelTiling } from './panel/panel-tiling';
-import { createPaletteItems } from './panel/palette-items';
+import { createPaletteItems, ticketLoopItems } from './panel/palette-items';
 import { createPicker } from './panel/picker';
 import { createPanelState } from './panel/state';
 import { openPopout } from './popout/popout-window';
@@ -377,6 +377,7 @@ const palette = createPalette(
   }),
   () => (tilesEl.hidden ? (terminalEl.hidden ? undefined : term.focus()) : tiling.focusTerminal()),
   conversations.query,
+  (query) => ticketLoopItems(state, creator, query),
 );
 // Outside the terminal the same shortcut works anywhere in the panel.
 document.addEventListener('keydown', (event) => {

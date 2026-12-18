@@ -55,6 +55,10 @@ export const isPullRequestUrl = (url: string): boolean => PULL_REQUEST_URL.test(
 /** Whether a loop wants a pull request to run: a step uses `PR-URL`, and it has no workspace of its own, which could not take one. */
 export const wantsPullRequest = (loop: Pick<Loop, 'steps' | 'workspace'>): boolean =>
   !loop.workspace && loop.steps.some((step) => /PR-URL(?![\w-])/.test(step.prompt));
+
+/** Whether a loop is for a ticket: a step uses a `PROJ-XXX` placeholder, and it has no workspace of its own, which would have its own ticket. */
+export const wantsTicket = (loop: Pick<Loop, 'steps' | 'workspace'>): boolean =>
+  !loop.workspace && loop.steps.some((step) => /\b[A-Z][A-Z0-9]*-XXX(?![\w-])/.test(step.prompt));
 export const MAX_LOOP_STEPS = 20;
 export const MAX_LOOP_NAME = 60;
 export const MAX_WORKSPACE_NAME = 80;
