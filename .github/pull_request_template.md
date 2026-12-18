@@ -6,8 +6,8 @@
 ## Screenshots
 
 <!-- Visual proof of every change a person can see: the panel at side-panel width (about 400px), light and dark,
-     before and after when something moved. `npm run pr-screenshots -- <pr-number> <image>...` hosts them and prints
-     the Markdown. Use placeholder data (acme/app, PROJ-123), never real repos, tickets, chats or names.
+     before and after when something moved. Drag the images into this description on GitHub, which hosts them;
+     never commit them. Use placeholder data (acme/app, PROJ-123), never real repos, tickets, chats or names.
      With nothing visible to show, say so in one line. -->
 
 ## Checks
