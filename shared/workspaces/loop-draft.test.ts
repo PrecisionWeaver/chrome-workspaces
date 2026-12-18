@@ -18,6 +18,7 @@ describe('a loop as the form edits it', () => {
         workspace: 'Triage',
         cwd: '~/code',
         fresh: true,
+        inbox: '~/inbox/triage',
       },
       { name: 'Hourly', steps: [{ prompt: 'a', gate: false }], schedule: { every: 120 } },
       { name: 'Daily', steps: [{ prompt: 'a', gate: false }], schedule: { every: 2 * 24 * 60 } },

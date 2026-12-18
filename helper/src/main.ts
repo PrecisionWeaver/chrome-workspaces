@@ -42,6 +42,7 @@ import { cachedFor, ConversationSearch, conversationSources } from './claude/con
 import { startSession, type StartSessionDeps } from './pty/start-session';
 import { BY_HAND, LoopScheduler } from './loops/scheduler';
 import { AutoTrigger, BY_PULL_REQUEST } from './loops/auto-trigger';
+import { BY_INBOX, InboxTrigger } from './loops/inbox-trigger';
 import { runCheck } from './loops/check-command';
 import { prRunWorkspace } from './git/pr-workspace';
 import { SeenStore } from './store/seen-store';
@@ -408,6 +409,16 @@ const autoTrigger = new AutoTrigger({
   held: loopHeld,
 });
 reviews.onChange(() => autoTrigger.check());
+// A loop's `inbox` starts it when a file lands there, for a flow that can reach a synced folder but not the helper.
+const inboxTrigger = new InboxTrigger({
+  loops: () => readLoopsFile(config.loopsFile),
+  folder: (path) => {
+    const dir = expandHome(path);
+    return isDirectory(dir) ? dir : null;
+  },
+  trigger: (loop) => scheduler.trigger(loop, BY_INBOX),
+  log: console.log,
+});
 
 const server = await startServer({
   host: HOST,
@@ -441,6 +452,7 @@ const server = await startServer({
 console.log(`chrome-workspaces helper on ${HOST}:${server.port} for extension ${config.extensionId}`);
 // Once the server is up, since a run it starts may be attached to at once.
 scheduler.start();
+inboxTrigger.start();
 for (const problem of config.problems) console.warn(`config: ${problem}`);
 
 function shutdown(signal: NodeJS.Signals): void {
@@ -448,6 +460,7 @@ function shutdown(signal: NodeJS.Signals): void {
   console.log(`stopping on ${signal}, ending ${running} terminal${running === 1 ? '' : 's'}`);
   stopWatching();
   scheduler.stop();
+  inboxTrigger.stop();
   loops.close();
   reviews.stop();
   try {

@@ -41,7 +41,7 @@ export type LoopKind = 'running' | 'scheduled' | 'triggered' | 'watcher' | 'manu
 const KIND_LABELS: [LoopKind, string][] = [
   ['running', 'Running'],
   ['scheduled', 'Scheduled'],
-  ['triggered', 'PR triggers'],
+  ['triggered', 'Triggered'],
   ['watcher', 'Watchers'],
   ['manual', 'Manual'],
   ['off', 'Off'],
@@ -52,9 +52,10 @@ export function kindsOf(loop: Loop, running: boolean): LoopKind[] {
   const kinds: LoopKind[] = [];
   if (running) kinds.push('running');
   if (loop.schedule) kinds.push('scheduled');
-  if (loop.on?.length) kinds.push('triggered');
+  const triggered = Boolean(loop.on?.length || loop.inbox);
+  if (triggered) kinds.push('triggered');
   if (seenKeyOf(loop)) kinds.push('watcher');
-  if (!loop.schedule && !loop.on?.length && !seenKeyOf(loop)) kinds.push('manual');
+  if (!loop.schedule && !triggered && !seenKeyOf(loop)) kinds.push('manual');
   if (loop.enabled === false) kinds.push('off');
   return kinds;
 }
@@ -314,6 +315,7 @@ export function createLoopsList(
       ),
     );
     if (loop.cwd) facts.append(el('li', `Starts in ${loop.cwd}`));
+    if (loop.inbox) facts.append(el('li', `Starts when a file lands in ${loop.inbox}`));
     const triggers = describeTriggers(loop);
     if (triggers) facts.append(el('li', triggers));
     const next = current.next[loop.name];

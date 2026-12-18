@@ -83,6 +83,14 @@ describe('parseLoops', () => {
     expect(parseLoops([{ name: 'Bad', steps: ['go'], on: [{ event: 'pushed', repos: ['acme/app'] }] }])).toEqual([]);
   });
 
+  it('reads the inbox folder whose files start a loop, and leaves out one that cannot be read', () => {
+    expect(parseLoops([{ name: 'Support', steps: ['look'], inbox: ' ~/inbox/support ' }])).toEqual([
+      { name: 'Support', steps: [{ prompt: 'look', gate: false }], inbox: '~/inbox/support' },
+    ]);
+    expect(parseLoops([{ name: 'Blank', steps: ['look'], inbox: ' ' }])).toEqual([]);
+    expect(parseLoops([{ name: 'Wrong', steps: ['look'], inbox: true }])).toEqual([]);
+  });
+
   it('reads steps written as text or as an object, and marks only an explicit gate', () => {
     expect(parseLoops([{ name: ' Review PR ', steps: ['/code-review PR-URL', { prompt: ' draft it ' }, { prompt: 'post it', gate: true }] }])).toEqual([
       {

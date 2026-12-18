@@ -87,6 +87,7 @@ export function watcherLoop(draft: WatcherDraft): LoopDraft {
     fresh: true,
     enabled: true,
     triggers: emptyDraft().triggers,
+    inbox: '',
   };
 }
 

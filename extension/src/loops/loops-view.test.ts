@@ -100,6 +100,13 @@ describe('the list of loops', () => {
     expect(review.textContent).toContain('Next start');
     expect([...review.querySelectorAll('.loop-step-list li')].map((li) => li.textContent)).toEqual(['/code-review PR-URL', 'post itwaits for you']);
     expect(card('Deploy check').textContent).toContain('Each run started on its own gets a new workspace');
+    expect(card('Deploy check').textContent).not.toContain('Starts when a file lands');
+  });
+
+  it('says which folder a loop with an inbox starts from', () => {
+    view.show();
+    view.setEdit({ type: 'loopsEdit', edit: edit({ loops: [{ ...DEPLOY, inbox: '~/inbox/deploys' }] }), error: null });
+    expect(card('Deploy check').textContent).toContain('Starts when a file lands in ~/inbox/deploys');
   });
 
   it('says when the file cannot be read, and how many entries it leaves out', () => {
@@ -219,6 +226,7 @@ describe('filtering the list', () => {
     expect(kindsOf(WATCHER, false)).toEqual(['scheduled', 'watcher', 'off']);
     expect(kindsOf(TRIGGERED, true)).toEqual(['running', 'triggered']);
     expect(kindsOf(DEPLOY, false)).toEqual(['manual']);
+    expect(kindsOf({ ...DEPLOY, inbox: '~/inbox' }, false)).toEqual(['triggered']);
   });
 
   it('shows a chip for each kind there is, with its count, and narrows the list to the one picked', () => {
@@ -226,7 +234,7 @@ describe('filtering the list', () => {
     expect([...body().querySelectorAll('.loops-filter-tabs button')].map((node) => node.textContent)).toEqual([
       'All4',
       'Scheduled2',
-      'PR triggers1',
+      'Triggered1',
       'Watchers1',
       'Manual1',
       'Off1',
