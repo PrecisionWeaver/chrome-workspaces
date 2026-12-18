@@ -826,6 +826,29 @@ describe('redrawing on a state message', () => {
     expect(changes(draw)).toEqual([]);
   });
 
+  it('slides the rows of a new order from where they were, and fades a new one in', async () => {
+    await build();
+    state([ws('a'), ws('b')], {});
+    // happy-dom lays nothing out: a row stands 30px below the one before it, and records its animation.
+    const animated: string[] = [];
+    const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+    const rect = proto.getBoundingClientRect;
+    const animate = proto.animate;
+    proto.getBoundingClientRect = function (this: HTMLElement) {
+      return { left: 0, top: [...(this.parentElement?.children ?? [])].indexOf(this) * 30 } as DOMRect;
+    };
+    proto.animate = function (this: HTMLElement, frames: Keyframe[]) {
+      animated.push(`${this.dataset.flip} ${frames[0].transform}`);
+    };
+    try {
+      state([ws('b'), ws('a'), ws('c')], {});
+      expect(animated.sort()).toEqual(['ws:a translate(0px, -30px)', 'ws:b translate(0px, 30px)', 'ws:c translateY(-4px)']);
+    } finally {
+      proto.getBoundingClientRect = rect;
+      proto.animate = animate;
+    }
+  });
+
   it('replaces only the row whose status changed', async () => {
     await build();
     state([ws('a'), ws('b'), ws('c')], { a: 'working', b: 'working', c: 'idle' });

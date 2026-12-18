@@ -22,7 +22,8 @@
   white-space: nowrap;
 }
 
-#loop-strip .loop-steps {
+/* A run's steps as chips, on the strip and on each run on a loop's card. */
+.loop-steps {
   display: flex;
   gap: 4px;
   margin: 0;
@@ -30,7 +31,7 @@
   list-style: none;
 }
 
-#loop-strip .loop-step {
+.loop-step {
   min-width: var(--chip-h);
   padding: 0 6px;
   border: 1px solid var(--border-strong);
@@ -43,29 +44,29 @@
 }
 
 /* A gate is where the run stops for you, so it is marked before the run gets there. */
-#loop-strip .loop-step.gate {
+.loop-step.gate {
   border-style: dashed;
   border-color: var(--wait);
 }
 
-#loop-strip .loop-step.done {
+.loop-step.done {
   background: var(--accent-soft);
   border-color: transparent;
   color: var(--text);
 }
 
-#loop-strip .loop-step.current {
+.loop-step.current {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
 }
 
 /* A step that has just moved on settles into its new look: the one now in hand grows in, the one done drains of the accent. */
-#loop-strip .loop-step.current.moved {
+.loop-step.current.moved {
   animation: loop-step-arrive 0.3s cubic-bezier(0.2, 0, 0, 1);
 }
 
-#loop-strip .loop-step.done.moved {
+.loop-step.done.moved {
   animation: loop-step-done 0.6s ease-out;
 }
 
@@ -747,6 +748,22 @@
   min-width: 0;
 }
 
+.loop-run-text .loop-steps {
+  margin-top: 4px;
+}
+
+/* A run that has just ended stands out in Recent runs, or on its summary while folded, then settles. */
+.loop-run.past.fresh,
+.loop-history.fresh:not([open]) > summary {
+  animation: loop-run-fresh 5s ease-out both;
+}
+
+@keyframes loop-run-fresh {
+  from {
+    background: var(--accent-soft);
+  }
+}
+
 .loop-history > summary {
   cursor: pointer;
   color: var(--muted);
@@ -803,9 +820,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #loop-strip .loop-step,
+  .loop-step,
   #loops-open.running::after,
-  .loop-run {
+  .loop-run,
+  .loop-history > summary {
     animation: none;
   }
 
