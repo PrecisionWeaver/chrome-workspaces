@@ -13,8 +13,8 @@
 Install from a clone of this repo: the extension needs the helper, and releases carry no separate download.
 
 ```bash
-git clone https://github.com/PrecisionWeaver/chrome-workspaces.git
-cd chrome-workspaces
+git clone https://github.com/PrecisionWeaver/ultron.git
+cd ultron
 npm install
 npm run install-app -- --default-cwd ~/code --repo-root ~/code
 ```
