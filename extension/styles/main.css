@@ -67,7 +67,7 @@
 }
 
 #picker {
-  padding: 20px;
+  padding: var(--page-pad);
 }
 
 #picker h2 {
