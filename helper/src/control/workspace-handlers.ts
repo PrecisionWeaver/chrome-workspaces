@@ -41,7 +41,7 @@ export function handleWorkspace(hub: HubContext, message: WorkspaceRequest, ws: 
       store.reorder(message.ids);
       break;
     case 'restore':
-      restoreWorkspace(hub, message.historyId, message.windowId);
+      restoreWorkspace(hub, message.historyId, message.windowId, message.sessionId);
       break;
     case 'forget':
       history.remove(message.historyId);
@@ -112,7 +112,7 @@ async function makeWorkspace(hub: HubContext, message: Extract<ControlToHelper, 
 }
 
 /** Brings an archived workspace back, in the window asked for or a new one, and drops it from the archive. Undefined when the archive has no such entry. */
-export function restoreWorkspace(hub: HubContext, historyId: string, windowId: number | null): Workspace | undefined {
+export function restoreWorkspace(hub: HubContext, historyId: string, windowId: number | null, sessionId?: string): Workspace | undefined {
   const { store, history, defaultCwd } = hub.options;
   const entry = history.get(historyId);
   if (!entry) return undefined;
@@ -128,7 +128,7 @@ export function restoreWorkspace(hub: HubContext, historyId: string, windowId: n
     codeMode: entry.codeMode ?? null,
     remote: entry.remote ?? false,
     tabs: entry.tabs,
-    resume: entry.resumeId,
+    resume: sessionId ?? entry.resumeId,
   });
   history.remove(entry.id);
   if (entry.pinned || entry.color) store.mark(workspace.id, { pinned: entry.pinned, color: entry.color });

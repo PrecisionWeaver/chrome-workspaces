@@ -50,6 +50,7 @@ export function configCard(s: SystemSnapshot, onEdit: () => void): HTMLElement {
     row('Loops', mono(config.loopsFile)),
     row('Loop runs at once', String(config.maxLoopRuns)),
     row('Hold loop runs at', config.loopUsageLimit >= 100 ? 'never' : `${config.loopUsageLimit}% plan usage`),
+    row('Review list refresh', `every ${config.reviewPollMinutes === 1 ? 'minute' : `${config.reviewPollMinutes} minutes`}`),
     row('Repo folders', mono(config.repoRoots.join('\n') || 'none')),
     row('Repo directories', mono(map(config.repoDirs))),
     row('Watched repos', mono(config.watchRepos.join('\n') || 'none')),

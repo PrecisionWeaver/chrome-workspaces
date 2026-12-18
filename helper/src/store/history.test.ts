@@ -126,6 +126,21 @@ describe('remove and restore through the control channel', () => {
     ws.close();
   });
 
+  it('restores with an earlier conversation resumed instead of its last one when asked', async () => {
+    const archived = h.store.create({ name: 'acme/app', cwd: h.defaultCwd });
+    h.resumeIds[archived.id] = RESUME;
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'remove', id: archived.id }));
+    await waitFor(() => messages.some((m) => m.type === 'history' && m.entries.length === 1));
+    const entry = (messages.filter((m) => m.type === 'history').at(-1) as Extract<ControlToClient, { type: 'history' }>).entries[0];
+    const earlier = '0f1e2d3c-4b5a-4968-8776-655443322110';
+    ws.send(JSON.stringify({ type: 'restore', historyId: entry.id, windowId: null, sessionId: earlier }));
+    await waitFor(() => h.store.list().length === 1);
+    expect(h.store.list()[0]).toMatchObject({ name: 'acme/app', resume: earlier });
+    ws.close();
+  });
+
   it('restores into a window the others share as a tab group of its own', async () => {
     const archived = h.store.create({ name: 'acme/app', cwd: h.defaultCwd, tabs: ['https://a.example'] });
     const { ws, messages } = connectControl(h);

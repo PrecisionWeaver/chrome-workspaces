@@ -197,6 +197,7 @@ export async function startHarness(): Promise<Harness> {
       loopsFile: '/team/loops.json',
       maxLoopRuns: 3,
       loopUsageLimit: 80,
+      reviewPollMinutes: 2,
       claudeArgs: ['--permission-mode', 'acceptEdits'],
       problems: fakes.configProblems,
     },

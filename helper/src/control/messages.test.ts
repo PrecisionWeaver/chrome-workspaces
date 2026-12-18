@@ -107,6 +107,8 @@ describe('isControlToHelper', () => {
   it('checks a resumed session id is a uuid', () => {
     ok({ type: 'resumeSession', id: 'ws1', sessionId: '0f1e2d3c-4b5a-4968-8776-655443322110' });
     bad({ type: 'resumeSession', id: 'ws1', sessionId: 'latest' });
+    ok({ type: 'restore', historyId: 'h-1', windowId: null, sessionId: '0f1e2d3c-4b5a-4968-8776-655443322110' });
+    bad({ type: 'restore', historyId: 'h-1', windowId: null, sessionId: 'latest' });
     ok({ type: 'switchCodeMode', id: 'ws1', codeMode: false });
     bad({ type: 'switchCodeMode', id: 'ws1', codeMode: 'off' });
     bad({ type: 'switchCodeMode', id: 'ws1' });

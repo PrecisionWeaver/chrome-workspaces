@@ -4,7 +4,7 @@ import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { LoopsEdit } from '../../../shared/workspaces/loop-draft';
 import type { LoopRunRecord } from '../../../shared/workspaces/loop-history';
 import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
-import type { Prompt, Workspace } from '../../../shared/protocol/workspace';
+import type { HistoryEntry, Prompt, Workspace } from '../../../shared/protocol/workspace';
 import { loadPanelHtml, makeWorkspace, lastToast } from '../../testing/fixtures';
 import { kindsOf } from './loops-list';
 import { createLoopsView, describeRecord, type LoopsView, seenKeyOf } from './loops-view';
@@ -36,6 +36,8 @@ let prompts: Prompt[];
 let runs: Record<string, LoopRun>;
 let opened: string[];
 let workspaces: Workspace[];
+let archive: HistoryEntry[];
+let restored: [string, string][];
 const body = () => document.getElementById('loops-body') as HTMLDivElement;
 const buttons = (root: ParentNode = body()) => [...root.querySelectorAll('button')];
 const click = (label: string, root: ParentNode = body()) => {
@@ -69,6 +71,8 @@ beforeEach(() => {
   runs = {};
   opened = [];
   workspaces = [];
+  archive = [];
+  restored = [];
   view = createLoopsView({
     send: (message) => (sent.push(message), true),
     onToggle: vi.fn(),
@@ -77,6 +81,8 @@ beforeEach(() => {
     workspaces: () => workspaces,
     statusOf: (id) => (id === 'ws-9' ? 'needs input' : 'idle'),
     open: (id) => void opened.push(id),
+    archived: (id) => archive.find((entry) => entry.workspaceId === id) ?? null,
+    restore: (entry, sessionId) => void restored.push([entry.id, sessionId]),
     prompts: () => prompts,
   });
 });
@@ -403,13 +409,31 @@ describe('past runs', () => {
     click('Open', rows()[1]);
     expect(sent.at(-1)).toEqual({ type: 'resumeSession', id: 'ws-1', sessionId: SESSION_OLD });
     expect(opened).toEqual(['ws-1', 'ws-1']);
-    // A workspace that has gone has nothing to open.
+    // A workspace that has gone, and is not in the archive, has nothing to open.
     expect(buttons(rows()[2])).toEqual([]);
 
     runs = { 'ws-1': { loop: 'Review', steps: REVIEW.steps, sent: 1, state: 'running', sentAt: '' } };
     view.setRuns();
     expect(buttons(rows()[1])[0].disabled).toBe(true);
     expect(buttons(rows()[0])[0].disabled).toBe(false);
+  });
+
+  it('brings a removed workspace back from the archive with the run resumed in it', () => {
+    archive = [{ id: 'h-1', workspaceId: 'ws-gone' } as HistoryEntry];
+    open(edit({ history: { review: [record({ workspaceId: 'ws-gone', sessionId: SESSION_OLD }), record({ workspaceId: 'ws-gone', sessionId: null })] } }));
+    click('Open', rows()[0]);
+    expect(restored).toEqual([['h-1', SESSION_OLD]]);
+    // Without a conversation there is nothing to resume.
+    expect(buttons(rows()[1])).toEqual([]);
+  });
+
+  it("formats Claude's last words as markdown, not raw text", () => {
+    open(edit({ history: { review: [record({ reply: '**Approve.** No blockers at `0a08a7a`.\n\n- one\n- two' })] } }));
+    const reply = rows()[0].querySelector('.loop-run-reply') as HTMLElement;
+    expect(reply.querySelector('strong')?.textContent).toBe('Approve.');
+    expect(reply.querySelector('code')?.textContent).toBe('0a08a7a');
+    expect([...reply.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['one', 'two']);
+    expect(reply.textContent).not.toContain('**');
   });
 });
 

@@ -686,11 +686,10 @@
 }
 
 .loop-run-reply {
-  display: -webkit-box;
   margin-top: 2px;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.loop-run-reply .md-fold {
+  margin-top: 0;
 }

@@ -52,8 +52,8 @@ export interface WorkspaceList {
   render(): void;
   /** The helper's answer to `listSessions`: a menu of earlier conversations to resume. */
   showSessions(message: Extract<ControlToClient, { type: 'sessions' }>): void;
-  /** Brings an archived workspace back, into this window as a tab group when it already holds one. */
-  restore(entry: HistoryEntry): void;
+  /** Brings an archived workspace back, into this window as a tab group when it already holds one, resuming `sessionId` when given. */
+  restore(entry: HistoryEntry, sessionId?: string): void;
 }
 
 /** The workspace list in the side panel: rows, filter, archived workspaces, context menu, drag to reorder and rename. */
@@ -251,10 +251,15 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     rows[next].focus();
   });
 
-  function restoreWorkspace(entry: HistoryEntry): void {
+  function restoreWorkspace(entry: HistoryEntry, sessionId?: string): void {
     const windowId = options.windowId();
     // Into this window as a group when it already holds a workspace; otherwise a window of its own.
-    options.send({ type: 'restore', historyId: entry.id, windowId: options.current() && windowId !== undefined ? windowId : null });
+    options.send({
+      type: 'restore',
+      historyId: entry.id,
+      windowId: options.current() && windowId !== undefined ? windowId : null,
+      ...(sessionId ? { sessionId } : {}),
+    });
   }
 
   /** Forgets every archived workspace. Two clicks, like removing one: it can't be undone. */
