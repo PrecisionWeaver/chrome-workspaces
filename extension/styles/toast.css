@@ -29,7 +29,17 @@
   font-size: 12.5px;
   line-height: 1.4;
   pointer-events: auto;
+  touch-action: pan-y;
+  user-select: none;
+  transition:
+    transform 0.15s ease-out,
+    opacity 0.15s ease-out;
   animation: toast-in 0.15s ease-out;
+}
+
+.toast.dragging {
+  transition: none;
+  cursor: grabbing;
 }
 
 .toast.ok {

@@ -134,6 +134,8 @@ export interface SystemSnapshot {
     maxLoopRuns: number;
     /** The plan usage percent at which scheduled and triggered loop runs are held; 100 never holds them. */
     loopUsageLimit: number;
+    /** How often, in minutes, the review list asks GitHub again. */
+    reviewPollMinutes: number;
     defaultModel: string | null;
     claudeCommand: string;
     claudeArgs: string[];

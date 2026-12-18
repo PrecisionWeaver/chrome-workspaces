@@ -106,7 +106,11 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
     case 'remove':
       return typeof m.id === 'string' && (m.closeTabs === undefined || typeof m.closeTabs === 'boolean');
     case 'restore':
-      return typeof m.historyId === 'string' && (m.windowId === null || isWindowId(m.windowId));
+      return (
+        typeof m.historyId === 'string' &&
+        (m.windowId === null || isWindowId(m.windowId)) &&
+        (m.sessionId === undefined || (typeof m.sessionId === 'string' && SESSION_ID.test(m.sessionId)))
+      );
     case 'forget':
       return typeof m.historyId === 'string';
     case 'forgetAll':

@@ -161,6 +161,11 @@ const loopsView = createLoopsView({
     loopsView.close();
     openWorkspace(ws);
   },
+  archived: (id) => state.history.find((entry) => entry.workspaceId === id) ?? null,
+  restore: (entry, sessionId) => {
+    loopsView.close();
+    workspaceList.restore(entry, sessionId);
+  },
   onToggle() {
     if (loopsView.isOpen) closeOthers(loopsView);
     render();

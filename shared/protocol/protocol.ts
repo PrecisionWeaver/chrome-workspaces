@@ -215,8 +215,8 @@ export type ControlToHelper =
   | { type: 'move'; id: string; index: number }
   /** Sets the whole list order at once; ignored unless `ids` is exactly the current workspaces. */
   | { type: 'order'; ids: string[] }
-  /** Brings a removed workspace back, in `windowId` or a new window, resuming its conversation. */
-  | { type: 'restore'; historyId: string; windowId: number | null }
+  /** Brings a removed workspace back, in `windowId` or a new window, resuming its conversation, or `sessionId` when given. */
+  | { type: 'restore'; historyId: string; windowId: number | null; sessionId?: string }
   /** Forgets a removed workspace. */
   | { type: 'forget'; historyId: string }
   /** Forgets every archived workspace. */

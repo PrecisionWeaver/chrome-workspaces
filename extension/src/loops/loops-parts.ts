@@ -1,5 +1,5 @@
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
-import type { Prompt, Workspace } from '../../../shared/protocol/workspace';
+import type { HistoryEntry, Prompt, Workspace } from '../../../shared/protocol/workspace';
 import type { LoopDraft, LoopsEdit } from '../../../shared/workspaces/loop-draft';
 import type { LoopRun } from '../../../shared/workspaces/loops';
 import type { WatcherDraft } from '../../../shared/workspaces/teams-watcher';
@@ -18,6 +18,10 @@ export interface LoopsViewOptions {
   statusOf(id: string): string;
   /** Shows a workspace's terminal, where its run's strip is. */
   open(id: string): void;
+  /** The archived workspace that was `id` before it was removed, if it is still kept. */
+  archived(id: string): HistoryEntry | null;
+  /** Brings an archived workspace back with `sessionId` resumed in it, and shows it. */
+  restore(entry: HistoryEntry, sessionId: string): void;
   /** Called when the view opens or closes, so the panel can swap it with the terminal. */
   onToggle(): void;
   /** The saved prompts, offered as steps. */

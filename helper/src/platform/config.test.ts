@@ -18,6 +18,7 @@ describe('parseConfig', () => {
       loopsFile: join(homedir(), '.chrome-workspaces/loops.json'),
       maxLoopRuns: 3,
       loopUsageLimit: 80,
+      reviewPollMinutes: 2,
       claudeArgs: [],
       defaultModel: null,
       problems: [],
@@ -77,6 +78,15 @@ describe('parseConfig', () => {
       expect(parse({ maxLoopRuns: bad }), String(bad)).toMatchObject({
         maxLoopRuns: 3,
         problems: ['maxLoopRuns must be a whole number from 1 to 20, so 3 is used.'],
+      });
+  });
+
+  it('polls the review list every 1 to 60 whole minutes, and says so when the value is not one', () => {
+    expect(parse({ reviewPollMinutes: 10 }).reviewPollMinutes).toBe(10);
+    for (const bad of [0, 61, 1.5, '5'])
+      expect(parse({ reviewPollMinutes: bad }), String(bad)).toMatchObject({
+        reviewPollMinutes: 2,
+        problems: ['reviewPollMinutes must be a whole number from 1 to 60, so 2 is used.'],
       });
   });
 

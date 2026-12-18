@@ -49,6 +49,8 @@ export interface HelperConfig {
   maxLoopRuns: number;
   /** The plan usage percent, session or weekly, at which scheduled and triggered loop runs are held; 100 never holds them. */
   loopUsageLimit: number;
+  /** How often, in minutes, the review list asks GitHub again, which is also how soon a pull request trigger can start a loop. */
+  reviewPollMinutes: number;
   /** Arguments every workspace's claude starts with, e.g. `--permission-mode acceptEdits`; each a plain word. */
   claudeArgs: string[];
   /** Config entries that were ignored, and why, so Settings and the log can say so. */
@@ -60,6 +62,8 @@ export const DEFAULT_LOOPS_FILE = '~/.chrome-workspaces/loops.json';
 export const DEFAULT_MAX_LOOP_RUNS = 3;
 const MAX_LOOP_RUNS = 20;
 export const DEFAULT_LOOP_USAGE_LIMIT = 80;
+export const DEFAULT_REVIEW_POLL_MINUTES = 2;
+const MAX_REVIEW_POLL_MINUTES = 60;
 
 /** A `loopUsageLimit` the helper takes: a whole percent from 1 to 100. */
 export const isLoopUsageLimit = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 100;
@@ -81,6 +85,7 @@ const KNOWN_KEYS = new Set([
   'loopsFile',
   'maxLoopRuns',
   'loopUsageLimit',
+  'reviewPollMinutes',
   'claudeArgs',
 ]);
 // Repo names reach a `gh` command line, so only plain `owner/name` is accepted.
@@ -160,6 +165,12 @@ export function parseConfig(text: string, file: string): HelperConfig {
     if (isLoopUsageLimit(raw.loopUsageLimit)) loopUsageLimit = raw.loopUsageLimit;
     else problems.push(`loopUsageLimit must be a whole number from 1 to 100, so ${DEFAULT_LOOP_USAGE_LIMIT} is used.`);
   }
+  let reviewPollMinutes = DEFAULT_REVIEW_POLL_MINUTES;
+  if (raw.reviewPollMinutes !== undefined) {
+    if (Number.isInteger(raw.reviewPollMinutes) && (raw.reviewPollMinutes as number) >= 1 && (raw.reviewPollMinutes as number) <= MAX_REVIEW_POLL_MINUTES)
+      reviewPollMinutes = raw.reviewPollMinutes as number;
+    else problems.push(`reviewPollMinutes must be a whole number from 1 to ${MAX_REVIEW_POLL_MINUTES}, so ${DEFAULT_REVIEW_POLL_MINUTES} is used.`);
+  }
   const limits = (typeof raw.limits === 'object' && raw.limits !== null ? raw.limits : {}) as Partial<Limits>;
 
   return {
@@ -182,6 +193,7 @@ export function parseConfig(text: string, file: string): HelperConfig {
     loopsFile: expandHome(string('loopsFile') ?? DEFAULT_LOOPS_FILE),
     maxLoopRuns,
     loopUsageLimit,
+    reviewPollMinutes,
     claudeArgs: (stringList('claudeArgs', (arg) => CLAUDE_ARG.test(arg)) ?? []).map(expandHome),
     problems,
   };

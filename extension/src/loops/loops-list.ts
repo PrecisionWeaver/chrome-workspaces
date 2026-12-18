@@ -16,6 +16,7 @@ import {
 import { confirmButton, el } from '../ui/dom';
 import { button, checkbox } from '../ui/form';
 import { formatDuration } from '../ui/format';
+import { renderMarkdown } from '../ui/markdown-view';
 import type { LoopsContext } from './loops-parts';
 import { newWatcher } from './watcher-form';
 
@@ -130,7 +131,7 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
   /**
    * A loop's past runs, folded away: when each started, how it ended, and Claude's last words. Open shows the run's
    * conversation: the newest in a workspace is the one there now; an older one is resumed in its place, which waits
-   * while a run is under way there.
+   * while a run is under way there. A run whose workspace has been removed is resumed in it brought back from the archive.
    */
   function historyList(loop: Loop, past: LoopRunRecord[], live: [string, LoopRun][]): HTMLElement {
     const details = el('details', '', 'loop-history');
@@ -149,9 +150,9 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
       const where = !loop.workspace && record.workspace ? ` · ${record.workspace}` : '';
       text.append(el('div', `${when(record.startedAt)}${where} · ${describeRecord(record)}`, 'loop-run-when'));
       if (record.reply) {
-        // Three lines on the card; the whole reply on hover.
-        const reply = el('div', record.reply, 'loop-run-reply');
-        reply.title = record.reply;
+        // Formatted as Claude wrote it; a long one starts folded.
+        const reply = el('div', '', 'loop-run-reply');
+        reply.append(renderMarkdown(record.reply, 200));
         text.append(reply);
       }
       row.append(text);
@@ -172,6 +173,14 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
             ? 'A run is under way there; open this one once it ends'
             : 'Resume this conversation in its workspace';
         row.append(openButton);
+      } else if (record.sessionId) {
+        const sessionId = record.sessionId;
+        const entry = options.archived(record.workspaceId);
+        if (entry) {
+          const openButton = button('Open', () => options.restore(entry, sessionId));
+          openButton.title = 'Its workspace was removed: bring it back from the archive with this conversation resumed';
+          row.append(openButton);
+        }
       }
       list.append(row);
     }

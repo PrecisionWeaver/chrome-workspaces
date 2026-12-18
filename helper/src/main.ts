@@ -146,7 +146,6 @@ const loops = new LoopEngine({
 });
 const { statuses, waiting } = runStatus;
 
-const REVIEW_POLL_MS = 5 * 60_000;
 const gh = createGh(shell);
 // Your own PRs are searched in every repo you have configured, watched or not.
 const ownRepos = [...new Set([...config.watchRepos, ...Object.keys(config.repoDirs)])];
@@ -321,7 +320,7 @@ reviews.onChange(() => control.broadcastState());
 store.onChange(() => loops.check());
 // Runs kept from before a restart are looked at once everything they read is in place.
 loops.check();
-reviews.start(REVIEW_POLL_MS);
+reviews.start(config.reviewPollMinutes * 60_000);
 const stopWatching = watchSessionStatus(SESSIONS_DIR, () => {
   const previous = sessionState;
   sessionState = readSessions();
