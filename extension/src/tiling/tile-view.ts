@@ -1,5 +1,5 @@
 import type { ITheme } from '@xterm/xterm';
-import type { WorkspaceStatus } from '../../../shared/protocol/workspace';
+import type { ShownStatus } from '../../../shared/workspaces/attention';
 import {
   close,
   type Edge,
@@ -41,7 +41,7 @@ export interface TileViewOptions {
   /** The edges a pane or workspace may be dropped on; the side panel only stacks, so it allows top and bottom. */
   edges?: readonly Edge[];
   /** What a header shows for a workspace, or for its shell; undefined while the helper has not listed it. */
-  workspace(id: string): { name: string; status: WorkspaceStatus; shell?: boolean } | undefined;
+  workspace(id: string): { name: string; status: ShownStatus; shell?: boolean } | undefined;
   /** Whether another pane fits; asked before a dragged workspace is added. */
   canAdd?(): boolean;
   /** A dragged workspace was refused because no other pane fits. */

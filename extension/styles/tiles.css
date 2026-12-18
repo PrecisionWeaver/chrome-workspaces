@@ -74,6 +74,10 @@
   background: var(--working);
 }
 
+.tile-status[data-status='finished'] {
+  background: var(--accent);
+}
+
 .tile-status[data-status='needs_input'] {
   background: var(--needs-input);
 }

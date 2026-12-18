@@ -1,5 +1,6 @@
 import { type ControlToHelper, shellOwner, workspaceShellSession } from '../../../shared/protocol/protocol';
 import type { Workspace } from '../../../shared/protocol/workspace';
+import { shownStatuses } from '../../../shared/workspaces/attention';
 import { type Edge, edgeAt, singleLayout, split } from '../../../shared/workspaces/layout';
 import { select } from '../background/selection';
 import { switchTo } from '../background/windows';
@@ -18,7 +19,7 @@ export interface PanelTilingOptions {
   container: HTMLElement;
   /** The panel's main column, whose height decides how many panes fit. */
   main: HTMLElement;
-  state: Pick<PanelState, 'windowId' | 'workspaces' | 'statuses' | 'current'>;
+  state: Pick<PanelState, 'windowId' | 'workspaces' | 'statuses' | 'waiting' | 'current'>;
   send(message: ControlToHelper): boolean;
   notice(text: string): void;
   /** Redraws the panel. */
@@ -52,7 +53,7 @@ export function createPanelTiling({ container, main, state, send, notice, render
     copyEdge: 'bottom',
     storageKey: () => (state.windowId === undefined ? null : windowLayoutKey(state.windowId)),
     workspaces: () => state.workspaces,
-    statuses: () => state.statuses,
+    statuses: () => shownStatuses(state.statuses, state.waiting),
     send,
     // A pane took focus, so its workspace is the one selected: the list, ⌘I and the tab group follow.
     onFocus(ws) {

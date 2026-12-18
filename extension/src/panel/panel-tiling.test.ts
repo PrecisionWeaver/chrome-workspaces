@@ -43,7 +43,7 @@ const B = makeWorkspace({ id: 'ws-00000002', name: 'acme/api', windowId: 7 });
 const C = makeWorkspace({ id: 'ws-00000003', name: 'PROJ-123', windowId: 9 });
 const pair = (): Layout => split(singleLayout(A.id), A.id, B.id, 'bottom');
 
-const state = { windowId: 7 as number | undefined, workspaces: [A, B, C], statuses: {}, current: vi.fn((): Workspace | undefined => A) };
+const state = { windowId: 7 as number | undefined, workspaces: [A, B, C], statuses: {}, waiting: {}, current: vi.fn((): Workspace | undefined => A) };
 const send = vi.fn(() => true);
 const notice = vi.fn();
 const render = vi.fn();
@@ -73,7 +73,9 @@ describe('what the tiling is given', () => {
     state.windowId = undefined;
     expect(options.storageKey()).toBeNull();
     expect(options.workspaces()).toBe(state.workspaces);
-    expect(options.statuses()).toBe(state.statuses);
+    // What each dot shows: claude's idle nudge is finished, not a wait for you.
+    Object.assign(state, { statuses: { a: 'needs_input', b: 'needs_input' }, waiting: { a: { type: 'idle_prompt', message: '' } } });
+    expect(options.statuses()).toEqual({ a: 'finished', b: 'needs_input' });
   });
 
   it('lets another pane in while each would keep a usable height, or a usable width', async () => {

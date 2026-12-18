@@ -1,6 +1,7 @@
 import type { ITheme } from '@xterm/xterm';
 import { type ControlToHelper, shellOwner, workspaceShellSession } from '../../../shared/protocol/protocol';
-import type { Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
+import type { Workspace } from '../../../shared/protocol/workspace';
+import type { ShownStatus } from '../../../shared/workspaces/attention';
 import { duplicateName, duplicateRequest, findDuplicate, type PendingDuplicate } from '../../../shared/workspaces/duplicate';
 import { close, type Edge, emptyLayout, focus, hasPane, type Layout, layoutIds, prune, singleLayout, split } from '../../../shared/workspaces/layout';
 import { loadLayouts, saveLayouts } from './layout-store';
@@ -18,7 +19,8 @@ export interface TilingOptions {
   /** Where this host keeps its layout, or null until that is known (the side panel's key names its window). */
   storageKey(): string | null;
   workspaces(): readonly Workspace[];
-  statuses(): Record<string, WorkspaceStatus>;
+  /** What each workspace's dot shows (`shownStatuses`). */
+  statuses(): Record<string, ShownStatus>;
   send(message: ControlToHelper): boolean;
   /** A pane took focus: this is the workspace to select. */
   onFocus(workspace: Workspace): void;

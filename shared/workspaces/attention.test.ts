@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attentionEvents, describeWaiting, needsInputCount, statusLabel } from './attention';
+import { attentionEvents, describeWaiting, needsInputCount, shownStatus, shownStatuses, statusLabel } from './attention';
 
 describe('needsInputCount', () => {
   it('counts only the workspaces asked about that are waiting', () => {
@@ -53,8 +53,20 @@ describe('statusLabel', () => {
     expect(statusLabel('working', undefined)).toBe('working');
     expect(statusLabel('idle', undefined)).toBe('idle');
     expect(statusLabel('needs_input', undefined)).toBe('needs input');
-    expect(statusLabel('needs_input', { type: 'idle_prompt', message: '' })).toBe('needs input');
+    expect(statusLabel('needs_input', { type: 'idle_prompt', message: '' })).toBe('finished');
     expect(statusLabel('needs_input', { type: 'permission_prompt', message: '' })).toBe('needs permission');
     expect(statusLabel(null, undefined)).toBe('');
+  });
+});
+
+describe('shownStatus', () => {
+  const nudge = { type: 'idle_prompt', message: 'Claude is waiting for your input' };
+  it("shows claude's idle nudge as finished, and every real wait as one", () => {
+    expect(shownStatus('needs_input', nudge)).toBe('finished');
+    expect(shownStatus('needs_input', { type: 'permission_prompt', message: '' })).toBe('needs_input');
+    expect(shownStatus('needs_input', undefined)).toBe('needs_input');
+    expect(shownStatus('working', nudge)).toBe('working');
+    expect(shownStatus(undefined, undefined)).toBeNull();
+    expect(shownStatuses({ a: 'needs_input', b: 'needs_input', c: 'idle' }, { a: nudge })).toEqual({ a: 'finished', b: 'needs_input', c: 'idle' });
   });
 });

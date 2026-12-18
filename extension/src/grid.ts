@@ -1,4 +1,5 @@
-import type { Workspace, WorkspaceStatus } from '../../shared/protocol/workspace';
+import type { Workspace } from '../../shared/protocol/workspace';
+import { type ShownStatus, shownStatuses } from '../../shared/workspaces/attention';
 import { layoutIds } from '../../shared/workspaces/layout';
 import { followAppearance } from './app/appearance';
 import { connectControl } from './app/helper-client';
@@ -13,7 +14,7 @@ import { menuItem, openMenu } from './ui/menu';
 // does not bring that workspace's Chrome window forward, which would take the grid out from under you.
 
 let workspaces: Workspace[] = [];
-let statuses: Record<string, WorkspaceStatus> = {};
+let statuses: Record<string, ShownStatus> = {};
 const emptyEl = $<HTMLDivElement>('empty');
 const addButton = $<HTMLButtonElement>('add');
 
@@ -34,7 +35,7 @@ followAppearance((theme) => tiling.setTheme(terminalTheme(theme)));
 const control = connectControl((message) => {
   if (message.type !== 'state') return;
   workspaces = message.workspaces;
-  statuses = message.statuses;
+  statuses = shownStatuses(message.statuses, message.waiting);
   tiling.workspacesChanged();
   tiling.refreshHeaders();
 });

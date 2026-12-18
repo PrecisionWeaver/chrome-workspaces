@@ -82,7 +82,7 @@ beforeEach(async () => {
   await import('./grid');
 });
 
-const state = (workspaces: Workspace[], statuses = {}) => onControl({ type: 'state', workspaces, statuses });
+const state = (workspaces: Workspace[], statuses = {}, waiting = {}) => onControl({ type: 'state', workspaces, statuses, waiting });
 
 describe('the grid page', () => {
   it('keeps its layout under the grid’s key, draws it and loads what was stored', () => {

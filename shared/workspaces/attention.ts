@@ -53,8 +53,23 @@ export function describeWaiting(name: string, waiting: WaitingOn | null | undefi
   };
 }
 
-/** A status in a word or two, for chips, labels and hints: a wait for a permission is named as such. */
+/**
+ * What a status dot shows. Claude's idle nudge (a Notification of type `idle_prompt`, about a minute after a turn
+ * ends) sets `needs_input` like a question does, but it only means the turn is over: it shows as `finished`, so a
+ * real wait for you (a question, a permission) stands out.
+ */
+export type ShownStatus = WorkspaceStatus | 'finished';
+
+export const shownStatus = (status: WorkspaceStatus | null | undefined, waiting: WaitingOn | null | undefined): ShownStatus =>
+  status === 'needs_input' && waiting?.type === 'idle_prompt' ? 'finished' : (status ?? null);
+
+/** `shownStatus` for every workspace in a snapshot. */
+export const shownStatuses = (statuses: Readonly<Record<string, WorkspaceStatus>>, waiting: Readonly<Record<string, WaitingOn>>): Record<string, ShownStatus> =>
+  Object.fromEntries(Object.entries(statuses).map(([id, status]) => [id, shownStatus(status, waiting[id])]));
+
+/** A status in a word or two, for chips, labels and hints: a wait for a permission is named as such, and the idle nudge is `finished`. */
 export function statusLabel(status: WorkspaceStatus | null | undefined, waiting: WaitingOn | null | undefined): string {
-  if (status === 'needs_input') return waitingKind(waiting) === 'permission' ? 'needs permission' : 'needs input';
-  return status ?? '';
+  const shown = shownStatus(status, waiting);
+  if (shown === 'needs_input') return waitingKind(waiting) === 'permission' ? 'needs permission' : 'needs input';
+  return shown ?? '';
 }
