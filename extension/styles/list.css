@@ -16,7 +16,16 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 10px 8px 6px;
+  padding: var(--header-pad-top) 8px var(--header-pad-bottom) 14px;
+}
+
+/*
+ * The leading chevron, a 24px square, is centred on the 18px column of a workspace's badge and New workspace's +
+ * (3px either side), so its title starts where their names do.
+ */
+.section-header > .icon-btn:first-child {
+  margin-left: -3px;
+  margin-right: 1px;
 }
 
 /* A section's header folds it from anywhere on its title, so it reads as a control as a git group's heading does: the
@@ -189,7 +198,7 @@
 
 /* With its body hidden a collapsed header stands alone, so it gets the same room above and below. */
 .section.collapsed .section-header {
-  padding-bottom: 10px;
+  padding-bottom: var(--header-pad-top);
 }
 
 /* One icon size for every glyph button, drawn from the sprite in panel.html. */
@@ -286,7 +295,7 @@ body.collapsed #new .label {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px;
+  padding: var(--row-pad) 8px;
   margin-bottom: 1px;
   border-radius: var(--radius);
   cursor: pointer;
@@ -559,7 +568,7 @@ body.collapsed #new .label {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 0 8px 6px;
+  padding: 0 8px var(--section-foot);
 }
 
 #reviews-search,
@@ -682,7 +691,7 @@ body.collapsed #new .label {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 8px;
+  padding: var(--row-pad-lg) 8px;
   margin-bottom: 1px;
   border-radius: var(--radius);
   cursor: pointer;
@@ -825,6 +834,7 @@ body.collapsed .ws .marks,
 body.collapsed .ws .fold,
 body.collapsed .ws .pop-out,
 body.collapsed #git,
+body.collapsed #files,
 body.collapsed #reviews,
 body.collapsed #activity,
 body.collapsed #list-resizer {

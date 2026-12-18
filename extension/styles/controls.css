@@ -1,0 +1,55 @@
+/*
+ * Every control at one height, set by the density (--control-h in base.css): buttons, fields, dropdowns and search
+ * boxes. Loaded last so it wins over each control's own padding; their side padding stays theirs. Text centres in
+ * the height, so there is no padding above or below it. Text areas are left to grow.
+ */
+select,
+.settings-btn,
+.view-bar button,
+#create-change,
+#create-submit,
+#create-submit-top,
+.usage-range-btn,
+#reviews-tools .facet,
+#picker-name,
+#create-name,
+#create-filter,
+#create-branch,
+.template-row input,
+.config-field input,
+.loops-picker input,
+.loop-pr-prompt input,
+.loops-search,
+#list-search,
+#git-search,
+#files-search,
+#reviews-search,
+#term-search input {
+  box-sizing: border-box;
+  min-height: var(--control-h);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* The small buttons inside a row: a loop step's tools, a session's and a process's actions. */
+.loops-step-card .loops-step-tools .settings-btn,
+.session-actions .settings-btn,
+.proc-actions .settings-btn {
+  min-height: var(--control-h-sm);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* The loop strip's Stop and Resume, as tall as its step chips. */
+#loop-strip .settings-btn {
+  min-height: var(--chip-h);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* A segmented control is a control: its border and inset make up the rest of the height. */
+.segmented button {
+  min-height: calc(var(--control-h) - 6px);
+  padding-top: 0;
+  padding-bottom: 0;
+}

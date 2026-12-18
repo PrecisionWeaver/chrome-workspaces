@@ -34,7 +34,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 0 6px 8px;
+  padding: 0 6px var(--section-foot);
 }
 
 /* A row of the tree, indented by its depth; a file sits where a folder's caret would, so names line up within a folder. */
@@ -42,7 +42,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 4px 2px calc(4px + var(--depth, 0) * 12px);
+  padding: var(--row-pad-sm) 4px var(--row-pad-sm) calc(4px + var(--depth, 0) * 12px);
   border-radius: 4px;
   color: var(--muted);
   white-space: nowrap;
