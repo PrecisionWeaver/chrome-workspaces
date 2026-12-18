@@ -14,6 +14,7 @@ export interface LoopsEditor {
   /** Throws when the loops file cannot be read. */
   read(): LoopsEdit;
   save(previous: string | null, entry: LoopEntry | null, version: string): LoopsEditResult;
+  move(name: string, before: string | null, version: string): LoopsEditResult;
   /** `pr` starts it for a pull request, in a workspace of its own. */
   trigger(name: string, pr?: string): LoopsEditResult;
   cancel(name: string): LoopsEditResult;
@@ -23,10 +24,10 @@ export interface LoopsEditor {
 
 export type LoopEditRequest = Extract<
   ControlToHelper,
-  { type: 'getLoopsEdit' | 'saveLoop' | 'triggerLoop' | 'cancelQueuedLoop' | 'forgetSeen' | 'writeWatcherSettings' }
+  { type: 'getLoopsEdit' | 'saveLoop' | 'moveLoop' | 'triggerLoop' | 'cancelQueuedLoop' | 'forgetSeen' | 'writeWatcherSettings' }
 >;
 
-const TYPES = new Set(['getLoopsEdit', 'saveLoop', 'triggerLoop', 'cancelQueuedLoop', 'forgetSeen', 'writeWatcherSettings']);
+const TYPES = new Set(['getLoopsEdit', 'saveLoop', 'moveLoop', 'triggerLoop', 'cancelQueuedLoop', 'forgetSeen', 'writeWatcherSettings']);
 
 export function isLoopEditRequest(message: ControlToHelper): message is LoopEditRequest {
   return TYPES.has(message.type);
@@ -47,8 +48,10 @@ export function handleLoopEdit(hub: HubContext, message: LoopEditRequest, ws: We
     case 'getLoopsEdit':
       sendEdit();
       return;
-    case 'saveLoop': {
-      const result = editor.save(message.previous, message.loop, message.version);
+    case 'saveLoop':
+    case 'moveLoop': {
+      const result =
+        message.type === 'saveLoop' ? editor.save(message.previous, message.loop, message.version) : editor.move(message.name, message.before, message.version);
       report(result);
       sendEdit();
       // Every view that offers loops (the palette, New workspace) gets the new list.

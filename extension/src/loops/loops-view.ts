@@ -59,6 +59,8 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
   let error: string | null = null;
   let mode: Mode = { kind: 'list' };
   let saving = false;
+  // A move waits for its answer as a save does, but only a refusal is worth a toast.
+  let moving = false;
   // The folder permissions to write once the watcher they are for has been saved.
   let pendingSettings: WatcherSettings | null = null;
   // What the watcher's save said, shown again beside what writing its folder's permissions says.
@@ -78,6 +80,23 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     if (mode.kind !== 'list') render();
   }
 
+  function move(name: string, before: string | null): void {
+    if (!edit || saving) return;
+    const loop = edit.loops.find((other) => other.name === name);
+    if (!loop || before === name) return;
+    const rest = edit.loops.filter((other) => other !== loop);
+    const at = before === null ? rest.length : rest.findIndex((other) => other.name === before);
+    if (at < 0) return;
+    const next = [...rest.slice(0, at), loop, ...rest.slice(at)];
+    if (next.every((other, index) => other === edit?.loops[index])) return;
+    // Shown at once; the file as the helper then reads it follows, and puts it back if the move was refused.
+    edit = { ...edit, loops: next };
+    saving = true;
+    moving = true;
+    send({ type: 'moveLoop', name, before, version: edit.version });
+    render();
+  }
+
   const ctx: LoopsContext = {
     options,
     body,
@@ -92,12 +111,14 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     },
     render: () => render(),
     save,
+    move,
   };
   const loopForm = createLoopForm(ctx);
   const list = createLoopsList(ctx, loopForm.open);
 
   function render(): void {
-    if (!isOpen) return;
+    // A redraw would drop the card being dragged; the drag's end draws the list again.
+    if (!isOpen || (mode.kind === 'list' && list.dragging)) return;
     // New loop and Watcher belong to the list; a form has its own Save and Cancel.
     newButton.hidden = mode.kind !== 'list';
     newWatcherButton.hidden = mode.kind !== 'list';
@@ -155,6 +176,13 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
       if (loopForm.setCommands(message) && mode.kind === 'loop') render();
     },
     setResult(message) {
+      if (moving) {
+        moving = false;
+        saving = false;
+        if (!message.ok) showResult(false, message.message);
+        render();
+        return;
+      }
       const wasSaving = saving;
       saving = false;
       showResult(message.ok, settingsPrefix && !wasSaving ? `${settingsPrefix} ${message.message}` : message.message);

@@ -54,6 +54,8 @@ export interface LoopsContext {
   render(): void;
   /** Writes one loop (null deletes it), replacing the one named `previous`. */
   save(previous: string | null, draft: LoopDraft | null): void;
+  /** Moves the loop `name` to just before `before` (null: last), showing the new order at once. */
+  move(name: string, before: string | null): void;
 }
 
 /** The problems list and Save button of a form, kept current as it is typed in without redrawing the inputs. */

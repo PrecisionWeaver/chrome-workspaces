@@ -45,7 +45,7 @@ import { AutoTrigger, BY_PULL_REQUEST } from './loops/auto-trigger';
 import { runCheck } from './loops/check-command';
 import { prRunWorkspace } from './git/pr-workspace';
 import { SeenStore } from './store/seen-store';
-import { describeTrigger, readLoopsState, saveLoopEntry, writeWatcherSettings } from './loops/loops-editor';
+import { describeTrigger, moveLoopEntry, readLoopsState, saveLoopEntry, writeWatcherSettings } from './loops/loops-editor';
 import { HistoryStore } from './store/history';
 import { listRepos } from './git/repos';
 import { GH_REVIEW_REQUESTS, ghOwnPrs, ghReviewedPrs, ghWatchedPrs } from './git/review-queries';
@@ -266,6 +266,7 @@ const control = new ControlHub({
       held: scheduler.held(),
     }),
     save: (previous, entry, version) => saveLoopEntry(config.loopsFile, previous, entry, version),
+    move: (name, before, version) => moveLoopEntry(config.loopsFile, name, before, version),
     trigger: (name, pr) => {
       try {
         return describeTrigger(name, scheduler.trigger(name, BY_HAND, pr ?? null));

@@ -13,7 +13,7 @@ import {
   loopOutline,
   wantsPullRequest,
 } from '../../../shared/workspaces/loops';
-import { confirmButton, el } from '../ui/dom';
+import { confirmButton, el, icon } from '../ui/dom';
 import { button, checkbox } from '../ui/form';
 import { formatDuration } from '../ui/format';
 import { renderMarkdown } from '../ui/markdown-view';
@@ -75,7 +75,10 @@ export function describeRecord(record: LoopRunRecord): string {
 }
 
 /** The Loops view's list: a card for every loop in the file, with its runs, its past runs and what can be done with it. */
-export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string | null, draft: LoopDraft) => void): { render(): void } {
+export function createLoopsList(
+  ctx: LoopsContext,
+  openLoop: (previous: string | null, draft: LoopDraft) => void,
+): { render(): void; readonly dragging: boolean } {
   const { options, body } = ctx;
   const { send } = options;
   // The loops whose Recent runs are unfolded, kept across the redraws a poll makes.
@@ -187,6 +190,70 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
     return details;
   }
 
+  // The loop whose card is being dragged by its grip.
+  let dragged: string | null = null;
+
+  /** The loop after `name` in the file, `skip` left out; null when it is last. */
+  function nameAfter(name: string, skip: string): string | null {
+    const names = ctx.names().filter((other) => other !== skip);
+    return names[names.indexOf(name) + 1] ?? null;
+  }
+
+  /**
+   * Drag to reorder, by the grip only, so the card's text can still be selected: it is dropped before or after another
+   * card by which half it is over. The arrow keys on the grip move it one place, for the keyboard.
+   */
+  function attachDrag(card: HTMLElement, grip: HTMLButtonElement, name: string): void {
+    const clear = () => card.classList.remove('drop-before', 'drop-after');
+    // Not while a change waits for its answer: the move would be made against the file as it was.
+    grip.addEventListener('pointerdown', () => (card.draggable = !ctx.saving()));
+    grip.addEventListener('pointerup', () => (card.draggable = false));
+    grip.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      const names = ctx.names();
+      const at = names.indexOf(name);
+      if (event.key === 'ArrowUp' && at > 0) ctx.move(name, names[at - 1]);
+      if (event.key === 'ArrowDown' && at < names.length - 1) ctx.move(name, names[at + 2] ?? null);
+    });
+    card.addEventListener('dragstart', (event) => {
+      // Text or a link dragged out of the card is not a move.
+      if (!card.draggable) return;
+      dragged = name;
+      card.classList.add('dragging');
+      event.dataTransfer?.setData('text/plain', name);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    });
+    card.addEventListener('dragover', (event) => {
+      if (!dragged || dragged === name) return;
+      event.preventDefault();
+      const { top, height } = card.getBoundingClientRect();
+      const after = event.clientY > top + height / 2;
+      card.classList.toggle('drop-before', !after);
+      card.classList.toggle('drop-after', after);
+    });
+    card.addEventListener('dragleave', (event) => {
+      if (!card.contains(event.relatedTarget as Node | null)) clear();
+    });
+    card.addEventListener('drop', (event) => {
+      event.preventDefault();
+      const moving = dragged;
+      const after = card.classList.contains('drop-after');
+      clear();
+      if (!moving || moving === name) return;
+      dragged = null;
+      ctx.move(moving, after ? nameAfter(name, moving) : name);
+    });
+    // Fires after a drop, or alone when the drag is cancelled.
+    card.addEventListener('dragend', () => {
+      dragged = null;
+      card.draggable = false;
+      card.classList.remove('dragging');
+      clear();
+      ctx.render();
+    });
+  }
+
   function loopCard(loop: Loop, current: LoopsEdit): HTMLElement {
     const on = loop.enabled !== false;
     const card = el('article', '', on ? 'loop-card' : 'loop-card off');
@@ -197,6 +264,15 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
     toggle.title = on ? 'Turn off: its schedule and cw trigger stop starting it; Run now still works' : 'Turn on: its schedule and cw trigger start it again';
     (toggle.querySelector('input') as HTMLInputElement).disabled = ctx.saving();
     head.append(el('h3', loop.name), el('span', loopOutline(loop), 'loop-outline'), toggle);
+    if (current.loops.length > 1) {
+      const grip = el('button', '', 'loop-grip');
+      grip.type = 'button';
+      grip.append(icon('grip'));
+      grip.setAttribute('aria-label', `Move ${loop.name}`);
+      grip.title = 'Drag to reorder, or use the arrow keys';
+      head.prepend(grip);
+      attachDrag(card, grip, loop.name);
+    }
     const facts = el('ul', '', 'loop-facts');
     facts.append(
       el(
@@ -405,5 +481,10 @@ export function createLoopsList(ctx: LoopsContext, openLoop: (previous: string |
     if (tabs) tabs.scrollLeft = scrolled;
   }
 
-  return { render };
+  return {
+    render,
+    get dragging() {
+      return dragged !== null;
+    },
+  };
 }

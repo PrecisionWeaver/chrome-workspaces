@@ -250,6 +250,8 @@ export type ControlToHelper =
    * so `cw` and the claudes that use it, cannot write the steps the helper sends.
    */
   | { type: 'saveLoop'; previous: string | null; loop: LoopEntry | null; version: string }
+  /** Moves the loop `name` to just before `before` (null: to the end) in the loops file. Refused when the file has changed since `version`. */
+  | { type: 'moveLoop'; name: string; before: string | null; version: string }
   /** Starts a loop where its entry says, as its schedule would. */
   /** `pr` starts it for a pull request, as `cw trigger --pr` does. */
   | { type: 'triggerLoop'; name: string; pr?: string }
