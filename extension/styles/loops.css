@@ -60,6 +60,29 @@
   color: var(--on-accent);
 }
 
+/* A step that has just moved on settles into its new look: the one now in hand grows in, the one done drains of the accent. */
+#loop-strip .loop-step.current.moved {
+  animation: loop-step-arrive 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+
+#loop-strip .loop-step.done.moved {
+  animation: loop-step-done 0.6s ease-out;
+}
+
+@keyframes loop-step-arrive {
+  from {
+    transform: scale(0.8);
+    background: var(--accent-soft);
+  }
+}
+
+@keyframes loop-step-done {
+  from {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+}
+
 #loop-strip .loop-state {
   flex: 1;
   min-width: 0;
@@ -564,6 +587,13 @@
   border-radius: 50%;
   background: var(--working);
   box-shadow: 0 0 0 2px var(--list-bg);
+  animation: loop-dot-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes loop-dot-pulse {
+  50% {
+    opacity: 0.45;
+  }
 }
 
 /* Watcher, New loop and refresh sit at the far end of the bar; New loop is the view's main action, coloured as New workspace's Create. Both are a little narrower than other bar buttons so the bar fits the side panel. */
@@ -691,6 +721,18 @@
   font-size: 12.5px;
 }
 
+/* A run Claude is working on breathes slowly; one waiting for you holds still, so the two read apart at a glance. */
+.loop-run.running,
+.loop-run.checking {
+  animation: loop-run-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes loop-run-pulse {
+  50% {
+    border-left-color: color-mix(in srgb, var(--working) 35%, transparent);
+  }
+}
+
 .loop-run.gate,
 .loop-run.paused {
   border-left-color: var(--needs-input);
@@ -714,6 +756,23 @@
 
 .loop-history > summary:hover {
   color: var(--text);
+}
+
+/* Recent runs opens and folds rather than jumping; one drawn open by a redraw is open from the start. */
+.loop-history {
+  interpolate-size: allow-keywords;
+}
+
+.loop-history::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size 0.2s cubic-bezier(0.2, 0, 0, 1),
+    content-visibility 0.2s allow-discrete;
+}
+
+.loop-history[open]::details-content {
+  block-size: auto;
 }
 
 .loop-history > .loop-runs {
@@ -741,4 +800,16 @@
 
 .loop-run-reply .md-fold {
   margin-top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #loop-strip .loop-step,
+  #loops-open.running::after,
+  .loop-run {
+    animation: none;
+  }
+
+  .loop-history::details-content {
+    transition: none;
+  }
 }

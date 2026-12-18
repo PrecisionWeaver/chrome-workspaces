@@ -19,6 +19,8 @@ export function createLoopStrip({ send, run }: LoopStripOptions): LoopStrip {
   const strip = $<HTMLDivElement>('loop-strip');
   // What is drawn, so a render that changes nothing leaves the buttons, and the focus on them, alone.
   let drawn = '';
+  // Where each step stood when the strip was last drawn, and for which workspace, so a step that has just moved on is marked.
+  let placed: { id: string; places: string[] } | null = null;
 
   return {
     render(workspace) {
@@ -34,8 +36,11 @@ export function createLoopStrip({ send, run }: LoopStripOptions): LoopStrip {
       const { id } = workspace;
       const steps = el('ol', '', 'loop-steps');
       const places = stepPlaces(current);
+      const was = placed?.id === id ? placed.places : null;
+      placed = { id, places };
       current.steps.forEach((step, index) => {
-        const chip = el('li', String(index + 1), `loop-step ${places[index]}${step.gate ? ' gate' : ''}`);
+        const moved = was && was[index] !== places[index] ? ' moved' : '';
+        const chip = el('li', String(index + 1), `loop-step ${places[index]}${step.gate ? ' gate' : ''}${moved}`);
         chip.title = `${step.gate ? 'Gate: pasted for you to send\n' : ''}${step.prompt}`;
         steps.append(chip);
       });

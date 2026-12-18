@@ -51,7 +51,8 @@ export interface LoopsContext {
   names(): string[];
   /** Shows another of the view's pages: the list or a form. */
   setMode(mode: Mode): void;
-  render(): void;
+  /** Draws the page again; `moved` when a change moved, added or removed a card, so it is seen to. */
+  render(moved?: boolean): void;
   /** Writes one loop (null deletes it), replacing the one named `previous`. */
   save(previous: string | null, draft: LoopDraft | null): void;
   /** Moves the loop `name` to just before `before` (null: last), showing the new order at once. */
