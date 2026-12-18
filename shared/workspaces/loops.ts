@@ -43,6 +43,8 @@ export interface Loop {
   enabled?: false;
   /** The pull request events that start it, each run in a workspace of its own for the PR; never with `workspace`. */
   on?: LoopTrigger[];
+  /** A folder whose new files each start the loop, for something with no way to reach the helper but a synced folder. */
+  inbox?: string;
 }
 
 export const MAX_LOOPS = 30;
@@ -100,7 +102,7 @@ export function parseLoops(stored: unknown): Loop[] {
   const result: Loop[] = [];
   for (const raw of stored) {
     if (typeof raw !== 'object' || raw === null) continue;
-    const { name, steps, schedule, workspace, cwd, fresh, enabled, on } = raw as {
+    const { name, steps, schedule, workspace, cwd, fresh, enabled, on, inbox } = raw as {
       name?: unknown;
       steps?: unknown;
       schedule?: unknown;
@@ -109,6 +111,7 @@ export function parseLoops(stored: unknown): Loop[] {
       fresh?: unknown;
       enabled?: unknown;
       on?: unknown;
+      inbox?: unknown;
     };
     if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_LOOP_NAME) continue;
     if (!Array.isArray(steps) || steps.length === 0 || steps.length > MAX_LOOP_STEPS) continue;
@@ -120,7 +123,14 @@ export function parseLoops(stored: unknown): Loop[] {
     if (when === null) continue;
     const where = optionalText(workspace, MAX_WORKSPACE_NAME);
     const dir = optionalText(cwd, MAX_CWD);
-    if (where === null || dir === null || (fresh !== undefined && typeof fresh !== 'boolean') || (enabled !== undefined && typeof enabled !== 'boolean'))
+    const drop = optionalText(inbox, MAX_CWD);
+    if (
+      where === null ||
+      dir === null ||
+      drop === null ||
+      (fresh !== undefined && typeof fresh !== 'boolean') ||
+      (enabled !== undefined && typeof enabled !== 'boolean')
+    )
       continue;
     // A run for a PR gets a workspace of its own, which a loop that names one could not give it.
     const triggers = parseTriggers(on);
@@ -134,6 +144,7 @@ export function parseLoops(stored: unknown): Loop[] {
       ...(fresh === true ? { fresh: true as const } : {}),
       ...(enabled === false ? { enabled: false as const } : {}),
       ...(triggers ? { on: triggers } : {}),
+      ...(drop ? { inbox: drop } : {}),
     });
   }
   return result.slice(0, MAX_LOOPS);

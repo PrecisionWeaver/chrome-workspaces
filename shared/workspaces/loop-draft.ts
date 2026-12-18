@@ -15,6 +15,7 @@ export interface LoopEntry {
   fresh?: true;
   enabled?: false;
   on?: LoopTrigger[];
+  inbox?: string;
 }
 
 export type IntervalUnit = 'm' | 'h' | 'd';
@@ -33,6 +34,7 @@ export interface LoopDraft {
   enabled: boolean;
   /** One per event, in `TRIGGER_EVENTS` order: whether it starts the loop, and its repos as typed. */
   triggers: TriggerDraft[];
+  inbox: string;
 }
 
 /** A pull request event as the form edits it. */
@@ -77,6 +79,7 @@ export function emptyDraft(): LoopDraft {
     fresh: false,
     enabled: true,
     triggers: triggerDrafts(undefined),
+    inbox: '',
   };
 }
 
@@ -109,6 +112,7 @@ export function draftFromLoop(loop: Loop): LoopDraft {
     fresh: loop.fresh === true,
     enabled: loop.enabled !== false,
     triggers: triggerDrafts(loop.on),
+    inbox: loop.inbox ?? '',
   };
 }
 
@@ -124,6 +128,7 @@ export function entryFromDraft(draft: LoopDraft): LoopEntry {
   const { schedule } = draft;
   const workspace = draft.workspace.trim();
   const cwd = draft.cwd.trim();
+  const inbox = draft.inbox.trim();
   const on = draft.triggers.filter((trigger) => trigger.on).map(({ event, repos }) => ({ event, repos: splitRepos(repos) }));
   return {
     name: draft.name.trim(),
@@ -141,6 +146,7 @@ export function entryFromDraft(draft: LoopDraft): LoopEntry {
     ...(draft.fresh && workspace ? { fresh: true as const } : {}),
     ...(draft.enabled ? {} : { enabled: false as const }),
     ...(on.length ? { on } : {}),
+    ...(inbox ? { inbox } : {}),
   };
 }
 
@@ -209,6 +215,7 @@ export function draftProblems(draft: LoopDraft, others: readonly string[], folde
   }
   if (draft.workspace.trim().length > MAX_WORKSPACE_NAME) problems.push(`The workspace name is longer than ${MAX_WORKSPACE_NAME} characters.`);
   if (draft.cwd.trim().length > MAX_CWD) problems.push('The folder path is too long.');
+  if (draft.inbox.trim().length > MAX_CWD) problems.push('The inbox folder path is too long.');
   if (draft.fresh && !draft.workspace.trim()) problems.push('A new conversation each run needs a workspace for the runs to go to.');
   problems.push(...triggerProblems(draft, folders));
   // The helper reads the entry the same way it reads the file, so nothing the form lets through is left out there.

@@ -349,6 +349,14 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
         })(),
         'Where a workspace made for a run starts.',
       ),
+      field(
+        'Inbox folder',
+        textInput(draft.inbox, 'none', (value) => {
+          draft.inbox = value;
+          changed();
+        }),
+        'A file landing here starts the loop, as cw trigger would; for a flow that can write to a synced folder but not reach the helper.',
+      ),
       fresh,
     );
     form.append(foot.node);
