@@ -40,8 +40,22 @@
   --ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
   --mono: 'SF Mono', ui-monospace, Menlo, monospace;
   --radius: 6px;
-  /* Around every page (Settings, Loops, New workspace, the picker) and under its top bar: the gap between two cards. */
+  /*
+   * Sizes, which the density setting changes (compact below). Every button, field and dropdown is --control-h tall,
+   * and the small ones inside rows --control-h-sm (controls.css); pages, cards and rows take their padding from here.
+   */
+  --control-h: 32px;
+  --control-h-sm: 20px;
+  /* Around every page (Settings, Loops, New workspace, the picker) and under its top bar. */
   --page-pad: 12px;
+  /* Between two cards or sections on a page. */
+  --gap: 12px;
+  --card-pad: 12px 16px;
+  /* Rows of a list: a workspace or palette row, a review row, and the dense ones (files, changes, activity). */
+  --row-pad: 6px;
+  --row-pad-lg: 8px;
+  --row-pad-sm: 2px;
+  --header-pad: 10px 8px 6px;
 }
 
 /* Light palette. Every color the panel uses is a variable, so this is the whole difference. */
@@ -83,30 +97,17 @@
   color-scheme: light;
 }
 
-/* Compact density: tighter rows and headers, for a long list. */
-:root[data-density='compact'] .ws {
-  padding-top: 4px;
-  padding-bottom: 4px;
-}
-
-:root[data-density='compact'] .section-header {
-  padding-top: 6px;
-  padding-bottom: 4px;
-}
-
-:root[data-density='compact'] .review {
-  padding-top: 4px;
-  padding-bottom: 4px;
-}
-
-:root[data-density='compact'] .git-file,
-:root[data-density='compact'] .palette-row {
-  padding-top: 1px;
-  padding-bottom: 1px;
-}
-
-:root[data-density='compact'] .settings-card {
-  padding: 8px 10px;
+/* Compact density: the same sizes, smaller, everywhere they are used. */
+:root[data-density='compact'] {
+  --control-h: 24px;
+  --control-h-sm: 18px;
+  --page-pad: 8px;
+  --gap: 8px;
+  --card-pad: 8px 10px;
+  --row-pad: 4px;
+  --row-pad-lg: 4px;
+  --row-pad-sm: 1px;
+  --header-pad: 6px 8px 4px;
 }
 
 html,
@@ -251,7 +252,6 @@ code {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 30px;
   padding: 6px 16px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -282,8 +282,8 @@ code {
 
 /* The refresh button is icon-only, so it is a square the same height as its neighbours. */
 .view-bar button.icon-only {
-  min-width: 30px;
-  padding: 6px;
+  min-width: var(--control-h);
+  padding: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -45,7 +45,7 @@
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: 6px 10px;
+  padding: var(--row-pad) 10px;
   border-radius: 6px;
   cursor: pointer;
 }

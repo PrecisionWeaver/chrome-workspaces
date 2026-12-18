@@ -53,7 +53,7 @@
   height: clamp(200px, 38vh, 340px);
   overflow-y: auto;
   margin-bottom: var(--page-pad);
-  padding: 12px 16px;
+  padding: var(--card-pad);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--list-bg);

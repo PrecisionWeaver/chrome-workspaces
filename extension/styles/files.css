@@ -42,7 +42,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 4px 2px calc(4px + var(--depth, 0) * 12px);
+  padding: var(--row-pad-sm) 4px var(--row-pad-sm) calc(4px + var(--depth, 0) * 12px);
   border-radius: 4px;
   color: var(--muted);
   white-space: nowrap;

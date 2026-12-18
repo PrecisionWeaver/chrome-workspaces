@@ -209,7 +209,7 @@
   width: 100%;
   /* Padding counts inside the width, or each row is wider than the list and scrolls it sideways. */
   box-sizing: border-box;
-  padding: 2px 4px;
+  padding: var(--row-pad-sm) 4px;
   background: none;
   border: 0;
   border-radius: 4px;
