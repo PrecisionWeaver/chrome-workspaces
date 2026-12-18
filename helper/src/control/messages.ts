@@ -214,6 +214,8 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         m.version.length <= 64 &&
         (m.loop === null || (typeof m.loop === 'object' && !Array.isArray(m.loop) && JSON.stringify(m.loop).length <= 200_000))
       );
+    case 'moveLoop':
+      return isLoopName(m.name) && (m.before === null || isLoopName(m.before)) && typeof m.version === 'string' && m.version.length <= 64;
     case 'triggerLoop':
       return isLoopName(m.name) && (m.pr === undefined || (typeof m.pr === 'string' && isPullRequestUrl(m.pr)));
     case 'cancelQueuedLoop':

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { describeTrigger, readLoopsState, saveLoopEntry, writeWatcherSettings } from './loops-editor';
+import { describeTrigger, moveLoopEntry, readLoopsState, saveLoopEntry, writeWatcherSettings } from './loops-editor';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'cw-loops-editor-'));
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as unknown[];
@@ -53,6 +53,45 @@ describe('saving a loop from the Loops view', () => {
     expect(() => readLoopsState(file)).toThrow(/cannot read/);
     expect(saveLoopEntry(file, null, { name: 'A', steps: ['a'] }, 'x')).toMatchObject({ ok: false, message: expect.stringContaining('Fix it by hand first.') });
     expect(readFileSync(file, 'utf8')).toBe('{ nope');
+  });
+});
+
+describe('moving a loop in the Loops view', () => {
+  const names = (file: string) => read(file).map((entry) => (entry as { name: string }).name);
+
+  it('puts a loop before another, or last, keeping unreadable entries where they were', () => {
+    const file = join(dir(), 'loops.json');
+    writeFileSync(
+      file,
+      JSON.stringify([
+        { name: 'A', steps: ['a'] },
+        { name: 'Broken', steps: [] },
+        { name: 'B', steps: ['b'] },
+        { name: 'C', steps: ['c'] },
+      ]),
+    );
+    expect(moveLoopEntry(file, 'c', 'A', readLoopsState(file).version)).toEqual({ ok: true, message: 'Moved "C".' });
+    expect(names(file)).toEqual(['C', 'A', 'Broken', 'B']);
+    expect(moveLoopEntry(file, 'C', null, readLoopsState(file).version).ok).toBe(true);
+    expect(names(file)).toEqual(['A', 'Broken', 'B', 'C']);
+    expect(moveLoopEntry(file, 'A', 'C', readLoopsState(file).version).ok).toBe(true);
+    expect(names(file)).toEqual(['Broken', 'B', 'A', 'C']);
+  });
+
+  it('refuses when the file changed since it was read, or a loop is gone, and writes nothing', () => {
+    const file = join(dir(), 'loops.json');
+    writeFileSync(
+      file,
+      JSON.stringify([
+        { name: 'A', steps: ['a'] },
+        { name: 'B', steps: ['b'] },
+      ]),
+    );
+    const { version } = readLoopsState(file);
+    expect(moveLoopEntry(file, 'B', 'A', 'old')).toMatchObject({ ok: false, message: expect.stringContaining('changed since this was opened') });
+    expect(moveLoopEntry(file, 'Gone', 'A', version)).toEqual({ ok: false, message: '"Gone" is no longer in the loops file.' });
+    expect(moveLoopEntry(file, 'B', 'Gone', version)).toEqual({ ok: false, message: '"Gone" is no longer in the loops file.' });
+    expect(names(file)).toEqual(['A', 'B']);
   });
 });
 

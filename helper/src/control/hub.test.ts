@@ -516,6 +516,21 @@ describe('control channel: loops', () => {
     ws.close();
   });
 
+  it('moves a loop from the Loops view, and gives every view the new order', async () => {
+    const { ws, messages } = connectControl(h);
+    const other = connectControl(h);
+    await Promise.all([opened(ws), opened(other.ws)]);
+    ws.send(JSON.stringify({ type: 'moveLoop', name: 'Ship', before: 42, version: 'v1' }));
+    ws.send(JSON.stringify({ type: 'moveLoop', name: 'Ship', before: 'Review', version: 'v1' }));
+    await waitFor(() => messages.some((m) => m.type === 'loopsResult'));
+    expect(messages.filter((m) => m.type === 'loopsResult')).toEqual([{ type: 'loopsResult', ok: true, message: 'Moved.' }]);
+    expect(h.loopMoves).toEqual([['Ship', 'Review']]);
+    await waitFor(() => messages.some((m) => m.type === 'loopsEdit'));
+    await waitFor(() => other.messages.some((m) => m.type === 'loops'));
+    ws.close();
+    other.ws.close();
+  });
+
   it('starts a loop from the Loops view as a trigger would, and says what became of it', async () => {
     h.loopsFile.push({ name: 'Ship', steps: [{ prompt: 'ship it', gate: false }] });
     const { ws, messages } = connectControl(h);

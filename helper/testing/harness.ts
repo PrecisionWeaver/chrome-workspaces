@@ -54,6 +54,7 @@ export interface Harness {
   loopsFile: Loop[];
   /** What the Loops view saved: `[previous, entry]`. */
   loopSaves: [string | null, unknown][];
+  loopMoves: [string, string | null][];
   /** The engine, with no settling time, so a test can move a run on by calling `check`. */
   loops: LoopEngine;
   /** Starts loops on a trigger; nothing ticks it, so a test calls `tick`. */
@@ -127,6 +128,7 @@ export async function startHarness(): Promise<Harness> {
     templatesError: null as string | null,
     loopsFile: [] as Loop[],
     loopSaves: [] as [string | null, unknown][],
+    loopMoves: [] as [string, string | null][],
     launched: [] as string[],
     restarted: [] as [string, string | null][],
     maxLoopRuns: 3,
@@ -299,6 +301,11 @@ export async function startHarness(): Promise<Harness> {
         if (version !== 'v1') return { ok: false, message: 'The loops file changed since this was opened.' };
         fakes.loopSaves.push([previous, entry]);
         return { ok: true, message: 'Saved.' };
+      },
+      move: (name, before, version) => {
+        if (version !== 'v1') return { ok: false, message: 'The loops file changed since this was opened.' };
+        fakes.loopMoves.push([name, before]);
+        return { ok: true, message: 'Moved.' };
       },
       trigger: (name, pr) => describeTrigger(name, scheduler.trigger(name, BY_HAND, pr ?? null)),
       cancel: (name) => ({ ok: scheduler.cancel(name), message: name }),

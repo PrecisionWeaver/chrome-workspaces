@@ -616,6 +616,51 @@
   margin-left: auto;
 }
 
+/* The handle a card is dragged by, before its name; the arrow keys move it too. */
+.loop-grip {
+  align-self: center;
+  display: inline-flex;
+  margin: 0 -4px 0 -6px;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: var(--faint);
+  cursor: grab;
+}
+
+.loop-grip:hover {
+  color: var(--muted);
+}
+
+.loop-card {
+  position: relative;
+}
+
+.loop-card.dragging {
+  opacity: 0.4;
+}
+
+/* Where a dropped card lands: a line in the gap above or below the card it is over. */
+.loop-card.drop-before::before,
+.loop-card.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.loop-card.drop-before::before {
+  top: -8px;
+}
+
+.loop-card.drop-after::after {
+  bottom: -8px;
+}
+
 .loop-card.off > :not(.loop-card-head):not(.settings-actions),
 .loop-card.off .loop-card-head h3,
 .loop-card.off .loop-outline {

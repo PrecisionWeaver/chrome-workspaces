@@ -108,6 +108,39 @@ export function saveLoopEntry(file: string, previous: string | null, entry: Loop
 }
 
 /**
+ * Moves the loop called `name` to just before the one called `before`, or to the end when `before` is null, so the
+ * list reads in the order chosen. Every other entry, unreadable ones included, keeps its place relative to the rest.
+ * Refused when the file changed since `version` was read, as a save is.
+ */
+export function moveLoopEntry(file: string, name: string, before: string | null, version: string): EditResult {
+  let raw: { entries: unknown[]; version: string };
+  try {
+    raw = readRaw(file);
+  } catch (error) {
+    return { ok: false, message: `${errorMessage(error)}. Fix it by hand first.` };
+  }
+  if (raw.version !== version)
+    return {
+      ok: false,
+      message: 'The loops file changed since this was opened, so nothing was moved. Try again to move it in the file as it is now.',
+    };
+  const find = (wanted: string) => raw.entries.findIndex((entry) => entryName(entry) === wanted.trim().toLowerCase());
+  const from = find(name);
+  if (from < 0) return { ok: false, message: `"${name}" is no longer in the loops file.` };
+  if (before !== null && find(before) < 0) return { ok: false, message: `"${before}" is no longer in the loops file.` };
+  const entries = [...raw.entries];
+  const [moving] = entries.splice(from, 1);
+  const to = before === null ? entries.length : entries.findIndex((entry) => entryName(entry) === before.trim().toLowerCase());
+  entries.splice(to, 0, moving);
+  try {
+    writeAtomic(file, `${JSON.stringify(entries, null, 2)}\n`);
+  } catch (error) {
+    return { ok: false, message: `Could not save ${file}: ${errorMessage(error)}` };
+  }
+  return { ok: true, message: `Moved "${(moving as { name: string }).name}".` };
+}
+
+/**
  * Adds a watcher's permissions to `.claude/settings.json` in its folder, so it searches Teams, marks posts handled and
  * starts the loops its rules name without asking, and nothing else. What the file already holds stays.
  */

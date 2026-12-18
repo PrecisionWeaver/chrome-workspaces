@@ -266,6 +266,7 @@ const CONTROL_SAMPLES: { [T in ControlToHelper['type']]: Extract<ControlToHelper
   resumeLoop: { type: 'resumeLoop', id: WS },
   getLoopsEdit: { type: 'getLoopsEdit' },
   saveLoop: { type: 'saveLoop', previous: 'Review', loop: { name: 'Review', steps: ['a', { prompt: 'b', gate: true }] }, version: 'abc' },
+  moveLoop: { type: 'moveLoop', name: 'Review', before: null, version: 'abc' },
   triggerLoop: { type: 'triggerLoop', name: 'Review', pr: 'https://github.com/acme/app/pull/12' },
   cancelQueuedLoop: { type: 'cancelQueuedLoop', name: 'Review' },
   forgetSeen: { type: 'forgetSeen', key: 'teams-watch' },

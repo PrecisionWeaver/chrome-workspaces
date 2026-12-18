@@ -301,6 +301,81 @@ describe('turning a loop on and off', () => {
   });
 });
 
+describe('reordering the list', () => {
+  const SHIP: Loop = { name: 'Ship', steps: [{ prompt: 'ship it', gate: false }] };
+  const order = () => [...body().querySelectorAll<HTMLElement>('.loop-card')].map((node) => node.dataset.loop);
+  const grip = (name: string) => card(name).querySelector('.loop-grip') as HTMLButtonElement;
+  const drag = (type: string, target: HTMLElement, clientY = 0) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientY }));
+  const dragOnto = (from: string, onto: string, after: boolean) => {
+    const source = card(from);
+    grip(from).dispatchEvent(new Event('pointerdown'));
+    drag('dragstart', source);
+    // happy-dom lays nothing out, so a card's middle is at 0: below it is its lower half.
+    drag('dragover', card(onto), after ? 10 : -10);
+    drag('drop', card(onto));
+    drag('dragend', source);
+  };
+
+  it('moves a card by its grip to before or after another, showing the new order at once', () => {
+    open(edit({ loops: [REVIEW, DEPLOY, SHIP] }));
+    dragOnto('Ship', 'Review', false);
+    expect(sent.at(-1)).toEqual({ type: 'moveLoop', name: 'Ship', before: 'Review', version: 'v1' });
+    expect(order()).toEqual(['Ship', 'Review', 'Deploy check']);
+    view.setResult({ type: 'loopsResult', ok: true, message: 'Moved "Ship".' });
+    view.setEdit({ type: 'loopsEdit', edit: edit({ loops: [SHIP, REVIEW, DEPLOY], version: 'v2' }), error: null });
+    dragOnto('Ship', 'Deploy check', true);
+    expect(sent.at(-1)).toEqual({ type: 'moveLoop', name: 'Ship', before: null, version: 'v2' });
+    expect(order()).toEqual(['Review', 'Deploy check', 'Ship']);
+  });
+
+  it('moves with the arrow keys on the grip, and keeps focus on it', () => {
+    open(edit({ loops: [REVIEW, DEPLOY, SHIP] }));
+    grip('Review').focus();
+    grip('Review').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(sent.at(-1)).toEqual({ type: 'moveLoop', name: 'Review', before: 'Ship', version: 'v1' });
+    expect(order()).toEqual(['Deploy check', 'Review', 'Ship']);
+    expect(document.activeElement).toBe(grip('Review'));
+    // One move at a time: another waits for the answer.
+    const before = sent.length;
+    grip('Review').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(sent.length).toBe(before);
+    view.setResult({ type: 'loopsResult', ok: true, message: 'Moved "Review".' });
+    grip('Review').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(sent.at(-1)).toEqual({ type: 'moveLoop', name: 'Review', before: 'Deploy check', version: 'v1' });
+  });
+
+  it('says nothing when a move works, and why when it does not, then shows the file as it is', () => {
+    open(edit({ loops: [REVIEW, DEPLOY] }));
+    const toasts = lastToast();
+    dragOnto('Deploy check', 'Review', false);
+    view.setResult({ type: 'loopsResult', ok: true, message: 'Moved "Deploy check".' });
+    expect(lastToast()).toBe(toasts);
+    dragOnto('Review', 'Deploy check', false);
+    view.setResult({ type: 'loopsResult', ok: false, message: 'The loops file changed since this was opened, so nothing was moved.' });
+    expect(lastToast()?.text).toContain('nothing was moved');
+    view.setEdit({ type: 'loopsEdit', edit: edit({ loops: [REVIEW, DEPLOY], version: 'v2' }), error: null });
+    expect(order()).toEqual(['Review', 'Deploy check']);
+  });
+
+  it('holds redraws while a card is dragged, and ignores text dragged out of a card', () => {
+    open(edit({ loops: [REVIEW, DEPLOY] }));
+    drag('dragstart', card('Review'));
+    expect(card('Review').classList.contains('dragging')).toBe(false);
+    grip('Review').dispatchEvent(new Event('pointerdown'));
+    const dragging = card('Review');
+    drag('dragstart', dragging);
+    view.setEdit({ type: 'loopsEdit', edit: edit({ loops: [REVIEW, DEPLOY, SHIP] }), error: null });
+    expect(order()).toEqual(['Review', 'Deploy check']);
+    drag('dragend', dragging);
+    expect(order()).toEqual(['Review', 'Deploy check', 'Ship']);
+  });
+
+  it('has no grip with one loop', () => {
+    open(edit({ loops: [REVIEW] }));
+    expect(body().querySelector('.loop-grip')).toBeNull();
+  });
+});
+
 describe('the runs under way', () => {
   const run = (state: LoopRun['state'], sent = 1): LoopRun => ({ loop: 'Review', steps: REVIEW.steps, sent, state, sentAt: '' });
 
