@@ -40,6 +40,8 @@
   --ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
   --mono: 'SF Mono', ui-monospace, Menlo, monospace;
   --radius: 6px;
+  /* Around every page (Settings, Loops, New workspace, the picker) and under its top bar: the gap between two cards. */
+  --page-pad: 12px;
 }
 
 /* Light palette. Every color the panel uses is a variable, so this is the whole difference. */
@@ -223,7 +225,7 @@ code {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 16px 20px 20px;
+  padding: var(--page-pad);
 }
 
 /* The page's title, in its bar beside Back. */
@@ -238,7 +240,7 @@ code {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 16px;
+  margin-bottom: var(--page-pad);
 }
 
 /* The buttons in the top bar of every view (Back, ticket, GitHub, refresh) and the change-repo button. */

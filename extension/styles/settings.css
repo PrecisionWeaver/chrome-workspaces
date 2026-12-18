@@ -1077,7 +1077,7 @@
   background: var(--good);
 }
 
-/* The config editor, which replaces the cards while it is open. */
+/* The config editor, which replaces the cards while it is open; the view around it gives the padding. */
 
 .config-editor {
   display: flex;
@@ -1085,7 +1085,6 @@
   flex-direction: column;
   gap: 16px;
   min-height: 0;
-  padding: 16px 20px 24px;
   overflow-y: auto;
 }
 
