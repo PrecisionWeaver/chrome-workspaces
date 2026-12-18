@@ -32,6 +32,15 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
   let commands: SlashCommand[] = [];
   let commandsFor: string | null = null;
   let pickerQuery = '';
+  // A key for each step that follows it when it moves, so a redraw can slide it from its old place to its new.
+  const stepKeys = new WeakMap<object, number>();
+  let nextStepKey = 0;
+  const stepKey = (step: object): number => {
+    const known = stepKeys.get(step);
+    if (known !== undefined) return known;
+    stepKeys.set(step, nextStepKey);
+    return nextStepKey++;
+  };
 
   /** Asks for the commands of the loop's folder once per folder; the reply redraws the form. */
   function requestCommands(cwd: string): void {
@@ -156,7 +165,7 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
       );
       const move = (to: number) => {
         draft.steps.splice(to, 0, ...draft.steps.splice(index, 1));
-        ctx.render();
+        ctx.render(true);
       };
       const up = button('↑', () => move(index - 1), 'settings-btn icon-btn-text');
       up.title = 'Move up';
@@ -166,7 +175,7 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
       down.disabled = index === draft.steps.length - 1;
       const remove = button('Remove', () => {
         draft.steps.splice(index, 1);
-        ctx.render();
+        ctx.render(true);
       });
       remove.disabled = draft.steps.length === 1;
       tools.append(up, down, remove);
@@ -174,6 +183,7 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
     };
     draft.steps.forEach((step, index) => {
       const item = el('li', '', `loops-step ${state.stepsMode}`);
+      item.dataset.flip = `step:${stepKey(step)}`;
       if (state.stepsMode === 'advanced') {
         item.append(el('span', `Step ${index + 1}`, 'config-label'));
         const text = el('textarea', '', 'loops-step-text');
@@ -219,7 +229,7 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
       pickerQuery = '';
       if (custom) state.stepsMode = 'advanced';
       changed();
-      ctx.render();
+      ctx.render(true);
       if (custom) body.querySelector<HTMLTextAreaElement>('.loops-step:last-child textarea')?.focus();
     };
 
@@ -284,13 +294,14 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
     };
 
     const addStep = button('Add step', () => {
-      if (state.stepsMode === 'advanced') {
+      const adding = state.stepsMode === 'advanced';
+      if (adding) {
         draft.steps.push({ prompt: '', gate: false });
       } else {
         state.picker = true;
         pickerQuery = '';
       }
-      ctx.render();
+      ctx.render(adding);
     });
     addStep.disabled = draft.steps.length >= MAX_LOOP_STEPS;
     stepsField.append(

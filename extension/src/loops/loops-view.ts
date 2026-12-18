@@ -2,6 +2,7 @@ import type { ControlToClient } from '../../../shared/protocol/protocol';
 import { emptyDraft, entryFromDraft, type LoopDraft, type LoopsEdit } from '../../../shared/workspaces/loop-draft';
 import { $, createArming, wireBack } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
+import { enter, slide, sliding } from '../ui/motion';
 import { createLoopForm } from './loop-form';
 import { createLoopsList } from './loops-list';
 import type { LoopsContext, LoopsViewOptions, Mode } from './loops-parts';
@@ -94,7 +95,7 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     saving = true;
     moving = true;
     send({ type: 'moveLoop', name, before, version: edit.version });
-    render();
+    render(true);
   }
 
   const ctx: LoopsContext = {
@@ -108,29 +109,36 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     setMode(next) {
       mode = next;
       render();
+      enter(body);
     },
-    render: () => render(),
+    render: (moved) => render(moved),
     save,
     move,
   };
   const loopForm = createLoopForm(ctx);
   const list = createLoopsList(ctx, loopForm.open);
 
-  function render(): void {
+  /** Draws the page in view; `moved` slides what a change moved to its new place, and fades in what it added. */
+  function render(moved = false): void {
     // A redraw would drop the card being dragged; the drag's end draws the list again.
     if (!isOpen || (mode.kind === 'list' && list.dragging)) return;
     // New loop and Watcher belong to the list; a form has its own Save and Cancel.
     newButton.hidden = mode.kind !== 'list';
     newWatcherButton.hidden = mode.kind !== 'list';
-    const scroll = body.scrollTop;
-    // The poll, arming and the folder's commands all redraw; focus (and a field's caret) stays where it was.
-    keepFocus(body, () => {
-      if (mode.kind === 'list') list.render();
-      else if (mode.kind === 'loop') loopForm.render(mode);
-      else renderWatcher(ctx, mode, (settings) => (pendingSettings = settings));
-      tagFocusable(body);
-    });
-    body.scrollTop = scroll;
+    const draw = () => {
+      const scroll = body.scrollTop;
+      // The poll, arming and the folder's commands all redraw; focus (and a field's caret) stays where it was.
+      keepFocus(body, () => {
+        if (mode.kind === 'list') list.render();
+        else if (mode.kind === 'loop') loopForm.render(mode);
+        else renderWatcher(ctx, mode, (settings) => (pendingSettings = settings));
+        tagFocusable(body);
+      });
+      body.scrollTop = scroll;
+    };
+    // A move's answer, the drag's end and the poll can all redraw mid-slide; each carries the slide on rather than cutting it.
+    if (moved || sliding()) slide(body, draw, { fresh: moved });
+    else draw();
   }
 
   function show(): void {

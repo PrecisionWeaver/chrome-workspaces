@@ -19,6 +19,9 @@ import { formatDuration } from '../ui/format';
 import { renderMarkdown } from '../ui/markdown-view';
 import type { LoopsContext } from './loops-parts';
 
+// How long a working run's pulse takes, as `loop-run-pulse` in loops.css.
+const PULSE_MS = 2400;
+
 /** The `cw seen` key a watcher's step uses, for its Forget button; null for a loop that is not a watcher. */
 export function seenKeyOf(loop: Loop): string | null {
   for (const step of loop.steps) {
@@ -106,6 +109,8 @@ export function createLoopsList(
     const list = el('ul', '', 'loop-runs');
     for (const [id, run] of live) {
       const row = el('li', '', `loop-run ${run.state}`);
+      // On the clock rather than from when the row was drawn, so a poll's redraw does not restart the pulse.
+      row.style.animationDelay = `-${Date.now() % PULSE_MS}ms`;
       const where = el('span', '', 'loop-run-text');
       where.append(el('strong', options.workspaceName(id) ?? id), document.createTextNode(`: ${describeRun(run)}`));
       row.append(
@@ -258,6 +263,7 @@ export function createLoopsList(
     const on = loop.enabled !== false;
     const card = el('article', '', on ? 'loop-card' : 'loop-card off');
     card.dataset.loop = loop.name;
+    card.dataset.flip = `loop:${loop.name}`;
     const head = el('div', '', 'loop-card-head');
     const toggle = checkbox('On', on, (checked) => ctx.save(loop.name, { ...draftFromLoop(loop), enabled: checked }));
     toggle.classList.add('loop-toggle');

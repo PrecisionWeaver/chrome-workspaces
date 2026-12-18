@@ -85,4 +85,20 @@ describe('the loop strip', () => {
     expect(el().hidden).toBe(true);
     expect(el().children).toHaveLength(0);
   });
+
+  it('marks the steps that have just moved on, for their animation, and none on a first draw or another workspace', () => {
+    const other = makeWorkspace({ id: 'ws-0000000b' });
+    runs[workspace.id] = run();
+    runs[other.id] = run({ sent: 3, state: 'gate' });
+    strip.render(workspace);
+    expect(el().querySelectorAll('.moved')).toHaveLength(0);
+    runs[workspace.id] = run({ sent: 3, state: 'gate' });
+    strip.render(workspace);
+    expect(chips()).toEqual(['done', 'done moved', 'current gate moved']);
+    runs[workspace.id] = run({ sent: 3, state: 'paused' });
+    strip.render(workspace);
+    expect(chips()).toEqual(['done', 'done', 'done gate moved']);
+    strip.render(other);
+    expect(el().querySelectorAll('.moved')).toHaveLength(0);
+  });
 });
