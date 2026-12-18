@@ -373,7 +373,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       });
       item.append(fold, name);
     } else item.append(name);
-    // Marks rest at the row's right edge and give way to the hover buttons: where a loop is, and the Chrome icon.
+    // Marks rest at the row's right edge and give way to the hover buttons: where a loop is, and the mode icon.
     const marks: HTMLElement[] = [];
     const run = options.state().loopRuns[ws.id];
     if (run) {
@@ -383,13 +383,16 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       step.setAttribute('aria-label', `Loop step ${runStep(run)} of ${run.steps.length}`);
       marks.push(step);
     }
-    // Only a workspace that picked Chrome tools wears a mark, the browser's; Code Mode shows in the context menu.
-    if (ws.codeMode === false) {
-      const mode = el('span', '', 'mode chrome');
-      mode.title = 'Chrome tools: Code Mode is off, so Claude in Chrome and computer use work here; right-click to switch.';
+    // A workspace that picked a mode wears its mark: the browser's for Chrome tools, a terminal's for Code Mode.
+    if (ws.codeMode === false || ws.codeMode === true) {
+      const chromeTools = ws.codeMode === false;
+      const mode = el('span', '', `mode ${chromeTools ? 'chrome' : 'code'}`);
+      mode.title = chromeTools
+        ? 'Chrome tools: Code Mode is off, so Claude in Chrome and computer use work here; right-click to switch.'
+        : 'Code Mode: Claude in Chrome and computer use are off here; right-click to switch.';
       mode.setAttribute('role', 'img');
-      mode.setAttribute('aria-label', 'Chrome tools');
-      mode.append(icon('chrome'));
+      mode.setAttribute('aria-label', chromeTools ? 'Chrome tools' : 'Code Mode');
+      mode.append(icon(chromeTools ? 'chrome' : 'terminal'));
       marks.push(mode);
     }
     if (marks.length) {
