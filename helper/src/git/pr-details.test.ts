@@ -21,7 +21,7 @@ const GH = {
     { author: { login: 'drew' }, state: 'CHANGES_REQUESTED', submittedAt: '2026-10-07T22:20:00Z', body: 'fix' },
   ],
   reviewRequests: [
-    { __typename: 'User', login: 'PrecisionWeaver' },
+    { __typename: 'User', login: 'octocat' },
     { __typename: 'Team', name: 'Platform', slug: 'platform' },
   ],
   statusCheckRollup: [
@@ -66,7 +66,7 @@ describe('parsePrDetails', () => {
         { login: 'JB-PEC', state: 'APPROVED', at: '2026-10-07T22:13:31Z' },
         { login: 'drew', state: 'CHANGES_REQUESTED', at: '2026-10-07T22:20:00Z' },
       ],
-      requested: ['PrecisionWeaver', 'Platform'],
+      requested: ['octocat', 'Platform'],
       checks: { passed: 2, failed: 2, pending: 2, failing: ['Pest (3)', 'codecov'] },
       body: GH.body,
       labels: ['backend', 'needs-qa'],

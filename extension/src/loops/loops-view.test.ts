@@ -77,7 +77,7 @@ beforeEach(() => {
     send: (message) => (sent.push(message), true),
     onToggle: vi.fn(),
     runs: () => runs,
-    workspaceName: (id) => (id === 'ws-1' ? 'pec-platform#4260' : null),
+    workspaceName: (id) => (id === 'ws-1' ? 'app#42' : null),
     workspaces: () => workspaces,
     statusOf: (id) => (id === 'ws-9' ? 'needs input' : 'idle'),
     open: (id) => void opened.push(id),
@@ -386,7 +386,7 @@ describe('the runs under way', () => {
     view.setRuns();
     const rows = [...card('Review').querySelectorAll('.loop-run')];
     expect(rows.map((row) => row.querySelector('.loop-run-text > div')?.textContent)).toEqual([
-      'pec-platform#4260: Step 1 of 2 is with Claude',
+      'app#42: Step 1 of 2 is with Claude',
       expect.stringMatching(/^ws-2: /),
     ]);
     // Each run's steps as the strip shows them; a step that has just moved on is marked for its animation.
@@ -411,14 +411,14 @@ describe('the runs under way', () => {
     workspaces = [
       makeWorkspace({ id: 'ws-8', name: 'reviews' }),
       makeWorkspace({ id: 'ws-9', name: 'acme/app#12', loop: 'review' }),
-      makeWorkspace({ id: 'ws-1', name: 'pec-platform#4260', loop: 'Review' }),
+      makeWorkspace({ id: 'ws-1', name: 'app#42', loop: 'Review' }),
       makeWorkspace({ id: 'ws-7', name: 'acme/api#3' }),
     ];
     runs = { 'ws-1': run('gate', 2) };
     open();
     const rows = [...card('Review').querySelectorAll('.loop-run')];
     expect(rows.map((row) => row.querySelector('.loop-run-text')?.textContent)).toEqual([
-      expect.stringMatching(/^pec-platform#4260: /),
+      expect.stringMatching(/^app#42: /),
       'reviews: no run under way, idle',
       'acme/app#12: no run under way, needs input',
     ]);
@@ -449,7 +449,7 @@ describe('past runs', () => {
   const record = (over: Partial<LoopRunRecord> = {}): LoopRunRecord => ({
     loop: 'Review',
     workspaceId: 'ws-1',
-    workspace: 'pec-platform#4260',
+    workspace: 'app#42',
     sessionId: SESSION_NEW,
     startedAt: '2026-12-10T15:00:00.000Z',
     endedAt: '2026-12-10T15:00:21.000Z',
@@ -501,7 +501,7 @@ describe('past runs', () => {
   });
 
   it('opens the newest run in a workspace as it is, and resumes an older one, but not while a run is under way there', () => {
-    workspaces = [makeWorkspace({ id: 'ws-1', name: 'pec-platform#4260' })];
+    workspaces = [makeWorkspace({ id: 'ws-1', name: 'app#42' })];
     open(edit({ history: { review: [record(), record({ sessionId: SESSION_OLD }), record({ workspaceId: 'ws-gone' })] } }));
     click('Open', rows()[0]);
     expect(opened).toEqual(['ws-1']);
