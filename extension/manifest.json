@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Chrome Workspaces",
+  "name": "Ultron",
   "version": "0.53.0",
   "description": "A terminal per Chrome window, in the side panel.",
   "icons": {
@@ -18,7 +18,7 @@
     "default_path": "panel.html"
   },
   "action": {
-    "default_title": "Chrome Workspaces",
+    "default_title": "Ultron",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"

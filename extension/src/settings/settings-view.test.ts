@@ -1358,7 +1358,7 @@ describe('download', () => {
     };
     view.download('{"a":1}');
     HTMLAnchorElement.prototype.click = click;
-    expect(clicked).toEqual([{ download: 'chrome-workspaces-2026-03-10.json', href: 'blob:abc' }]);
+    expect(clicked).toEqual([{ download: 'ultron-2026-03-10.json', href: 'blob:abc' }]);
     expect(revoke).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1000);
     expect(revoke).toHaveBeenCalledWith('blob:abc');
