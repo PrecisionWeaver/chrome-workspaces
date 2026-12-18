@@ -520,6 +520,13 @@ body.collapsed #new .label {
   outline: none;
 }
 
+/* One-line boxes match the height of dropdowns and buttons. */
+#picker-name,
+#create-name,
+#create-filter {
+  padding: 4px 8px;
+}
+
 #picker-name:focus,
 #create-name:focus,
 #create-filter:focus,
