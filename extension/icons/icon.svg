@@ -1,10 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- Berth: the terminal's prompt pulling into a dock. -->
-  <rect x="8" y="8" width="112" height="112" rx="26" fill="#2b2f36"/>
-  <!-- dock -->
-  <path d="M46 34 H94 V94 H46" fill="none" stroke="#e8edf5" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- prompt caret -->
-  <path d="M56 50 L74 64 L56 78" fill="none" stroke="#5fd38d" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- wake -->
-  <path d="M22 54 H32 M18 74 H32" stroke="#4c8bf5" stroke-width="6" stroke-linecap="round"/>
+  <!-- Berth: a b drawn as a stem and the terminal's prompt caret, folded like a ribbon. -->
+  <defs>
+    <linearGradient id="stem" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a3c8ff"/><stop offset=".45" stop-color="#3b78ec"/><stop offset="1" stop-color="#163c9a"/></linearGradient>
+    <linearGradient id="stemShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+    <linearGradient id="top" gradientUnits="userSpaceOnUse" x1="40" y1="52" x2="110" y2="82"><stop offset="0" stop-color="#0b5530"/><stop offset="1" stop-color="#3cbf74"/></linearGradient>
+    <linearGradient id="bottom" gradientUnits="userSpaceOnUse" x1="40" y1="112" x2="110" y2="82"><stop offset="0" stop-color="#b4f5cf"/><stop offset="1" stop-color="#28a961"/></linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="46" y1="0" x2="80" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".7"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+    <linearGradient id="tip" gradientUnits="userSpaceOnUse" x1="112" y1="82" x2="80" y2="68"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+    <filter id="lift" filterUnits="userSpaceOnUse" x="-40" y="-40" width="208" height="208"><feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#000" flood-opacity=".45"/></filter>
+    <filter id="ground" filterUnits="userSpaceOnUse" x="-40" y="-40" width="208" height="208"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000" flood-opacity=".28"/></filter>
+  </defs>
+  <g transform="translate(64 62) scale(.86) translate(-64 -64)">
+    <g filter="url(#ground)">
+      <!-- the caret's top arm, tucked behind the stem and darkened at the fold and where the bottom arm crosses it -->
+      <path d="M34 52 L108 82" stroke="url(#top)" stroke-width="24" stroke-linecap="round"/>
+      <path d="M34 52 L108 82" stroke="url(#fold)" stroke-width="24" stroke-linecap="round"/>
+      <path d="M34 52 L108 82" stroke="url(#tip)" stroke-width="24" stroke-linecap="round"/>
+      <!-- stem -->
+      <g filter="url(#lift)">
+        <rect x="20" y="8" width="28" height="112" rx="9" fill="url(#stem)"/>
+        <rect x="20" y="8" width="28" height="112" rx="9" fill="url(#stemShade)"/>
+      </g>
+      <!-- the caret's bottom arm, in front of the stem -->
+      <path d="M34 112 L108 82" stroke="url(#bottom)" stroke-width="24" stroke-linecap="round" filter="url(#lift)"/>
+    </g>
+  </g>
 </svg>
