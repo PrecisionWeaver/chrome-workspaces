@@ -373,7 +373,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       });
       item.append(fold, name);
     } else item.append(name);
-    // Marks rest at the row's right edge and give way to the hover buttons: where a loop is, and the mode icon.
+    // Marks rest at the row's right edge and give way to the hover buttons: where a loop is (or the loop that made it), and the mode icon.
     const marks: HTMLElement[] = [];
     const run = options.state().loopRuns[ws.id];
     if (run) {
@@ -382,6 +382,14 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       step.title = `Loop "${run.loop}": ${describeRun(run)}`;
       step.setAttribute('aria-label', `Loop step ${runStep(run)} of ${run.steps.length}`);
       marks.push(step);
+    } else if (ws.loop) {
+      // Between runs, a workspace a loop made wears the loop's icon; while one runs, its step tag says as much.
+      const made = el('span', '', 'mode loop');
+      made.title = `Made by the loop "${ws.loop}"; its card in the Loops view lists it.`;
+      made.setAttribute('role', 'img');
+      made.setAttribute('aria-label', `Loop ${ws.loop}`);
+      made.append(icon('repeat'));
+      marks.push(made);
     }
     // A workspace that picked a mode wears its mark: the browser's for Chrome tools, a terminal's for Code Mode.
     if (ws.codeMode === false || ws.codeMode === true) {
