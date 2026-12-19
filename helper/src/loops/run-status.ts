@@ -49,6 +49,8 @@ export function createRunStatus({ session, run, workspaceIds }: RunStatusOptions
         if ((current?.claudeSessionId ?? null) === restarting.get(id)) return null;
         restarting.delete(id);
       }
+      // claude's idle nudge, a minute after a turn ends, asks nothing: a run resumed or checked after it can go on.
+      if (current?.status === 'needs_input' && current.waiting?.type === 'idle_prompt') return 'idle';
       return current?.status ?? null;
     },
     loopWait,
