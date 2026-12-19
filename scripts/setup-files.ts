@@ -18,7 +18,7 @@ export function hostWrapperScript(repo: string, node: string): string {
 export function hostManifestJson(wrapper: string, extensionId: string): string {
   const manifest = {
     name: NATIVE_HOST_NAME,
-    description: 'Ultron token bridge',
+    description: 'Chrome Workspaces token bridge',
     path: wrapper,
     type: 'stdio',
     allowed_origins: [`chrome-extension://${extensionId}/`],

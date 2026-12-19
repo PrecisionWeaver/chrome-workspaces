@@ -33,7 +33,7 @@ describe('hostManifestJson', () => {
   it('names the wrapper and allows only this extension', () => {
     expect(JSON.parse(hostManifestJson('/Users/me/.chrome-workspaces/native-host.sh', 'abcdefghijklmnopabcdefghijklmnop'))).toEqual({
       name: NATIVE_HOST_NAME,
-      description: 'Ultron token bridge',
+      description: 'Chrome Workspaces token bridge',
       path: '/Users/me/.chrome-workspaces/native-host.sh',
       type: 'stdio',
       allowed_origins: ['chrome-extension://abcdefghijklmnopabcdefghijklmnop/'],

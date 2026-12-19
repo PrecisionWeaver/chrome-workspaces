@@ -1,6 +1,6 @@
 # Privacy
 
-Ultron runs on your Mac and has no server of its own. It sends nothing anywhere except as listed here.
+Chrome Workspaces runs on your Mac and has no server of its own. It sends nothing anywhere except as listed here.
 
 ## What leaves your machine
 

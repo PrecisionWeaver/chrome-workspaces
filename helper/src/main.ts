@@ -449,7 +449,7 @@ const server = await startServer({
   onUnknownSession: (id) => startSession(id, sessionDeps()),
 });
 
-console.log(`ultron helper on ${HOST}:${server.port} for extension ${config.extensionId}`);
+console.log(`chrome-workspaces helper on ${HOST}:${server.port} for extension ${config.extensionId}`);
 // Once the server is up, since a run it starts may be attached to at once.
 scheduler.start();
 inboxTrigger.start();
