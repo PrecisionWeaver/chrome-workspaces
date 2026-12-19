@@ -14,7 +14,8 @@ import {
   stepPlaces,
   wantsPullRequest,
 } from '../../../shared/workspaces/loops';
-import { confirmButton, el, icon } from '../ui/dom';
+import { confirmButton, el } from '../ui/dom';
+import { isTextField } from '../ui/focus';
 import { button, checkbox } from '../ui/form';
 import { formatDuration } from '../ui/format';
 import { renderMarkdown } from '../ui/markdown-view';
@@ -223,7 +224,7 @@ export function createLoopsList(
     return details;
   }
 
-  // The loop whose card is being dragged by its grip.
+  // The loop whose card is being dragged by its header.
   let dragged: string | null = null;
 
   /** The loop after `name` in the file, `skip` left out; null when it is last. */
@@ -233,16 +234,20 @@ export function createLoopsList(
   }
 
   /**
-   * Drag to reorder, by the grip only, so the card's text can still be selected: it is dropped before or after another
-   * card by which half it is over. The arrow keys on the grip move it one place, for the keyboard.
+   * Drag to reorder, by the header only and not its switch, so the card's text can still be selected: it is dropped
+   * before or after another card by which half it is over, as a section of the list is. `Alt+↑` and `Alt+↓` with focus
+   * in the card move it one place, for the keyboard.
    */
-  function attachDrag(card: HTMLElement, grip: HTMLButtonElement, name: string): void {
+  function attachDrag(card: HTMLElement, head: HTMLElement, name: string): void {
     const clear = () => card.classList.remove('drop-before', 'drop-after');
+    head.title = 'Drag to move this loop; Alt+↑ or Alt+↓ moves it from the keyboard';
     // Not while a change waits for its answer: the move would be made against the file as it was.
-    grip.addEventListener('pointerdown', () => (card.draggable = !ctx.saving()));
-    grip.addEventListener('pointerup', () => (card.draggable = false));
-    grip.addEventListener('keydown', (event) => {
-      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    head.addEventListener('pointerdown', (event) => {
+      card.draggable = !ctx.saving() && !(event.target as Element).closest('button, input, label, a, select, textarea');
+    });
+    head.addEventListener('pointerup', () => (card.draggable = false));
+    card.addEventListener('keydown', (event) => {
+      if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || isTextField(event.target)) return;
       event.preventDefault();
       const names = ctx.names();
       const at = names.indexOf(name);
@@ -298,15 +303,7 @@ export function createLoopsList(
     toggle.title = on ? 'Turn off: its schedule and cw trigger stop starting it; Run now still works' : 'Turn on: its schedule and cw trigger start it again';
     (toggle.querySelector('input') as HTMLInputElement).disabled = ctx.saving();
     head.append(el('h3', loop.name), el('span', loopOutline(loop), 'loop-outline'), toggle);
-    if (current.loops.length > 1) {
-      const grip = el('button', '', 'loop-grip');
-      grip.type = 'button';
-      grip.append(icon('grip'));
-      grip.setAttribute('aria-label', `Move ${loop.name}`);
-      grip.title = 'Drag to reorder, or use the arrow keys';
-      head.prepend(grip);
-      attachDrag(card, grip, loop.name);
-    }
+    if (current.loops.length > 1) attachDrag(card, head, loop.name);
     const facts = el('ul', '', 'loop-facts');
     facts.append(
       el(

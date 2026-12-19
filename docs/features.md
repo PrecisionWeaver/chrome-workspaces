@@ -58,7 +58,7 @@ Every loop in the file, as a card: its steps (a gate marked **waits for you**), 
 - **Delete** asks for a second press.
 - **Forget handled posts**, on a Teams watcher, has it act again on posts it has already handled.
 
-With more than one loop, drag a card by the grip before its name to put it in another place, or focus the grip and press `↑` or `↓`. The order is the file's, so the palette and New workspace list loops in it too. The cards slide to their new places, as a form's steps do when moved, added or removed; switching between the list and a form fades the page in. With **Reduce motion** on in macOS, none of this moves. A move works while the list is filtered, and is refused, as a save is, if the file was edited by hand since the view read it.
+With more than one loop, drag a card by its header (its name) to put it in another place, as the list's sections move, or press `Alt+↑` or `Alt+↓` with focus in the card. The order is the file's, so the palette and New workspace list loops in it too. The cards slide to their new places, as a form's steps do when moved, added or removed; switching between the list and a form fades the page in. With **Reduce motion** on in macOS, none of this moves. A move works while the list is filtered, and is refused, as a save is, if the file was edited by hand since the view read it.
 
 **New loop** in the view's top bar opens an empty form. Loops waiting for a free slot are listed above the cards, each with **Cancel**. **Watcher**, beside **New loop**, sets up a Teams watcher from a form: the chat or channel and a link to a message in it, rules (_if a post_ … _start_ a loop, or start it _once for each PR it links_), how often it checks and its folder. It writes the watcher's loop and, unless you untick it, the folder's `.claude/settings.json` allowing exactly the search, its `cw seen` key and the loops its rules name; the form shows both before you save. The watcher is an ordinary loop after that, edited like any other.
 
@@ -208,6 +208,8 @@ A workspace that a `cw trigger` in another workspace's terminal made (a review a
 ## Reorder
 
 Drag workspaces in the list; the shortcuts follow that order. Workspaces that share a window as tab groups stay in step with the tab strip both ways: reorder the list and the groups move, drag a group in the strip and the list follows. Rows slide to a new order and a new workspace fades in, except while the filter box is in use or macOS **Reduce motion** is on.
+
+The sections below the list (**Activity**, **Source control**, **Files** and **Review requests**) can be put in another order too: drag one by its header and drop it above or below another, or press `Alt+↑` or `Alt+↓` with focus in a section (outside a text box), as loop cards move in the Loops view. The order is remembered; a section slides to its new place unless **Reduce motion** is on.
 
 ## Attention
 

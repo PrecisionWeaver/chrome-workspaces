@@ -312,11 +312,14 @@ describe('turning a loop on and off', () => {
 describe('reordering the list', () => {
   const SHIP: Loop = { name: 'Ship', steps: [{ prompt: 'ship it', gate: false }] };
   const order = () => [...body().querySelectorAll<HTMLElement>('.loop-card')].map((node) => node.dataset.loop);
-  const grip = (name: string) => card(name).querySelector('.loop-grip') as HTMLButtonElement;
+  const head = (name: string) => card(name).querySelector('.loop-card-head h3') as HTMLElement;
+  const altKey = (target: HTMLElement, key: string) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }));
+  const runNow = (name: string) => [...card(name).querySelectorAll('button')].find((node) => node.textContent === 'Run now') as HTMLButtonElement;
   const drag = (type: string, target: HTMLElement, clientY = 0) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientY }));
   const dragOnto = (from: string, onto: string, after: boolean) => {
     const source = card(from);
-    grip(from).dispatchEvent(new Event('pointerdown'));
+    head(from).dispatchEvent(new Event('pointerdown', { bubbles: true }));
     drag('dragstart', source);
     // happy-dom lays nothing out, so a card's middle is at 0: below it is its lower half.
     drag('dragover', card(onto), after ? 10 : -10);
@@ -324,7 +327,7 @@ describe('reordering the list', () => {
     drag('dragend', source);
   };
 
-  it('moves a card by its grip to before or after another, showing the new order at once', () => {
+  it('moves a card by its header to before or after another, showing the new order at once', () => {
     open(edit({ loops: [REVIEW, DEPLOY, SHIP] }));
     dragOnto('Ship', 'Review', false);
     expect(sent.at(-1)).toEqual({ type: 'moveLoop', name: 'Ship', before: 'Review', version: 'v1' });
@@ -336,20 +339,37 @@ describe('reordering the list', () => {
     expect(order()).toEqual(['Review', 'Deploy check', 'Ship']);
   });
 
-  it('moves with the arrow keys on the grip, and keeps focus on it', () => {
+  it('moves with Alt and the arrow keys from anywhere in the card, and keeps focus where it was', () => {
     open(edit({ loops: [REVIEW, DEPLOY, SHIP] }));
-    grip('Review').focus();
-    grip('Review').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    runNow('Review').focus();
+    altKey(runNow('Review'), 'ArrowDown');
     expect(sent.at(-1)).toEqual({ type: 'moveLoop', name: 'Review', before: 'Ship', version: 'v1' });
     expect(order()).toEqual(['Deploy check', 'Review', 'Ship']);
-    expect(document.activeElement).toBe(grip('Review'));
+    expect(document.activeElement).toBe(runNow('Review'));
     // One move at a time: another waits for the answer.
     const before = sent.length;
-    grip('Review').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    altKey(runNow('Review'), 'ArrowDown');
     expect(sent.length).toBe(before);
     view.setResult({ type: 'loopsResult', ok: true, message: 'Moved "Review".' });
-    grip('Review').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    altKey(runNow('Review'), 'ArrowUp');
     expect(sent.at(-1)).toEqual({ type: 'moveLoop', name: 'Review', before: 'Deploy check', version: 'v1' });
+  });
+
+  it('leaves the arrow keys alone without Alt', () => {
+    open(edit({ loops: [REVIEW, DEPLOY] }));
+    const before = sent.length;
+    runNow('Review').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(sent.length).toBe(before);
+  });
+
+  it('does not start a drag from the On switch, so it still clicks', () => {
+    open(edit({ loops: [REVIEW, DEPLOY] }));
+    card('Review')
+      .querySelector('.loop-toggle input')!
+      .dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(card('Review').draggable).toBe(false);
+    head('Review').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(card('Review').draggable).toBe(true);
   });
 
   it('says nothing when a move works, and why when it does not, then shows the file as it is', () => {
@@ -369,7 +389,7 @@ describe('reordering the list', () => {
     open(edit({ loops: [REVIEW, DEPLOY] }));
     drag('dragstart', card('Review'));
     expect(card('Review').classList.contains('dragging')).toBe(false);
-    grip('Review').dispatchEvent(new Event('pointerdown'));
+    head('Review').dispatchEvent(new Event('pointerdown', { bubbles: true }));
     const dragging = card('Review');
     drag('dragstart', dragging);
     view.setEdit({ type: 'loopsEdit', edit: edit({ loops: [REVIEW, DEPLOY, SHIP] }), error: null });
@@ -378,9 +398,11 @@ describe('reordering the list', () => {
     expect(order()).toEqual(['Review', 'Deploy check', 'Ship']);
   });
 
-  it('has no grip with one loop', () => {
+  it('does not offer a drag with one loop', () => {
     open(edit({ loops: [REVIEW] }));
-    expect(body().querySelector('.loop-grip')).toBeNull();
+    head('Review').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(card('Review').draggable).toBeFalsy();
+    expect(card('Review').querySelector<HTMLElement>('.loop-card-head')!.title).toBe('');
   });
 });
 
