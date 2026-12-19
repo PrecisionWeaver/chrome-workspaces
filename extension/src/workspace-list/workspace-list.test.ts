@@ -350,6 +350,24 @@ describe('the context menu', () => {
     expect(rows()[0]!.querySelector('.marks')).toBeNull();
   });
 
+  it('marks a row a loop made with the loop icon between runs, and leaves it to the step tag while one runs', async () => {
+    await build();
+    state([ws('a', { loop: 'PR review', codeMode: true }), ws('b')]);
+    const made = rows()[0]!.querySelector('.mode.loop')!;
+    expect(made.querySelector('use')?.getAttribute('href')).toBe('#i-repeat');
+    expect(made.getAttribute('aria-label')).toBe('Loop PR review');
+    expect([...rows()[0]!.querySelector('.marks')!.children].map((mark) => mark.className)).toEqual(['mode loop', 'mode code']);
+    expect(rows()[1]!.querySelector('.marks')).toBeNull();
+
+    data = {
+      ...data,
+      loopRuns: { a: { loop: 'PR review', steps: [{ prompt: 'review', gate: false }], sent: 1, state: 'running', sentAt: '2026-01-01T00:00:00.000Z' } },
+    };
+    list.render();
+    expect(rows()[0]!.querySelector('.mode.loop')).toBeNull();
+    expect(rows()[0]!.querySelector('.loop-tag')!.textContent).toBe('1/1');
+  });
+
   it('nests what a workspace started under it, unnumbered, and folds them away, remembering it', async () => {
     await build();
     state([ws('w'), ws('a'), ws('r1', { parent: 'w' }), ws('r2', { parent: 'w' })]);
