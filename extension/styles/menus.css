@@ -86,7 +86,8 @@
 }
 
 /*
- * Marks on a workspace row: the step its loop is on, and the icon of the mode a workspace picked (Chrome or terminal). They
+ * Marks on a workspace row: the step its loop is on (or, between runs, the icon of the loop that made it), and the icon of
+ * the mode a workspace picked (Chrome or terminal). They
  * rest at the row's right edge, in the space the pop-out and archive buttons keep for themselves, and give way to them
  * when they show.
  */
