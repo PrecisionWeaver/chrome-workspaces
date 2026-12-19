@@ -1,3 +1,4 @@
+import { isTextField } from './focus';
 import { slide } from './motion';
 
 export const SECTIONS = ['activity', 'git', 'files', 'reviews'] as const;
@@ -12,7 +13,7 @@ export function sectionOrder(saved: unknown): Section[] {
 /**
  * Lets the Activity, Source control, Files and Review requests sections be put in another order by dragging a header
  * onto another section: it is dropped before or after it by which half it is over. `Alt+↑` and `Alt+↓` with focus in a
- * header move its section one place, for the keyboard. The order is kept in `chrome.storage.local`.
+ * section, outside a text box, move it one place, for the keyboard. The order is kept in `chrome.storage.local`.
  */
 export function makeSectionsReorderable(): void {
   const node = (name: Section) => document.getElementById(name) as HTMLElement;
@@ -52,8 +53,8 @@ export function makeSectionsReorderable(): void {
       section.draggable = !(event.target as Element).closest('button, input, a, select, textarea');
     });
     head.addEventListener('pointerup', () => (section.draggable = false));
-    head.addEventListener('keydown', (event) => {
-      if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    section.addEventListener('keydown', (event) => {
+      if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || isTextField(event.target)) return;
       event.preventDefault();
       move(name, order.indexOf(name) + (event.key === 'ArrowUp' ? -1 : 1));
       (event.target as HTMLElement).focus();

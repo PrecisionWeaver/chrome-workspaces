@@ -151,6 +151,13 @@ describe('the keyboard', () => {
     expect(fake.storage.local.sectionOrder).toEqual(['activity', 'git', 'reviews', 'files']);
   });
 
+  it('works from anywhere in the section but a text box, where Alt and an arrow move the caret', () => {
+    section('files')
+      .querySelector('input')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
+    expect(sectionsInOrder()).toEqual(['activity', 'git', 'files', 'reviews']);
+  });
+
   it('leaves the arrow keys alone without Alt', () => {
     section('files')
       .querySelector('button')!

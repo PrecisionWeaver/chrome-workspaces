@@ -17,5 +17,6 @@ export function keepFocus(root: HTMLElement, redraw: () => void): void {
   if (caret && isTextField(next) && caret[0] !== null && caret[1] !== null) next.setSelectionRange(caret[0], caret[1]);
 }
 
-const isTextField = (node: unknown): node is HTMLInputElement | HTMLTextAreaElement =>
+/** Whether `node` is a box text is typed in, where Alt with an arrow already moves the caret. */
+export const isTextField = (node: unknown): node is HTMLInputElement | HTMLTextAreaElement =>
   node instanceof HTMLTextAreaElement || (node instanceof HTMLInputElement && ['text', 'search', 'url', ''].includes(node.type));

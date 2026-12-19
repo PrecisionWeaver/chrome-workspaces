@@ -651,23 +651,6 @@
   margin-left: auto;
 }
 
-/* The handle a card is dragged by, before its name; the arrow keys move it too. */
-.loop-grip {
-  align-self: center;
-  display: inline-flex;
-  margin: 0 -4px 0 -6px;
-  padding: 2px 0;
-  background: none;
-  border: 0;
-  border-radius: 4px;
-  color: var(--faint);
-  cursor: grab;
-}
-
-.loop-grip:hover {
-  color: var(--muted);
-}
-
 .loop-card {
   position: relative;
 }
