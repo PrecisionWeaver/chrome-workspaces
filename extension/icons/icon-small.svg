@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <!-- Simplified icon.svg for 16/32px: no title-bar dots or text lines, which blur at this size. -->
-  <rect x="0.5" y="1.5" width="15" height="13" rx="2.5" fill="#2b2f36"/>
-  <rect x="8.5" y="3.5" width="5.5" height="9" rx="1" fill="#e8edf5"/>
-  <path d="M2.8 5.2 L5.2 7.5 L2.8 9.8" fill="none" stroke="#5fd38d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Simplified icon.svg for 16/32px: no wake, which blurs at this size, and heavier strokes. -->
+  <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="#2b2f36"/>
+  <path d="M5.5 3.75 H12.25 V12.25 H5.5" fill="none" stroke="#e8edf5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M6.25 5.75 L8.5 8 L6.25 10.25" fill="none" stroke="#5fd38d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

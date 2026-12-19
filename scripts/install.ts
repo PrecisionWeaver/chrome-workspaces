@@ -16,6 +16,6 @@ console.log(`
 Now in Chrome:
   1. chrome://settings/appearance → Side panel position → Left
   2. chrome://extensions → Developer mode → Load unpacked → ${resolve(repo, 'extension', 'dist')}
-  3. Click the Ultron toolbar icon
+  3. Click the Berth toolbar icon
 
 If anything looks wrong, run npm run doctor.`);

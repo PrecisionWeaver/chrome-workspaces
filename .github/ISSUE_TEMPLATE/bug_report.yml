@@ -19,7 +19,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Ultron version
+      label: Berth version
       description: Shown in Settings in the panel, or `version` in package.json.
       placeholder: v0.28.0
     validations:
