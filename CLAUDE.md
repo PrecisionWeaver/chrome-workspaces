@@ -1,4 +1,4 @@
-# Ultron
+# Chrome Workspaces
 
 A Chrome side-panel extension and a local Node helper that pair each Chrome window or tab group with a `claude` terminal. macOS only.
 
