@@ -1,7 +1,7 @@
 # Chrome Workspaces
 
-[![ci](https://github.com/PrecisionWeaver/ultron/actions/workflows/ci.yml/badge.svg)](https://github.com/PrecisionWeaver/ultron/actions/workflows/ci.yml)
-[![Dependabot Updates](https://github.com/PrecisionWeaver/ultron/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/PrecisionWeaver/ultron/actions/workflows/dependabot/dependabot-updates)
+[![ci](https://github.com/PrecisionWeaver/chrome-workspaces/actions/workflows/ci.yml/badge.svg)](https://github.com/PrecisionWeaver/chrome-workspaces/actions/workflows/ci.yml)
+[![Dependabot Updates](https://github.com/PrecisionWeaver/chrome-workspaces/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/PrecisionWeaver/chrome-workspaces/actions/workflows/dependabot/dependabot-updates)
 
 A Claude terminal for every Chrome window or tab group, docked in Chrome's side panel, with the repository's files, source control, pull-request review and scheduled loops built in.
 
@@ -27,8 +27,8 @@ All of it is in [docs/features.md](docs/features.md).
 Requires macOS, Google Chrome, Node 24+ and Claude Code. `gh` is optional, for review requests.
 
 ```bash
-git clone https://github.com/PrecisionWeaver/ultron.git
-cd ultron
+git clone https://github.com/PrecisionWeaver/chrome-workspaces.git
+cd chrome-workspaces
 npm install
 npm run install-app -- --default-cwd ~/code --repo-root ~/code
 ```
