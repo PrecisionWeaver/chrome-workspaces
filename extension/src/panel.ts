@@ -36,6 +36,7 @@ import { followTabZoom } from './terminal/zoom';
 import { $, installHoverTips, isShortcut } from './ui/dom';
 import { collapsible } from './ui/collapsible';
 import { createPalette } from './ui/palette';
+import { makeSectionsReorderable } from './ui/section-order';
 import { makeSectionsResizable } from './ui/sections';
 import { toast } from './ui/toast';
 import { createListResizer } from './workspace-list/list-resizer';
@@ -412,6 +413,7 @@ onFocusCommand(
 );
 
 makeSectionsResizable(session.fit);
+makeSectionsReorderable();
 
 void chrome.windows.getCurrent().then((win) => {
   state.windowId = win.id;

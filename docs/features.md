@@ -209,6 +209,8 @@ A workspace that a `cw trigger` in another workspace's terminal made (a review a
 
 Drag workspaces in the list; the shortcuts follow that order. Workspaces that share a window as tab groups stay in step with the tab strip both ways: reorder the list and the groups move, drag a group in the strip and the list follows. Rows slide to a new order and a new workspace fades in, except while the filter box is in use or macOS **Reduce motion** is on.
 
+The sections below the list (**Activity**, **Source control**, **Files** and **Review requests**) can be put in another order too: drag one by its header and drop it above or below another, or press `Alt+↑` or `Alt+↓` with focus on a header's buttons. The order is remembered; a section slides to its new place unless **Reduce motion** is on.
+
 ## Attention
 
 The toolbar icon shows how many workspaces are waiting for input, and the list header says so too. Turn on **Desktop notifications** in Settings to be told when one starts waiting or finishes; clicking the notification switches to it. **Notify at loop gates** alone tells you only when a [loop](#loops) stops at a gate for you to press Enter, not about every step that finishes or every run of a watcher. A permission prompt raised by a subagent clears when that subagent carries on, not only when Claude itself does. The notification says whether Claude wants your permission (and for what) or an answer, in Claude's own words; the workspace's tooltip and Source control's chip say the same, and `permission` or `question` in the filter box finds the workspaces waiting on one.
