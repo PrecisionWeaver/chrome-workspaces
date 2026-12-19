@@ -2,7 +2,8 @@ import { errorMessage } from '../../../shared/protocol/errors';
 import { getHelper, isHostMissing, startHelper } from '../app/helper-client';
 import { $, el } from '../ui/dom';
 
-export const INSTALL_COMMAND = 'git clone https://github.com/PrecisionWeaver/chrome-workspaces.git && cd chrome-workspaces && npm install && npm run install-app';
+export const INSTALL_COMMAND =
+  'git clone https://github.com/PrecisionWeaver/chrome-workspaces.git && cd chrome-workspaces && npm install && npm run install-app';
 
 /**
  * The notice bar above the terminal: what to do about a helper that is not running or not installed. It says what
