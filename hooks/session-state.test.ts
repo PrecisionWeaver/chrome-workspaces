@@ -244,6 +244,15 @@ describe('hooks/session-state.ts activity', () => {
       { at: expect.any(String), event: 'Notification', promptId: 'p1', summary: 'needs input' },
       { at: expect.any(String), event: 'Stop', promptId: 'p1' },
     ]);
+    // A long paste reaches the hook wrapped in tags; the prompt is what was pasted, so a loop's step still reads as its own.
+    fire(data, {
+      ...base,
+      prompt_id: 'p2',
+      hook_event_name: 'UserPromptSubmit',
+      prompt: '\n\n<pasted_content id="7">\nreview\n PROJ-123\n</pasted_content id="7">\n',
+    });
+    expect(events(data).at(-1)).toMatchObject({ event: 'UserPromptSubmit', summary: 'review PROJ-123' });
+    fire(data, { ...base, hook_event_name: 'Stop' });
     // An event that only sets a status leaves no line, and one that only draws activity leaves the status alone.
     expect(read(data)).toMatchObject({ status: 'idle', last_event: 'Stop' });
     fire(data, { ...base, hook_event_name: 'SubagentStop', agent_id: 'a1', agent_type: 'Explore' });

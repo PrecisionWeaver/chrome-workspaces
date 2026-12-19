@@ -80,7 +80,9 @@ function activityLine(input: HookInput, now: string): ActivityEvent {
     if (file) line.file = file;
   }
   if (str(input.tool_use_id)) line.toolUseId = input.tool_use_id;
-  if (input.hook_event_name === 'UserPromptSubmit' && str(input.prompt)) line.summary = oneLine(input.prompt as string);
+  // claude wraps a long paste (a loop's step, say) in tags; the prompt is what was pasted.
+  if (input.hook_event_name === 'UserPromptSubmit' && str(input.prompt))
+    line.summary = oneLine((input.prompt as string).replace(/<\/?pasted_content(?: id="[^"]*")?>/g, ''));
   if (input.hook_event_name === 'PreCompact' && str(input.trigger)) line.summary = input.trigger;
   if (input.hook_event_name === 'Notification') {
     if (str(input.message)) line.summary = oneLine(input.message as string);

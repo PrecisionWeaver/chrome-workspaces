@@ -50,6 +50,15 @@ describe('createRunStatus', () => {
     expect(status.hookStatus('ws-a')).toBe('idle');
   });
 
+  it('reads claude’s idle nudge as idle, and a question or permission prompt as needing input', () => {
+    const { sessions, status } = world();
+    // The nudge comes a minute after a turn ends; a run resumed after it must still find claude idle.
+    sessions.set('ws-a', session('needs_input', OLD, { waiting: { type: 'idle_prompt', message: 'Claude is waiting for your input' } }));
+    expect(status.hookStatus('ws-a')).toBe('idle');
+    sessions.set('ws-a', session('needs_input', OLD, { waiting: { type: 'permission_prompt', message: 'Claude needs your permission to use Bash' } }));
+    expect(status.hookStatus('ws-a')).toBe('needs_input');
+  });
+
   it('waits for a first conversation when a workspace with none is restarted', () => {
     const { sessions, status } = world();
     status.markRestarting('ws-a');
