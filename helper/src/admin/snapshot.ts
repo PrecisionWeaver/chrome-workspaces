@@ -158,6 +158,7 @@ export async function buildSnapshot(context: SnapshotContext, extra: { reviews: 
     plan: options.planUsage?.() ?? { limits: [], updatedAt: null },
     warnings,
     storage: storageBytes(context, paths),
+    sounds: options.sounds.list(),
     config: {
       defaultCwd: config.defaultCwd,
       promptsFile: config.promptsFile,

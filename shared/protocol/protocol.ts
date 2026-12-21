@@ -1,6 +1,6 @@
 import type { Loop, LoopRun } from '../workspaces/loops';
 import type { LoopEntry, LoopsEdit } from '../workspaces/loop-draft';
-import type { SystemSound } from '../workspaces/notification-sounds';
+import type { CustomSound, PlayableSound } from '../workspaces/notification-sounds';
 import type { Template } from '../workspaces/templates';
 import type { ActivityItem } from '../sessions/activity';
 import type { TimelineEvent } from '../sessions/timeline';
@@ -89,6 +89,9 @@ export type AdminAction =
   | { action: 'killProcess'; id: string; pid: number; force?: boolean }
   /** Fast-forwards this copy of the app, installs and rebuilds, then restarts the helper. */
   | { action: 'applyUpdate' }
+  /** Keeps a sound file for notifications; `data` is its bytes as base64. */
+  | { action: 'addSound'; name: string; data: string }
+  | { action: 'removeSound'; sound: CustomSound }
   | { action: 'restartHelper' | 'stopHelper' | 'clearUploads' | 'clearLog' | 'pruneWorktrees' | 'checkGh' };
 
 export type ControlToClient =
@@ -314,8 +317,8 @@ export type ControlToHelper =
   | { type: 'gitCreatePr'; id: string }
   | { type: 'gitCompare'; id: string }
   | { type: 'refreshReviews' }
-  /** Plays a macOS system sound, for a notification whose sound was chosen in Settings. */
-  | { type: 'playSound'; sound: SystemSound }
+  /** Plays a sound, for a notification whose sound was chosen in Settings. */
+  | { type: 'playSound'; sound: PlayableSound }
   | { type: 'prDetails'; url: string }
   /** The review threads on a pull request; read-only. */
   | { type: 'prThreads'; url: string };

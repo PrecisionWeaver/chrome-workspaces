@@ -1,4 +1,5 @@
 import type { GuardrailWarning } from '../usage/guardrails';
+import type { PlayableSound } from '../workspaces/notification-sounds';
 import type { WorkspaceStatus } from './workspace';
 
 // What Settings shows: sessions, processes, usage, plan limits and updates. Shared by the helper and the extension bundle — keep this free of Node imports.
@@ -123,6 +124,8 @@ export interface SystemSnapshot {
   };
   sessions: SystemSession[];
   storage: { uploadsBytes: number; logBytes: number; dataBytes: number };
+  /** Every sound a notification can have. Absent from a helper that predates it, which plays only the system's. */
+  sounds?: PlayableSound[];
   config: {
     defaultCwd: string;
     promptsFile: string;

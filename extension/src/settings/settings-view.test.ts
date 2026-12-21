@@ -448,8 +448,8 @@ describe('the cards', () => {
       expect(selects.map((select) => [...select.options].map((option) => option.textContent))).toEqual([
         ['System', 'Dark', 'Light'],
         ['Comfortable', 'Compact'],
-        expect.arrayContaining(['Default', 'None', 'Glass']),
-        expect.arrayContaining(['Default', 'None', 'Glass']),
+        expect.arrayContaining(['macOS default', 'None', 'Glass']),
+        expect.arrayContaining(['macOS default', 'None', 'Glass']),
       ]);
     });
 

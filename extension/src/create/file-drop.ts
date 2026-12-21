@@ -1,4 +1,5 @@
 import { MAX_UPLOAD_BYTES } from '../../../shared/protocol/protocol';
+import { readBase64 } from '../ui/read-base64';
 
 export interface FileDropOptions {
   /** Sends a file to the terminal's session as base64; false when it is not connected. */
@@ -8,15 +9,6 @@ export interface FileDropOptions {
 }
 
 const hasFiles = (event: DragEvent): boolean => [...(event.dataTransfer?.types ?? [])].includes('Files');
-
-function readBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
 
 /**
  * Lets files be dropped or pasted onto the terminal. A browser never exposes where a dropped file

@@ -182,9 +182,17 @@ describe('isControlToHelper', () => {
     bad({ type: 'saveConfigEdit', prompts: null });
   });
 
-  it('plays only the sounds macOS ships, since the name becomes a path', () => {
-    ok({ type: 'playSound', sound: 'Submarine' });
-    for (const sound of ['default', 'none', '../../../etc/passwd', '', undefined]) bad({ type: 'playSound', sound });
+  it('plays only the sounds macOS ships and files of the sounds folder, since the name becomes a path', () => {
+    for (const sound of ['Submarine', 'Bamboo', 'custom:My chime.mp3']) ok({ type: 'playSound', sound });
+    for (const sound of ['default', 'none', '../../../etc/passwd', 'custom:../a.mp3', '', undefined]) bad({ type: 'playSound', sound });
+  });
+
+  it('takes a sound file up to its limit, and removes only an added one', () => {
+    const action = (request: unknown) => ({ type: 'admin', request });
+    bad(action({ action: 'addSound', name: 'a.mp3' }));
+    bad(action({ action: 'addSound', name: 'a'.repeat(256), data: 'AAAA' }));
+    bad(action({ action: 'addSound', name: 'a.mp3', data: 'A'.repeat(8 * 1024 * 1024) }));
+    for (const sound of ['Glass', 'custom:../config.json', 'custom:/etc/a.mp3', undefined]) bad(action({ action: 'removeSound', sound }));
   });
 
   it('takes the argument-free requests as they are', () => {
@@ -222,6 +230,8 @@ const ADMIN_SAMPLES: { [A in AdminAction['action']]: AdminAction & { action: A }
   endShell: { action: 'endShell', id: WS },
   killProcess: { action: 'killProcess', id: WS, pid: 4321, force: true },
   applyUpdate: { action: 'applyUpdate' },
+  addSound: { action: 'addSound', name: 'My chime.mp3', data: 'AAAA' },
+  removeSound: { action: 'removeSound', sound: 'custom:My chime.mp3' },
   restartHelper: { action: 'restartHelper' },
   stopHelper: { action: 'stopHelper' },
   clearUploads: { action: 'clearUploads' },

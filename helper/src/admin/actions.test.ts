@@ -223,6 +223,18 @@ describe('housekeeping', () => {
     expect(readFileSync(join(h.dataDir, 'helper.log'), 'utf8')).toBe('');
   });
 
+  it('keeps a sound the user adds, offers it in the snapshot, and removes it', async () => {
+    const own = async () => {
+      const { reply } = await ask({ type: 'system' }, 'system');
+      return reply.type === 'system' ? reply.snapshot!.sounds!.filter((sound) => sound.startsWith('custom:')) : null;
+    };
+    const added = await ask({ type: 'admin', request: { action: 'addSound', name: 'My chime.mp3', data: 'AAAA' } }, 'adminResult');
+    expect(added.reply).toMatchObject({ ok: true, action: 'addSound' });
+    expect(await own()).toEqual(['custom:My chime.mp3']);
+    await ask({ type: 'admin', request: { action: 'removeSound', sound: 'custom:My chime.mp3' } }, 'adminResult');
+    expect(await own()).toEqual([]);
+  });
+
   it("prunes a stale worktree record of a workspace's repository", async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cw-prune-'));
     const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', ...args], { cwd });

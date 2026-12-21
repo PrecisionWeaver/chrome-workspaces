@@ -10,7 +10,7 @@ import {
 import { WORKSPACE_COLORS } from '../../../shared/protocol/workspace';
 import { isBranchName } from '../../../shared/workspaces/branch-name';
 import { MAX_LOOP_NAME, MAX_LOOPS } from '../../../shared/workspaces/loops';
-import { isSystemSound } from '../../../shared/workspaces/notification-sounds';
+import { isCustomSound, isPlayableSound, MAX_SOUND_BYTES } from '../../../shared/workspaces/notification-sounds';
 import { SEEN_KEY } from '../../../shared/workspaces/teams-watcher';
 import { isPullRequestUrl } from '../git/pr-workspace';
 
@@ -78,6 +78,10 @@ function isAdminAction(value: unknown): boolean {
   if (typeof r.action !== 'string') return false;
   if (PLAIN_ACTIONS.has(r.action)) return true;
   if (r.action === 'restartSession' || r.action === 'endShell') return typeof r.id === 'string';
+  // Four base64 characters carry three bytes.
+  if (r.action === 'addSound')
+    return typeof r.name === 'string' && r.name.length <= 255 && typeof r.data === 'string' && r.data.length <= Math.ceil(MAX_SOUND_BYTES / 3) * 4;
+  if (r.action === 'removeSound') return isCustomSound(r.sound);
   if (r.action === 'killProcess')
     return typeof r.id === 'string' && Number.isInteger(r.pid) && (r.pid as number) > 1 && (r.force === undefined || typeof r.force === 'boolean');
   return false;
@@ -239,7 +243,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         m.prLoops.every(isLoopName)
       );
     case 'playSound':
-      return isSystemSound(m.sound);
+      return isPlayableSound(m.sound);
     case 'ping':
     case 'listPrompts':
     case 'listLoops':
