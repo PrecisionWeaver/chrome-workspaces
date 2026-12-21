@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { Workspace } from '../../../shared/protocol/workspace';
 import { installChrome } from '../../testing/chrome-mock';
 import { makeWorkspace } from '../../testing/fixtures';
@@ -7,13 +8,15 @@ import { installAttention } from './attention';
 let fake: ReturnType<typeof installChrome>;
 let list: Workspace[];
 let opened: Workspace[];
+let sent: ControlToHelper[];
 let attention: ReturnType<typeof installAttention>;
 
 beforeEach(() => {
   fake = installChrome();
   list = [makeWorkspace({ id: 'ws-a', name: 'acme/app' }), makeWorkspace({ id: 'ws-b', name: 'acme/api' })];
   opened = [];
-  attention = installAttention({ workspaces: () => list, open: (workspace) => opened.push(workspace) });
+  sent = [];
+  attention = installAttention({ workspaces: () => list, open: (workspace) => opened.push(workspace), send: (message) => (sent.push(message), true) });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,6 +39,16 @@ describe('notifications', () => {
     await attention.announce({ 'ws-a': 'needs_input', 'ws-b': 'idle' }, {});
     expect(fake.mock.notifications.create).toHaveBeenCalledWith('ws-ws-a', expect.objectContaining({ title: 'acme/app needs your input' }));
     expect(fake.mock.notifications.create).toHaveBeenCalledWith('ws-ws-b', expect.objectContaining({ title: 'acme/api finished' }));
+  });
+
+  it('sound as chosen for a workspace that waits and for one that finished', async () => {
+    fake.storage.local.prefs = { notify: true, soundWaiting: 'Glass', soundFinished: 'none' };
+    await attention.announce({ 'ws-a': 'working', 'ws-b': 'working' }, {});
+    await attention.announce({ 'ws-a': 'working', 'ws-b': 'idle' }, {});
+    expect(sent).toEqual([]);
+    expect(fake.mock.notifications.create).toHaveBeenLastCalledWith('ws-ws-b', expect.objectContaining({ silent: true }));
+    await attention.announce({ 'ws-a': 'needs_input', 'ws-b': 'idle' }, {});
+    expect(sent).toEqual([{ type: 'playSound', sound: 'Glass' }]);
   });
 
   it('say what a waiting workspace wants, so a permission prompt can be told from a question', async () => {

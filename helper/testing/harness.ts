@@ -105,6 +105,8 @@ export interface Harness {
   /** What a conversation search finds; null makes it throw. */
   conversationHits: ConversationHit[] | null;
   conversationQueries: string[];
+  /** The sounds asked for, instead of playing them. */
+  playedSounds: string[];
   url(path: string): string;
   close(): Promise<void>;
 }
@@ -124,6 +126,7 @@ export async function startHarness(): Promise<Harness> {
     prompts: [] as Prompt[],
     promptsError: null as string | null,
     slashCommands: {} as Record<string, SlashCommand[]>,
+    playedSounds: [] as string[],
     teamTemplates: [] as Template[],
     templatesError: null as string | null,
     loopsFile: [] as Loop[],
@@ -266,6 +269,7 @@ export async function startHarness(): Promise<Harness> {
     reviews,
     prompts,
     slashCommands: (cwd) => fakes.slashCommands[cwd] ?? [],
+    playSound: (sound) => void fakes.playedSounds.push(sound),
     templates,
     loops,
     prDetails,

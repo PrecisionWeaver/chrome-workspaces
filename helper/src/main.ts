@@ -57,6 +57,7 @@ import { ScrollbackStore } from './pty/scrollback-store';
 import { loadOrCreateToken } from './platform/token';
 import { WorkspaceStore } from './store/workspace-store';
 import { stampConsole } from './platform/log';
+import { playSystemSound } from './platform/sound';
 import { rotateLog } from './platform/log-rotation';
 import { pruneUploads } from './transport/uploads';
 import { errorMessage } from '../../shared/protocol/errors';
@@ -316,6 +317,7 @@ const control = new ControlHub({
   workingDir,
   activity: activityOf,
   searchConversations: (query) => conversationSearch.search(query, searchSources()),
+  playSound: (sound) => playSystemSound(sound),
 });
 reviews.onChange(() => control.broadcastState());
 // An archived workspace takes its run with it.
