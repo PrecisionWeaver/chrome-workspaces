@@ -182,6 +182,11 @@ describe('isControlToHelper', () => {
     bad({ type: 'saveConfigEdit', prompts: null });
   });
 
+  it('plays only the sounds macOS ships, since the name becomes a path', () => {
+    ok({ type: 'playSound', sound: 'Submarine' });
+    for (const sound of ['default', 'none', '../../../etc/passwd', '', undefined]) bad({ type: 'playSound', sound });
+  });
+
   it('takes the argument-free requests as they are', () => {
     for (const type of [
       'forgetAll',
@@ -304,6 +309,7 @@ const CONTROL_SAMPLES: { [T in ControlToHelper['type']]: Extract<ControlToHelper
   gitCreatePr: { type: 'gitCreatePr', id: WS },
   gitCompare: { type: 'gitCompare', id: WS },
   refreshReviews: { type: 'refreshReviews' },
+  playSound: { type: 'playSound', sound: 'Glass' },
   prDetails: { type: 'prDetails', url: PR },
   prThreads: { type: 'prThreads', url: PR },
 };

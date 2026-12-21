@@ -6,6 +6,8 @@ describe('normalizePrefs', () => {
     const defaults = {
       notify: false,
       notifyGates: false,
+      soundWaiting: 'default',
+      soundFinished: 'default',
       theme: 'system',
       density: 'comfortable',
       setupDismissed: false,
@@ -21,6 +23,8 @@ describe('normalizePrefs', () => {
     ).toEqual({
       notify: true,
       notifyGates: false,
+      soundWaiting: 'default',
+      soundFinished: 'default',
       theme: 'light',
       density: 'compact',
       setupDismissed: true,
@@ -30,6 +34,8 @@ describe('normalizePrefs', () => {
     expect(normalizePrefs({ notify: 'yes', theme: 'neon', density: 'tiny', usageRange: '90d', usageTrendWindow: 5 })).toEqual({
       notify: false,
       notifyGates: false,
+      soundWaiting: 'default',
+      soundFinished: 'default',
       theme: 'system',
       density: 'comfortable',
       setupDismissed: false,
@@ -39,12 +45,19 @@ describe('normalizePrefs', () => {
     expect(normalizePrefs({ theme: 'dark' })).toEqual({
       notify: false,
       notifyGates: false,
+      soundWaiting: 'default',
+      soundFinished: 'default',
       theme: 'dark',
       density: 'comfortable',
       setupDismissed: false,
       usageRange: '14d',
       dismissedWarnings: [],
     });
+  });
+
+  it('keeps a sound macOS has, and goes back to the default for any other', () => {
+    expect(normalizePrefs({ soundWaiting: 'Glass', soundFinished: 'none' })).toMatchObject({ soundWaiting: 'Glass', soundFinished: 'none' });
+    expect(normalizePrefs({ soundWaiting: 'Kazoo', soundFinished: 7 })).toMatchObject({ soundWaiting: 'default', soundFinished: 'default' });
   });
 
   it('keeps only the strings in the dismissed warnings', () => {

@@ -181,6 +181,10 @@
   flex: 0 0 auto;
 }
 
+.pref:has(select) .pref-label {
+  flex: 1;
+}
+
 .pref-hint {
   flex-basis: 100%;
   margin-left: 24px;

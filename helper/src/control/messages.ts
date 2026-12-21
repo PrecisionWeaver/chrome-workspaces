@@ -10,6 +10,7 @@ import {
 import { WORKSPACE_COLORS } from '../../../shared/protocol/workspace';
 import { isBranchName } from '../../../shared/workspaces/branch-name';
 import { MAX_LOOP_NAME, MAX_LOOPS } from '../../../shared/workspaces/loops';
+import { isSystemSound } from '../../../shared/workspaces/notification-sounds';
 import { SEEN_KEY } from '../../../shared/workspaces/teams-watcher';
 import { isPullRequestUrl } from '../git/pr-workspace';
 
@@ -237,6 +238,8 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         m.prLoops.length <= MAX_LOOPS &&
         m.prLoops.every(isLoopName)
       );
+    case 'playSound':
+      return isSystemSound(m.sound);
     case 'ping':
     case 'listPrompts':
     case 'listLoops':

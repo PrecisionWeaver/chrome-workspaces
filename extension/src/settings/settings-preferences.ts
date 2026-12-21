@@ -1,4 +1,7 @@
 import { DENSITIES, THEMES } from '../../../shared/lib/keynav';
+import type { ControlToHelper } from '../../../shared/protocol/protocol';
+import { isSystemSound, NOTIFICATION_SOUNDS } from '../../../shared/workspaces/notification-sounds';
+import { showNotification } from '../app/notify';
 import { el } from '../ui/dom';
 import { card, endActions, plain, type PrefsHandle, row } from './settings-parts';
 
@@ -22,6 +25,29 @@ function choice<T extends string>(label: string, values: readonly T[], current: 
   return wrapper;
 }
 
+const SOUND_ROWS = [
+  { pref: 'soundWaiting', label: 'Sound when waiting', title: 'Test: acme/app needs your input', message: 'This is how a workspace waiting for you sounds.' },
+  { pref: 'soundFinished', label: 'Sound when finished', title: 'Test: acme/app finished', message: 'This is how a workspace that finished sounds.' },
+] as const;
+
+/** A notification's sound, played as it is picked, with a button that shows a real notification, even with notifications off. */
+function soundRow({ pref, label, title, message }: (typeof SOUND_ROWS)[number], prefs: PrefsHandle, send: (message: ControlToHelper) => boolean): HTMLElement {
+  const wrapper = choice(label, NOTIFICATION_SOUNDS, prefs.get()[pref], (sound) => {
+    prefs.set({ [pref]: sound });
+    if (isSystemSound(sound)) send({ type: 'playSound', sound });
+  });
+  // A new id each time: Chrome updates a notification shown again under the same one without a new banner.
+  const test = plain(
+    'Test',
+    () => showNotification(`test-${Date.now()}`, { title, message, sound: prefs.get()[pref] }, send),
+    'Show a sample notification with this sound',
+  );
+  test.setAttribute('aria-label', `Test: ${label}`);
+  test.dataset.focus = `test-${pref}`;
+  wrapper.append(test);
+  return wrapper;
+}
+
 /** The extension's commands, in the order the card lists them; the names are the keys of `commands` in the manifest. */
 export const SHORTCUTS = [
   ['_execute_action', 'Open the panel'],
@@ -31,7 +57,7 @@ export const SHORTCUTS = [
 ] as const;
 
 /** Theme, density and notifications; each change is saved as it is made. */
-export function preferencesCard(prefs: PrefsHandle): HTMLElement {
+export function preferencesCard(prefs: PrefsHandle, send: (message: ControlToHelper) => boolean): HTMLElement {
   return card(
     'Preferences',
     choice('Theme', THEMES, prefs.get().theme, (theme) => {
@@ -52,6 +78,7 @@ export function preferencesCard(prefs: PrefsHandle): HTMLElement {
       (notifyGates) => prefs.set({ notifyGates }),
       'Only when a loop stops at a step that waits for you to press Enter, with the other notifications off.',
     ),
+    ...SOUND_ROWS.map((sound) => soundRow(sound, prefs, send)),
   );
 }
 

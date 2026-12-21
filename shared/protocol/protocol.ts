@@ -1,5 +1,6 @@
 import type { Loop, LoopRun } from '../workspaces/loops';
 import type { LoopEntry, LoopsEdit } from '../workspaces/loop-draft';
+import type { SystemSound } from '../workspaces/notification-sounds';
 import type { Template } from '../workspaces/templates';
 import type { ActivityItem } from '../sessions/activity';
 import type { TimelineEvent } from '../sessions/timeline';
@@ -313,6 +314,8 @@ export type ControlToHelper =
   | { type: 'gitCreatePr'; id: string }
   | { type: 'gitCompare'; id: string }
   | { type: 'refreshReviews' }
+  /** Plays a macOS system sound, for a notification whose sound was chosen in Settings. */
+  | { type: 'playSound'; sound: SystemSound }
   | { type: 'prDetails'; url: string }
   /** The review threads on a pull request; read-only. */
   | { type: 'prThreads'; url: string };

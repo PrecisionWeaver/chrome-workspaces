@@ -1,24 +1,21 @@
 import { attentionEvents, describeWaiting, needsInputCount } from '../../../shared/workspaces/attention';
-import type { ControlToClient } from '../../../shared/protocol/protocol';
+import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
 import type { WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
+import { showNotification } from '../app/notify';
+import { loadPrefs } from '../app/prefs';
 
 export interface AttentionDeps {
   workspaces(): readonly Workspace[];
   /** Brings a workspace's window or group forward; called when its notification is clicked. */
   open(workspace: Workspace): void;
+  /** Asks the helper for a notification's sound; false when it is not connected. */
+  send(message: ControlToHelper): boolean;
 }
 
 /** The toolbar badge, and the optional notifications for a workspace that starts waiting or finishes. */
-export function installAttention({ workspaces, open }: AttentionDeps) {
+export function installAttention({ workspaces, open, send }: AttentionDeps) {
   let previous: Record<string, WorkspaceStatus> | null = null;
   const find = (id: string) => workspaces().find((ws) => ws.id === id);
-
-  /** Which notifications are on: every one, or only a loop stopping at a gate. */
-  async function notificationsOn(): Promise<{ all: boolean; gates: boolean }> {
-    const { prefs } = (await chrome.storage.local.get('prefs')) as { prefs?: { notify?: boolean; notifyGates?: boolean } };
-    const all = prefs?.notify === true;
-    return { all, gates: all || prefs?.notifyGates === true };
-  }
 
   chrome.notifications.onClicked.addListener((notificationId) => {
     const workspace = find(notificationId.replace(/^ws-/, ''));
@@ -39,20 +36,17 @@ export function installAttention({ workspaces, open }: AttentionDeps) {
       const events = previous ? attentionEvents(previous, statuses) : [];
       previous = statuses;
       if (events.length === 0) return;
-      const on = await notificationsOn();
-      if (!on.gates) return;
+      const prefs = await loadPrefs();
+      if (!prefs.notify && !prefs.notifyGates) return;
       for (const event of events) {
         const workspace = find(event.id);
         const atGate = event.kind === 'needs_input' && wantedBy[event.id]?.type === 'loop_gate';
-        if (!workspace || !(on.all || atGate)) continue;
-        const wanted = describeWaiting(workspace.name, wantedBy[event.id]);
-        chrome.notifications.create(`ws-${event.id}`, {
-          type: 'basic',
-          iconUrl: 'icons/icon-128.png',
-          title: event.kind === 'needs_input' ? wanted.title : `${workspace.name} finished`,
-          message: event.kind === 'needs_input' ? wanted.message : 'Claude is idle again.',
-          priority: 1,
-        });
+        if (!workspace || !(prefs.notify || (prefs.notifyGates && atGate))) continue;
+        const notice =
+          event.kind === 'needs_input'
+            ? { ...describeWaiting(workspace.name, wantedBy[event.id]), sound: prefs.soundWaiting }
+            : { title: `${workspace.name} finished`, message: 'Claude is idle again.', sound: prefs.soundFinished };
+        showNotification(`ws-${event.id}`, notice, send);
       }
     },
 

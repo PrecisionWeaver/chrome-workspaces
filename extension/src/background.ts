@@ -41,7 +41,7 @@ const control = connectControl(handle, undefined, { holdMs: 30_000 });
 const browserCall = placeClaudeGroups(() => workspaces);
 const send = control.send.bind(control);
 const sendMenu = installSendMenu({ workspaces: () => workspaces, send });
-const attention = installAttention({ workspaces: () => workspaces, open: (workspace) => void switchTo(workspace, send, workspaces) });
+const attention = installAttention({ workspaces: () => workspaces, open: (workspace) => void switchTo(workspace, send, workspaces), send });
 const orderSync = installOrderSync({ workspaces: () => workspaces, send });
 
 function find(id: string): Workspace | undefined {

@@ -135,6 +135,15 @@ describe('control channel', () => {
     ws.close();
   });
 
+  it('plays the sound a notification asks for', async () => {
+    const { ws } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'playSound', sound: 'Glass' }));
+    await waitFor(() => h.playedSounds.length > 0);
+    expect(h.playedSounds).toEqual(['Glass']);
+    ws.close();
+  });
+
   it('ignores malformed messages without dropping the connection', async () => {
     const a = h.store.create({ name: 'a', cwd: h.defaultCwd });
     const { ws } = connectControl(h);

@@ -426,7 +426,7 @@ describe('the cards', () => {
       await flush();
       await open();
       const selects = [...card('Preferences').querySelectorAll<HTMLSelectElement>('select')];
-      expect(selects.map((select) => select.value)).toEqual(['dark', 'compact']);
+      expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'default', 'default']);
       expect(card('Preferences').querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
     });
 
@@ -448,6 +448,8 @@ describe('the cards', () => {
       expect(selects.map((select) => [...select.options].map((option) => option.textContent))).toEqual([
         ['System', 'Dark', 'Light'],
         ['Comfortable', 'Compact'],
+        expect.arrayContaining(['Default', 'None', 'Glass']),
+        expect.arrayContaining(['Default', 'None', 'Glass']),
       ]);
     });
 
@@ -470,6 +472,8 @@ describe('the cards', () => {
         density: 'compact',
         notify: true,
         notifyGates: false,
+        soundWaiting: 'default',
+        soundFinished: 'default',
         setupDismissed: false,
         usageRange: '14d',
         dismissedWarnings: [],
