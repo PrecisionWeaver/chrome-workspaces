@@ -51,6 +51,8 @@
   /* Between two cards or sections on a page. */
   --gap: 12px;
   --card-pad: 12px 16px;
+  /* Around stacked terminals, and the dividers between them, so a split reads like a set of cards. */
+  --tile-pad: 8px;
   /* Rows of a list: a workspace or palette row, a review row, and the dense ones (files, changes, activity). */
   --row-pad: 6px;
   --row-pad-lg: 8px;
@@ -109,6 +111,7 @@
   --page-pad: 8px;
   --gap: 8px;
   --card-pad: 8px 10px;
+  --tile-pad: 5px;
   --row-pad: 4px;
   --row-pad-lg: 4px;
   --row-pad-sm: 1px;

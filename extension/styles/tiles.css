@@ -5,6 +5,7 @@
   min-width: 0;
   min-height: 0;
   display: flex;
+  padding: var(--tile-pad);
 }
 
 .tiles[hidden] {
@@ -110,12 +111,12 @@
 }
 
 .tile-divider.row {
-  width: 5px;
+  width: var(--tile-pad);
   cursor: col-resize;
 }
 
 .tile-divider.column {
-  height: 5px;
+  height: var(--tile-pad);
   cursor: row-resize;
 }
 
@@ -123,7 +124,7 @@
   background: var(--accent-soft);
 }
 
-/* Filled rather than outlined: base.css's outline would be clipped by the panes either side of a 5px bar. */
+/* Filled rather than outlined: base.css's outline would be clipped by the panes either side of a thin bar. */
 .tile-divider:focus-visible {
   background: var(--accent);
   outline: none;
