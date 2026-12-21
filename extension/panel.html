@@ -157,7 +157,7 @@
       <ul id="workspaces"></ul>
       <button type="button" id="new" title="New workspace (⌘K opens the command palette)"><span class="plus">+</span><span class="label">New workspace</span></button>
       <section id="activity" class="section">
-        <div class="v-resizer" data-resize="activity" title="Drag to resize, double-click to reset"></div>
+        <div class="v-resizer resizer horizontal" data-resize="activity" title="Drag to resize, double-click to reset"></div>
         <div id="activity-header" class="section-header">
           <button type="button" id="activity-toggle" class="icon-btn section-toggle" title="Collapse activity" aria-label="Collapse activity">
             <svg class="icon"><use href="#i-chevron-down" /></svg>
@@ -168,7 +168,7 @@
         <div id="activity-body"></div>
       </section>
       <section id="git" class="section">
-        <div class="v-resizer" data-resize="git" title="Drag to resize, double-click to reset"></div>
+        <div class="v-resizer resizer horizontal" data-resize="git" title="Drag to resize, double-click to reset"></div>
         <div id="git-header" class="section-header">
           <button type="button" id="git-toggle" class="icon-btn section-toggle" title="Collapse source control" aria-label="Collapse source control">
             <svg class="icon"><use href="#i-chevron-down" /></svg>
@@ -193,7 +193,7 @@
         </div>
       </section>
       <section id="files" class="section">
-        <div class="v-resizer" data-resize="files" title="Drag to resize, double-click to reset"></div>
+        <div class="v-resizer resizer horizontal" data-resize="files" title="Drag to resize, double-click to reset"></div>
         <div id="files-header" class="section-header">
           <button type="button" id="files-toggle" class="icon-btn section-toggle" title="Collapse files" aria-label="Collapse files">
             <svg class="icon"><use href="#i-chevron-down" /></svg>
@@ -212,7 +212,7 @@
         <div id="files-body" role="tree" aria-label="Files"></div>
       </section>
       <section id="reviews" class="section">
-        <div class="v-resizer" data-resize="reviews" title="Drag to resize, double-click to reset"></div>
+        <div class="v-resizer resizer horizontal" data-resize="reviews" title="Drag to resize, double-click to reset"></div>
         <div id="reviews-header" class="section-header">
           <button type="button" id="reviews-toggle" class="icon-btn section-toggle" title="Collapse review requests" aria-label="Collapse review requests">
             <svg class="icon"><use href="#i-chevron-down" /></svg>
@@ -236,7 +236,7 @@
         <ul id="reviews-list"></ul>
       </section>
     </nav>
-    <div id="list-resizer" title="Drag to resize"></div>
+    <div id="list-resizer" class="resizer vertical" title="Drag to resize"></div>
     <main id="main">
       <div id="notice" hidden></div>
       <section id="picker" hidden>
@@ -393,7 +393,7 @@
         <div id="diff-tabs" role="tablist" aria-label="Open files" hidden></div>
         <div id="diff-layout">
           <div id="diff-files" hidden></div>
-          <div id="diff-files-resizer" title="Drag to resize, double-click to reset"></div>
+          <div id="diff-files-resizer" class="resizer vertical" title="Drag to resize, double-click to reset"></div>
           <div id="diff-body"></div>
         </div>
       </section>

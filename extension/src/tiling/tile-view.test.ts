@@ -168,8 +168,21 @@ describe('drawing a layout', () => {
     const column = root.querySelector(':scope > .tile-split.column') as HTMLElement;
     expect(column.querySelectorAll('.tile')).toHaveLength(2);
     expect(column.querySelectorAll(':scope > .tile-divider.column')).toHaveLength(1);
+    // The panel's shared resize handle draws the line: upright between panes side by side, flat between stacked ones.
+    expect(root.querySelector(':scope > .tile-divider.resizer.vertical')).not.toBeNull();
+    expect(column.querySelector(':scope > .tile-divider.resizer.horizontal')).not.toBeNull();
     expect(container.querySelectorAll('.tile')).toHaveLength(3);
     expect(column.style.flex).toBe('0.5 1 0px');
+  });
+
+  it('marks which ends of a divider reach the outside of the panes, so its line can run through the padding', async () => {
+    const { view, container } = await make();
+    view.render(three());
+    const root = container.querySelector(':scope > .tile-split > .tile-divider') as HTMLElement;
+    expect([root.classList.contains('outer-start'), root.classList.contains('outer-end')]).toEqual([true, true]);
+    // The stacked pair sits right of the upright divider, so its divider meets that one on the left.
+    const nested = container.querySelector('.tile-split.column > .tile-divider') as HTMLElement;
+    expect([nested.classList.contains('outer-start'), nested.classList.contains('outer-end')]).toEqual([false, true]);
   });
 
   it('opens each terminal in its pane and attaches it to its workspace’s session', async () => {

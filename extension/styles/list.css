@@ -362,11 +362,11 @@ body.collapsed #new .label {
 }
 
 .ws.drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
+  box-shadow: inset 0 var(--mark) 0 var(--accent);
 }
 
 .ws.drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 calc(-1 * var(--mark)) 0 var(--accent);
 }
 
 .ws .badge {
@@ -915,10 +915,4 @@ body.collapsed #collapse {
   margin: 0 -3px 0 -2px;
   cursor: col-resize;
   z-index: 1;
-  transition: background 0.15s;
-}
-
-#list-resizer:hover,
-#list-resizer.dragging {
-  background: var(--accent);
 }

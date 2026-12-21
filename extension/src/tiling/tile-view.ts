@@ -305,9 +305,28 @@ export function createTileView(options: TileViewOptions): TileView {
     };
   }
 
+  /** Whether a split's dividers reach the outside of the panes at each end, rather than meeting a crossing divider partway. */
+  function outerEnds(path: number[], direction: Split['direction']): [boolean, boolean] {
+    let node = layout.root as LayoutNode;
+    let start = true;
+    let end = true;
+    for (const i of path) {
+      const parent = node as Split;
+      if (parent.direction !== direction) {
+        start &&= i === 0;
+        end &&= i === parent.children.length - 1;
+      }
+      node = parent.children[i];
+    }
+    return [start, end];
+  }
+
   function divider(parent: Split, path: number[], index: number, splitEl: HTMLElement): HTMLElement {
     const bar = document.createElement('div');
-    bar.className = `tile-divider ${parent.direction}`;
+    bar.className = `tile-divider ${parent.direction} resizer ${parent.direction === 'row' ? 'vertical' : 'horizontal'}`;
+    const [start, end] = outerEnds(path, parent.direction);
+    bar.classList.toggle('outer-start', start);
+    bar.classList.toggle('outer-end', end);
     bar.setAttribute('role', 'separator');
     // A row's divider is an upright line between panes side by side.
     bar.setAttribute('aria-orientation', parent.direction === 'row' ? 'vertical' : 'horizontal');
