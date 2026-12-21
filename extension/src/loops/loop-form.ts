@@ -277,11 +277,14 @@ export function createLoopForm(ctx: LoopsContext): LoopForm {
         } else if (event.key === 'Enter') {
           event.preventDefault();
           rows()[active]?.pick();
-        } else if (event.key === 'Escape') {
-          event.preventDefault();
-          state.picker = false;
-          ctx.render();
         }
+      });
+      box.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        // Closes the picker alone: the view closes on Escape too, and would take the loop being written with it.
+        event.stopPropagation();
+        state.picker = false;
+        ctx.render();
       });
       draw();
       const cancel = button('Cancel', () => {

@@ -17,7 +17,7 @@ import {
   workspaceTranscripts,
   type WorkspaceSession,
 } from './session-status';
-import { existsSync, utimesSync } from 'node:fs';
+import { existsSync, readFileSync, utimesSync } from 'node:fs';
 
 function stateDir(files: Record<string, unknown>): string {
   const dir = mkdtempSync(join(tmpdir(), 'cw-sessions-'));
@@ -51,6 +51,20 @@ describe('readSessionStatus', () => {
       [`${ID_NEW}.events.jsonl`]: events({ at: '2020-01-01T00:00:00Z', event: 'SubagentStart', agentId: 'a1' }),
     });
     expect(readSessionStatus(stale).get('ws-1')?.status).toBe('idle');
+  });
+
+  it('does not read an unchanged file again, however many sessions there are', () => {
+    const files: Record<string, unknown> = {};
+    for (let i = 0; i < 600; i++)
+      files[`s${i}.json`] = { session_id: `id-${i}`, cw_workspace_id: `ws-${i}`, status: 'idle', started_at: '2026-01-01T00:00:00Z' };
+    const dir = stateDir(files);
+    const first = join(dir, 's0.json');
+    utimesSync(first, 1_700_000_000, 1_700_000_000);
+    expect(readSessionStatus(dir).get('ws-0')?.claudeSessionId).toBe('id-0');
+    // Changed behind the cache's back: the same size, time and inode, so only a second read would show it.
+    writeFileSync(first, readFileSync(first, 'utf8').replace('id-0', 'id-X'));
+    utimesSync(first, 1_700_000_000, 1_700_000_000);
+    expect(readSessionStatus(dir).get('ws-0')?.claudeSessionId).toBe('id-0');
   });
 
   it('uses the most recently started session per workspace', () => {

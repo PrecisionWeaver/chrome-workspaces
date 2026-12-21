@@ -13,6 +13,8 @@ export interface ActivitySection {
   /** The workspace in view; the section follows it while expanded. */
   setWorkspace(workspace: Workspace | undefined): void;
   setActivity(message: Extract<ControlToClient, { type: 'activity' }>): void;
+  /** The helper connection opened again; the helper follows per connection, so it is asked again. */
+  reconnected(): void;
   /** Opens the accordion if it is collapsed. */
   expand(): void;
 }
@@ -227,6 +229,9 @@ export function createActivitySection({ send }: ActivitySectionOptions): Activit
       if (message.id !== workspace?.id) return;
       activity = { id: message.id, items: message.items, error: message.error };
       render();
+    },
+    reconnected() {
+      if (followingId) send({ type: 'activity', id: followingId });
     },
     expand() {
       if (!collapsed()) return;

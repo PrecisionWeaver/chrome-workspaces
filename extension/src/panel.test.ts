@@ -984,6 +984,20 @@ describe('connection', () => {
   });
 });
 
+describe('reconnecting', () => {
+  it('follows the workspace’s activity again, and asks for the loops again while they are open', async () => {
+    await boot();
+    state([ws('a')]);
+    await flush();
+    $('loops-open').click();
+    sent.length = 0;
+    onConnected(false);
+    onConnected(true);
+    expect(sentOfType('activity')).toEqual([{ type: 'activity', id: 'a' }]);
+    expect(sentOfType('getLoopsEdit')).toHaveLength(1);
+  });
+});
+
 describe('appearance', () => {
   it('applies the saved theme and density to the page and the terminal', async () => {
     fake.storage.local.prefs = { theme: 'light', density: 'compact' };

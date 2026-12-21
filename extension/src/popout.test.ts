@@ -190,6 +190,35 @@ describe('attaching', () => {
   });
 });
 
+describe('a replaced session', () => {
+  const reset = (id: string) => onControl({ type: 'sessionReset', id });
+
+  it('attaches to the new session when it is this workspace’s', async () => {
+    await open();
+    const first = socket();
+    reset('other');
+    await flush();
+    expect(FakeSocket.instances).toHaveLength(1);
+    reset('ws-one');
+    await flush();
+    expect(first.closed).toBe(true);
+    expect(FakeSocket.instances).toHaveLength(2);
+    expect(socket().path).toBe('/attach?session=ws-one');
+  });
+
+  it('attaches once when a retry was already waiting, and not at all once the window is closing', async () => {
+    await open();
+    socket().onclose?.();
+    reset('ws-one');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(FakeSocket.instances).toHaveLength(2);
+    state([]);
+    reset('ws-one');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(FakeSocket.instances).toHaveLength(2);
+  });
+});
+
 describe('the bar', () => {
   it('shows the workspace name and status, and follows the page title', async () => {
     await open();

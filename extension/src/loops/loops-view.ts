@@ -21,6 +21,8 @@ export interface LoopsView {
   setCommands(message: Extract<ControlToClient, { type: 'commandsIn' }>): void;
   /** Shows the runs under way again, on the cards and as a mark on the Loops button. */
   setRuns(): void;
+  /** The helper connection opened or dropped; an answer still owed when it dropped never comes. */
+  setConnected(connected: boolean): void;
 }
 
 const POLL_MS = 15_000;
@@ -76,9 +78,15 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
 
   function save(previous: string | null, draft: LoopDraft | null): void {
     if (!edit || saving) return;
-    saving = true;
-    send({ type: 'saveLoop', previous, loop: draft ? entryFromDraft(draft) : null, version: edit.version });
-    if (mode.kind !== 'list') render();
+    saving = send({ type: 'saveLoop', previous, loop: draft ? entryFromDraft(draft) : null, version: edit.version });
+    if (!saving) notSent();
+    // The list is drawn again too when nothing was sent, which puts a loop's On switch back.
+    if (!saving || mode.kind !== 'list') render();
+  }
+
+  function notSent(): void {
+    pendingSettings = null;
+    showResult(false, 'The helper is not connected, so nothing was saved. Try again once it is.');
   }
 
   function move(name: string, before: string | null): void {
@@ -90,11 +98,14 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
     if (at < 0) return;
     const next = [...rest.slice(0, at), loop, ...rest.slice(at)];
     if (next.every((other, index) => other === edit?.loops[index])) return;
+    if (!send({ type: 'moveLoop', name, before, version: edit.version })) {
+      notSent();
+      return;
+    }
     // Shown at once; the file as the helper then reads it follows, and puts it back if the move was refused.
     edit = { ...edit, loops: next };
     saving = true;
     moving = true;
-    send({ type: 'moveLoop', name, before, version: edit.version });
     render(true);
   }
 
@@ -210,6 +221,20 @@ export function createLoopsView(options: LoopsViewOptions): LoopsView {
       openButton.classList.toggle('running', count > 0);
       openButton.title = count > 0 ? `Loops: ${count} running` : 'Loops';
       if (isOpen && mode.kind === 'list') render();
+    },
+    setConnected(connected) {
+      if (connected) {
+        // What is in the file now, a save or move whose answer was lost included.
+        if (isOpen) refresh();
+        return;
+      }
+      settingsPrefix = null;
+      if (!saving) return;
+      saving = false;
+      moving = false;
+      pendingSettings = null;
+      showResult(false, 'The helper went away before it answered, so the change may not have been saved.');
+      render();
     },
   };
 }

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -71,6 +71,30 @@ describe('InboxTrigger', () => {
     inbox.check();
     expect(existsSync(join(dir, '1.json'))).toBe(true);
     expect(log).toHaveBeenCalledWith('loop inbox: Support watch not started: ~/gone is not a folder');
+  });
+
+  it('starts the loop once for a file it cannot remove, and again when that file is written again', () => {
+    const { dir, trigger, inbox, drop, log } = setup();
+    drop('1.json');
+    // A folder that cannot be written to keeps its files.
+    chmodSync(dir, 0o555);
+    try {
+      for (let tick = 0; tick < 3; tick++) inbox.check();
+      expect(trigger).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls.filter(([line]) => String(line).includes('could not remove 1.json'))).toHaveLength(1);
+      utimesSync(join(dir, '1.json'), 1_900_000_000, 1_900_000_000);
+      inbox.check();
+      expect(trigger).toHaveBeenCalledTimes(2);
+    } finally {
+      chmodSync(dir, 0o755);
+    }
+    // Removed quietly once it can be, and a new file is a new knock.
+    inbox.check();
+    expect(readdirSync(dir)).toEqual([]);
+    expect(trigger).toHaveBeenCalledTimes(2);
+    drop('1.json');
+    inbox.check();
+    expect(trigger).toHaveBeenCalledTimes(3);
   });
 
   it('removes a turned-off loop’s files without starting it', () => {

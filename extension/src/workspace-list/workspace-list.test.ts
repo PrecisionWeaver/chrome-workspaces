@@ -623,6 +623,18 @@ describe('the keyboard in the list', () => {
     expect(document.querySelector<HTMLInputElement>('input.rename')!.value).toBe('acme/b');
   });
 
+  it('leaves Enter and Space on a row’s own button to that button', async () => {
+    await build();
+    state([ws('a'), ws('b')]);
+    const remove = rows()[1]!.querySelector<HTMLElement>('.remove')!;
+    expect(key(remove, 'Enter').defaultPrevented).toBe(false);
+    expect(key(remove, ' ').defaultPrevented).toBe(false);
+    expect(actions).not.toHaveBeenCalled();
+    // The arrows still move among the rows from there.
+    key(remove, 'ArrowUp');
+    expect(document.activeElement).toBe(rows()[0]!);
+  });
+
   it('ignores Enter and F2 from outside a row', async () => {
     await build();
     state([ws('a')]);

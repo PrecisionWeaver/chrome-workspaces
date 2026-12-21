@@ -25,6 +25,7 @@ const tiling = {
   replace: vi.fn(),
   workspacesChanged: vi.fn(),
   refreshHeaders: vi.fn(),
+  reattach: vi.fn(),
   setTheme: vi.fn(),
   add: vi.fn(),
 };
@@ -70,6 +71,7 @@ beforeEach(async () => {
     tiling.replace,
     tiling.workspacesChanged,
     tiling.refreshHeaders,
+    tiling.reattach,
     tiling.setTheme,
     tiling.add,
     control.send,
@@ -126,6 +128,12 @@ describe('the grid page', () => {
     expect(tiling.refreshHeaders).toHaveBeenCalledTimes(1);
     onControl({ type: 'system' });
     expect(tiling.workspacesChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('attaches a pane again when the helper replaces its session', () => {
+    onControl({ type: 'sessionReset', id: A.id });
+    expect(tiling.reattach).toHaveBeenCalledWith(A.id);
+    expect(tiling.workspacesChanged).not.toHaveBeenCalled();
   });
 
   it('takes a layout the side panel hands it, and ignores its own echo', () => {

@@ -19,6 +19,7 @@ const views: {
   options: ViewOptions;
   rendered: Layout[];
   headers: number;
+  reattached: string[];
   focused: number;
   theme: unknown;
 }[] = [];
@@ -28,6 +29,7 @@ vi.mock('./tile-view', () => ({
       options,
       rendered: [] as Layout[],
       headers: 0,
+      reattached: [] as string[],
       focused: 0,
       theme: null as unknown,
       layout: emptyLayout(),
@@ -36,6 +38,9 @@ vi.mock('./tile-view', () => ({
       },
       refreshHeaders() {
         view.headers++;
+      },
+      reattach(id: string) {
+        view.reattached.push(id);
       },
       focusTerminal() {
         view.focused++;
@@ -497,5 +502,13 @@ describe('workspaces leaving', () => {
     handlers.onChange.mockClear();
     tiling.workspacesChanged();
     expect(handlers.onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('a replaced session', () => {
+  it('has the pane showing it attach again', async () => {
+    const { tiling, view } = await make();
+    tiling.reattach(A.id);
+    expect(view.reattached).toEqual([A.id]);
   });
 });

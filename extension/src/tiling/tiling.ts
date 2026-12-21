@@ -55,6 +55,8 @@ export interface Tiling {
   /** Replaces the layouts with ones made elsewhere; they are not stored again. */
   replace(layouts: readonly Layout[]): void;
   refreshHeaders(): void;
+  /** The helper replaced the workspace's session; the pane showing it attaches to the new one. */
+  reattach(id: string): void;
   /** A workspace was picked from the list or by a shortcut: its pane takes focus, when it has one. */
   select(id: string): void;
   /**
@@ -206,6 +208,7 @@ export function createTiling(options: TilingOptions): Tiling {
       options.onChange();
     },
     refreshHeaders: () => view.refreshHeaders(),
+    reattach: (id) => view.reattach(id),
     select(id) {
       const at = layouts.findIndex((group) => hasPane(group, id));
       if (at === -1) return;

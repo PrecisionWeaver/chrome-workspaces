@@ -80,7 +80,9 @@ export interface GitViewContext extends GitViewOptions {
   readonly folded: Set<GitGroup>;
   /** What the pane knows beyond status: the branch's pull request and its checks. */
   pr: { pr: BranchPr; checks: PrDetails['checks'] | null } | null;
-  /** The branch the last checks answer was for; a lookup that found no PR means one can be made. */
+  /** Whether the lookup answered that the branch has no pull request, so one can be made; not while it is out, nor when it failed. */
+  noPr: boolean;
+  /** The branch the last checks were asked for. */
   checksBranch: string | null;
   /** A push or pull request under way, so its button is not pressed twice. */
   pushing: boolean;
@@ -153,6 +155,7 @@ export function createGitView(options: GitViewOptions): GitView {
     filter: '',
     folded: new Set(),
     pr: null,
+    noPr: false,
     checksBranch: null,
     pushing: false,
     branches: [],
@@ -269,6 +272,7 @@ export function createGitView(options: GitViewOptions): GitView {
       ctx.state = null;
       error = null;
       ctx.pr = null;
+      ctx.noPr = false;
       checksAt = 0;
       ctx.checksBranch = null;
       ctx.pushing = false;
@@ -299,6 +303,7 @@ export function createGitView(options: GitViewOptions): GitView {
       if (state && state.branch !== ctx.checksBranch) {
         ctx.checksBranch = state.branch;
         ctx.pr = null;
+        ctx.noPr = false;
         checksAt = 0;
         refresh();
       }
@@ -343,6 +348,7 @@ export function createGitView(options: GitViewOptions): GitView {
       if (message.ok && message.action === 'commit') ctx.messageInput.value = '';
       if (message.action === 'push' || message.action === 'pr') {
         ctx.pushing = false;
+        if (message.ok && message.action === 'pr') ctx.noPr = false;
         if (message.ok && message.url) openLink(message.url);
         renderStatus(ctx);
       }
@@ -361,6 +367,7 @@ export function createGitView(options: GitViewOptions): GitView {
     setChecks(message) {
       if (message.id !== ctx.workspaceId) return;
       ctx.pr = message.pr ? { pr: message.pr, checks: message.checks } : null;
+      ctx.noPr = !message.pr && !message.error;
       // A failed lookup (gh signed out, offline) just shows no chip; it is not worth a banner on every poll.
       renderStatus(ctx);
     },

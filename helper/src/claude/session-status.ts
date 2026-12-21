@@ -67,7 +67,9 @@ export function locateTranscript(session: Pick<SessionFile, 'session_id' | 'tran
   return found;
 }
 
-const sessionFiles = new StatCache<SessionFile | null>();
+// Every file is read on each hook event, oldest entry dropped first, so a limit below their number would never hit. They
+// are small, and `pruneSessions` keeps a month of them.
+const sessionFiles = new StatCache<SessionFile | null>(Number.POSITIVE_INFINITY, 20_000);
 
 /** A session's status file, parsed once for as long as it is unchanged; null when it cannot be read as JSON. */
 function readSessionFile(path: string): SessionFile | null {

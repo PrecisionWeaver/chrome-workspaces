@@ -397,7 +397,11 @@ export function createLoopsList(
     });
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && !start.disabled) start.click();
-      else if (event.key === 'Escape') cancel.click();
+      else if (event.key === 'Escape') {
+        // Closes the box alone, not the view as well.
+        event.stopPropagation();
+        cancel.click();
+      }
     });
     check();
     const row = el('div', '', 'settings-actions');
@@ -514,7 +518,15 @@ export function createLoopsList(
     const as = JSON.stringify([current, options.runs()]) + parts.map((part) => part.outerHTML).join('');
     recordsSeen = shownRecords;
     shownRecords = new Set();
-    if (as === drawnAs && body.querySelector('.loops-foot')) return;
+    if (as === drawnAs && body.querySelector('.loops-foot')) {
+      // An On switch whose change was not saved is not in the markup, so it is put back by hand.
+      const drawnSwitches = body.querySelectorAll<HTMLInputElement>('.loop-toggle input');
+      const switches = parts.flatMap((part) => [...part.querySelectorAll<HTMLInputElement>('.loop-toggle input')]);
+      switches.forEach((input, i) => {
+        drawnSwitches[i].checked = input.checked;
+      });
+      return;
+    }
     drawnAs = as;
     const scrolled = body.querySelector('.loops-filter-tabs')?.scrollLeft ?? 0;
     body.replaceChildren(...parts);

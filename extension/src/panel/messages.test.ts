@@ -42,7 +42,7 @@ const views = {
   conversations: { receive: vi.fn() },
 };
 const session = { attachedId: () => attachedId, detach: vi.fn() };
-const tiling = { workspacesChanged: vi.fn() };
+const tiling = { workspacesChanged: vi.fn(), reattach: vi.fn() };
 const showNotice = vi.fn();
 const render = vi.fn();
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -257,6 +257,12 @@ describe('a session reset', () => {
     handle({ type: 'sessionReset', id: 'other' });
     expect(session.detach).not.toHaveBeenCalled();
     expect(render).not.toHaveBeenCalled();
+  });
+
+  it('reaches the workspace’s pane, which has a connection of its own', () => {
+    attachedId = null;
+    handle({ type: 'sessionReset', id: 'a' });
+    expect(tiling.reattach).toHaveBeenCalledWith('a');
   });
 });
 
