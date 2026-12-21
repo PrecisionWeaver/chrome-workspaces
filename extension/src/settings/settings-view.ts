@@ -113,7 +113,7 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
       planCard(snapshot),
       usageCard(snapshot, prefs.usageRange, setUsageRange),
       workspacesCard(ctx, sessions, snapshot),
-      preferencesCard(prefsHandle, send),
+      preferencesCard(ctx, prefsHandle, snapshot.sounds),
       shortcutsCard(shortcuts),
       helperCard(ctx, helper, snapshot),
       dataCard(ctx, snapshot),

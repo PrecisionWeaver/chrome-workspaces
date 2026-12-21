@@ -185,6 +185,40 @@
   flex: 1;
 }
 
+/* A sound can have a long file name, so its menu gives way rather than its label. */
+.pref:has(.settings-btn) .pref-label {
+  flex: 1 0 auto;
+}
+
+.pref:has(.settings-btn) .pref-select {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 180px;
+  text-overflow: ellipsis;
+}
+
+.sound-hint {
+  margin: 4px 0;
+}
+
+/* A sound's name takes the row, so its Remove button is at the right like the choices above it. */
+.own-sounds .kv {
+  align-items: center;
+}
+
+.own-sounds .kv:first-child .k {
+  color: var(--text);
+}
+
+.own-sounds .k {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .pref-hint {
   flex-basis: 100%;
   margin-left: 24px;

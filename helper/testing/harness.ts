@@ -1,6 +1,6 @@
 import type { Loop } from '../../shared/workspaces/loops';
 import type { Template } from '../../shared/workspaces/templates';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
@@ -18,6 +18,7 @@ import { prRunWorkspace } from '../src/git/pr-workspace';
 import { SeenStore } from '../src/store/seen-store';
 import { describeTrigger } from '../src/loops/loops-editor';
 import { createGitService } from '../src/git/git';
+import { createSounds } from '../src/platform/sound';
 import { readProcesses, subtree } from '../src/platform/system';
 import { HistoryStore } from '../src/store/history';
 import { startServer, type RunningServer } from '../src/transport/server';
@@ -183,6 +184,14 @@ export async function startHarness(): Promise<Harness> {
   const statuses = () => fakes.statuses;
   const waiting = () => fakes.waiting;
   const admin = createAdmin({
+    // Nothing is played, and a file is audio unless it says otherwise.
+    sounds: createSounds({
+      dir: join(dir, 'sounds'),
+      run: (_command, args, done) => {
+        done(readFileSync(args.at(-1) as string, 'utf8') === 'not audio' ? new Error('no') : null);
+        return { kill: () => {} };
+      },
+    }),
     sessions,
     store,
     config: {

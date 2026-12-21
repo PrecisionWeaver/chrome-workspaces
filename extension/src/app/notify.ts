@@ -1,5 +1,5 @@
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
-import { isSystemSound, type NotificationSound } from '../../../shared/workspaces/notification-sounds';
+import { isPlayableSound, type NotificationSound } from '../../../shared/workspaces/notification-sounds';
 
 export interface Notice {
   title: string;
@@ -12,7 +12,7 @@ export interface Notice {
  * is played by the helper beside a silent notification; with no helper to play it, the notification keeps macOS's own.
  */
 export function showNotification(id: string, { title, message, sound }: Notice, send: (message: ControlToHelper) => boolean): void {
-  const played = isSystemSound(sound) && send({ type: 'playSound', sound });
+  const played = isPlayableSound(sound) && send({ type: 'playSound', sound });
   chrome.notifications.create(id, {
     type: 'basic',
     iconUrl: 'icons/icon-128.png',

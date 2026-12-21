@@ -57,7 +57,7 @@ import { ScrollbackStore } from './pty/scrollback-store';
 import { loadOrCreateToken } from './platform/token';
 import { WorkspaceStore } from './store/workspace-store';
 import { stampConsole } from './platform/log';
-import { playSystemSound } from './platform/sound';
+import { createSounds } from './platform/sound';
 import { rotateLog } from './platform/log-rotation';
 import { pruneUploads } from './transport/uploads';
 import { errorMessage } from '../../shared/protocol/errors';
@@ -174,7 +174,10 @@ function workingDir(id: string): string | null {
   return (session?.transcriptPath && lastTranscriptCwd(session.transcriptPath)) || session?.cwd || null;
 }
 
+const sounds = createSounds({ dir: join(DATA_DIR, 'sounds') });
+
 const admin = createAdmin({
+  sounds,
   planUsage: () => readPlanUsage(join(DATA_DIR, PLAN_USAGE_FILE)),
   sessions,
   store,
@@ -317,7 +320,7 @@ const control = new ControlHub({
   workingDir,
   activity: activityOf,
   searchConversations: (query) => conversationSearch.search(query, searchSources()),
-  playSound: (sound) => playSystemSound(sound),
+  playSound: (sound) => sounds.play(sound),
 });
 reviews.onChange(() => control.broadcastState());
 // An archived workspace takes its run with it.

@@ -9,7 +9,7 @@ import { expandHome, isDirectory } from '../platform/config';
 import type { SaveResult } from '../platform/config-edit';
 import { isControlToHelper } from './messages';
 import type { AdminService } from '../admin/admin';
-import type { SystemSound } from '../../../shared/workspaces/notification-sounds';
+import type { PlayableSound } from '../../../shared/workspaces/notification-sounds';
 import type { Template } from '../../../shared/workspaces/templates';
 import { asPaste, MAX_PASTE_LENGTH } from '../pty/paste';
 import { handoffPrompt } from '../claude/handoff';
@@ -81,7 +81,7 @@ export interface ControlHubOptions {
   activity: (id: string) => ActivityItem[] | null;
   /** The newest messages of every workspace's conversations, live and archived, that contain `query`. */
   searchConversations: (query: string) => Promise<ConversationHit[]>;
-  playSound: (sound: SystemSound) => void;
+  playSound: (sound: PlayableSound) => void;
 }
 
 /** What a message handler outside the hub gets to work with: the hub's options and its ways of replying. */

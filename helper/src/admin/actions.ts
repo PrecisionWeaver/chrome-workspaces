@@ -67,6 +67,10 @@ export async function runAction(context: ActionContext, request: AdminAction): P
       } catch (error) {
         return { ok: false, message: errorMessage(error) };
       }
+    case 'addSound':
+      return options.sounds.add(request.name, request.data);
+    case 'removeSound':
+      return options.sounds.remove(request.sound);
     case 'pruneWorktrees':
       return pruneWorktrees(options.store.list());
     case 'applyUpdate': {

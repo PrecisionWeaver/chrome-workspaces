@@ -55,8 +55,10 @@ describe('normalizePrefs', () => {
     });
   });
 
-  it('keeps a sound macOS has, and goes back to the default for any other', () => {
+  it('keeps a sound that can be played, and goes back to the default for any other', () => {
     expect(normalizePrefs({ soundWaiting: 'Glass', soundFinished: 'none' })).toMatchObject({ soundWaiting: 'Glass', soundFinished: 'none' });
+    const chosen = { soundWaiting: 'Bamboo', soundFinished: 'custom:My chime.mp3' };
+    expect(normalizePrefs(chosen)).toMatchObject(chosen);
     expect(normalizePrefs({ soundWaiting: 'Kazoo', soundFinished: 7 })).toMatchObject({ soundWaiting: 'default', soundFinished: 'default' });
   });
 

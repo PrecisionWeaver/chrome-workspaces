@@ -8,6 +8,7 @@ import { readTimeline } from '../claude/timeline';
 import { TranscriptTokens } from '../claude/tokens';
 import { UsageLedger } from '../claude/usage-ledger';
 import type { HelperConfig } from '../platform/config';
+import type { Sounds } from '../platform/sound';
 import { type Proc, readProcesses, subtree } from '../platform/system';
 import type { SessionManager } from '../pty/session';
 import { ResourceHistory } from '../store/resource-history';
@@ -26,6 +27,8 @@ export interface AdminOptions {
   config: HelperConfig;
   /** `hooksFile` is the claude settings file that adds the status hooks; null when they cannot run. */
   paths: { dataDir: string; uploadDir: string; logFile: string; configFile: string; workspacesFile: string; hooksFile: string | null };
+  /** The sounds a notification can have. */
+  sounds: Sounds;
   port: number;
   /** Where this copy of the app is installed, for updating it; null when it is not a git checkout. */
   repoDir: string | null;
