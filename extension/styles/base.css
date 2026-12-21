@@ -53,6 +53,8 @@
   --card-pad: 12px 16px;
   /* Around stacked terminals, and the dividers between them, so a split reads like a set of cards. */
   --tile-pad: 8px;
+  /* The accent line a resize handle lights on hover, and the one that shows where a dragged item lands. */
+  --mark: 2px;
   /* Rows of a list: a workspace or palette row, a review row, and the dense ones (files, changes, activity). */
   --row-pad: 6px;
   --row-pad-lg: 8px;
@@ -213,6 +215,40 @@ code {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* Every resize handle: a wide grab area that lights one --mark line down its middle. .vertical draws an upright line, .horizontal a flat one. */
+.resizer {
+  position: relative;
+}
+
+.resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  transition: background 0.15s;
+  /* Only drawn: a line that runs past its handle must not take the pointer from a crossing one. */
+  pointer-events: none;
+}
+
+.resizer.vertical::after {
+  width: var(--mark);
+}
+
+.resizer.horizontal::after {
+  height: var(--mark);
+}
+
+/* Filled rather than outlined: the outline above would be clipped by whatever sits either side of a thin handle. */
+.resizer:hover::after,
+.resizer.dragging::after,
+.resizer:focus-visible::after {
+  background: var(--accent);
+}
+
+.resizer:focus-visible {
+  outline: none;
 }
 
 /* Small uppercase labels shared by every section heading. */

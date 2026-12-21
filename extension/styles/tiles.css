@@ -105,6 +105,7 @@
   padding: 4px;
 }
 
+/* base.css's .resizer draws the line a hover lights, centred in the gap. */
 .tile-divider {
   flex: none;
   z-index: 1;
@@ -120,21 +121,38 @@
   cursor: row-resize;
 }
 
-.tile-divider:hover {
-  background: var(--accent-soft);
+/* The lit line runs through the padding to the outside edge, or to the middle of a crossing divider it meets partway. */
+.tile-divider.vertical::after {
+  top: calc(var(--tile-pad) / -2);
+  bottom: calc(var(--tile-pad) / -2);
 }
 
-/* Filled rather than outlined: base.css's outline would be clipped by the panes either side of a thin bar. */
-.tile-divider:focus-visible {
-  background: var(--accent);
-  outline: none;
+.tile-divider.vertical.outer-start::after {
+  top: calc(-1 * var(--tile-pad));
+}
+
+.tile-divider.vertical.outer-end::after {
+  bottom: calc(-1 * var(--tile-pad));
+}
+
+.tile-divider.horizontal::after {
+  left: calc(var(--tile-pad) / -2);
+  right: calc(var(--tile-pad) / -2);
+}
+
+.tile-divider.horizontal.outer-start::after {
+  left: calc(-1 * var(--tile-pad));
+}
+
+.tile-divider.horizontal.outer-end::after {
+  right: calc(-1 * var(--tile-pad));
 }
 
 /* Where a dragged pane or workspace would land: the half of the pane nearest the edge it is over. */
 .tile-drop {
   position: absolute;
   inset: 0;
-  border: 2px solid var(--accent);
+  border: var(--mark) solid var(--accent);
   background: var(--accent-soft);
   pointer-events: none;
 }
@@ -164,7 +182,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  border: 2px solid var(--accent);
+  border: var(--mark) solid var(--accent);
   background: var(--accent-soft);
   pointer-events: none;
 }
