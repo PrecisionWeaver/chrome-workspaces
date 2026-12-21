@@ -5,6 +5,7 @@ import {
   type Edge,
   edgeAt,
   emptyLayout,
+  equalize,
   focus,
   focusNeighbour,
   type Layout,
@@ -346,6 +347,8 @@ export function createTileView(options: TileViewOptions): TileView {
       // The same pure resize a drag uses, so the minimum holds and the host saves the layout the same way.
       commit(resize(layout, path, index, delta));
     });
+    // Every pane of this split, not only the two beside the divider, gets the same share.
+    bar.addEventListener('dblclick', () => commit(equalize(layout, path)));
     bar.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       bar.setPointerCapture?.(event.pointerId);
