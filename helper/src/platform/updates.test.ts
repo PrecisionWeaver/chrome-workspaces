@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { copyTree, gitTrimmed } from '../../testing/git';
+import { defaultRunShell } from '../admin/shell';
 import { applyUpdate, checkUpdates } from './updates';
 
 const git = gitTrimmed;
@@ -115,12 +116,12 @@ describe('applyUpdate', () => {
     const outcome = await applyUpdate(installed, ranAll(commands));
     expect(outcome).toMatchObject({ ok: true, restart: true, message: expect.stringContaining('1 commit') });
     expect(existsSync(join(installed, 'b.txt'))).toBe(true);
-    expect(commands).toEqual(['npm run build:extension 2>&1 | tail -5']);
+    expect(commands).toEqual(['npm run build:extension 2>&1']);
 
     publish('package.json', '{}');
     const again: string[] = [];
     expect(await applyUpdate(installed, ranAll(again))).toMatchObject({ ok: true });
-    expect(again).toEqual(['npm install --no-audit --no-fund 2>&1 | tail -5', 'npm run build:extension 2>&1 | tail -5']);
+    expect(again).toEqual(['npm install --no-audit --no-fund 2>&1', 'npm run build:extension 2>&1']);
   });
 
   it('fast-forwards to the release tag and names it', async () => {
@@ -144,11 +145,61 @@ describe('applyUpdate', () => {
     expect(commands).toEqual([]);
   });
 
-  it('reports a failed install or build without restarting, and a copy already current', async () => {
+  it.each([
+    ['install', 'npm install failed'],
+    ['build', 'the extension build failed'],
+  ])('goes back to the version it was on when the %s fails, so the update can be tried again', async (failing, said) => {
+    const { installed, publish } = setup();
+    publish('package.json', '{}');
+    const head = git(installed, 'rev-parse', 'HEAD');
+    // A real shell, so a command line that hides its own failure is caught here.
+    const shell = defaultRunShell('/bin/sh');
+    const run = (command: string) =>
+      shell(command.replace(/^npm \S+/, command.startsWith(`npm ${failing === 'install' ? 'install' : 'run'}`) ? 'sh -c "echo exploded; exit 1"' : 'true'));
+    const outcome = await applyUpdate(installed, run);
+    expect(outcome).toMatchObject({ ok: false, restart: false, message: expect.stringContaining(`${said}: exploded`) });
+    expect(git(installed, 'rev-parse', 'HEAD')).toBe(head);
+    expect(await checkUpdates(installed)).toMatchObject({ behind: 1, canUpdate: true });
+    expect(await applyUpdate(installed, ranAll([]))).toMatchObject({ ok: true, restart: true });
+  });
+
+  it('builds the version it went back to, since a failed build leaves no extension, and says when that fails too', async () => {
+    const { installed, publish } = setup();
+    publish('b.txt', 'change');
+    const head = git(installed, 'rev-parse', 'HEAD');
+    const builtAt: string[] = [];
+    const failingOnce = async () => {
+      builtAt.push(git(installed, 'rev-parse', 'HEAD'));
+      return { output: 'exploded', ok: builtAt.length > 1 };
+    };
+    expect((await applyUpdate(installed, failingOnce)).message).not.toContain('by hand');
+    expect(builtAt).toHaveLength(2);
+    expect(builtAt[0]).not.toBe(head);
+    expect(builtAt[1]).toBe(head);
+    const failing = async () => ({ output: 'exploded', ok: false });
+    expect(await applyUpdate(installed, failing)).toMatchObject({ ok: false, message: expect.stringContaining('built by hand') });
+  });
+
+  it('says so when it cannot go back after a failure', async () => {
+    const { installed, publish } = setup();
+    publish('package.json', '{}');
+    // An install that rewrites a file the update brought, which git will not throw away.
+    const run = async () => {
+      writeFileSync(join(installed, 'package.json'), '{"changed":true}');
+      return { output: 'exploded', ok: false };
+    };
+    expect(await applyUpdate(installed, run)).toMatchObject({ ok: false, restart: false, message: expect.stringContaining('could not go back') });
+  });
+
+  it('reports a failed build without restarting, and a copy already current', async () => {
     const { installed, publish } = setup();
     expect(await applyUpdate(installed, ranAll([]))).toMatchObject({ ok: false, message: 'Already up to date.' });
     publish('b.txt', 'change');
     const failing = async () => ({ output: 'tsc exploded', ok: false });
-    expect(await applyUpdate(installed, failing)).toMatchObject({ ok: false, restart: false, message: expect.stringContaining('build failed: tsc exploded') });
+    expect(await applyUpdate(installed, failing)).toMatchObject({
+      ok: false,
+      restart: false,
+      message: expect.stringContaining('build failed: tsc exploded. Still on'),
+    });
   });
 });

@@ -25,6 +25,12 @@ describe('defaultRunShell', () => {
     expect(missing.ok).toBe(false);
     expect(missing.output).toContain('ENOENT');
   });
+
+  it('stops a command that outlasts the time it is given, and says so after what it printed', async () => {
+    const { ok, output } = await defaultRunShell('/bin/sh')('echo started; exec sleep 20', 2000);
+    expect(ok).toBe(false);
+    expect(output).toBe('started\nstopped after 2 seconds');
+  });
 });
 
 describe('defaultSpawnDetached', () => {

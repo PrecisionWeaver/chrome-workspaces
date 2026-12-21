@@ -125,6 +125,14 @@ describe('launchSpec', () => {
     expect(spec.env?.CW_PROMPT).toBe(prompt);
   });
 
+  it('keeps a prompt that starts with a dash from being read as an option, after every option of its own', () => {
+    const spec = launchSpec(
+      { ...workspace, prompt: '- fix the login bug', remote: true },
+      { shell: '/bin/zsh', resumeId: null, hooksFile: '/Users/me/hooks.json' },
+    );
+    expect(spec.args[3]).toContain(`${start(' --remote-control "$CW_REMOTE_NAME" --settings "$CW_HOOKS" -- "$CW_PROMPT"')};`);
+  });
+
   it('resumes rather than re-sending the prompt', () => {
     const spec = launchSpec({ ...workspace, prompt: 'go' }, { shell: '/bin/zsh', resumeId: RESUME });
     expect(spec.args[3]).toContain(`${start(` --resume ${RESUME}`)} ||`);

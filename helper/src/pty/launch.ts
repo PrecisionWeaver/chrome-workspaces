@@ -60,6 +60,7 @@ export function launchSpec(
   const model = workspace.model ?? defaultModel;
   let args = extra.map((arg) => ` '${arg}'`).join('');
   if (model && MODEL_PATTERN.test(model)) args += ` --model '${model}'`;
+  let prompt = '';
   let cleanup = '';
   let attach = '';
   if (resumeId && SESSION_UUID.test(resumeId)) {
@@ -70,7 +71,8 @@ export function launchSpec(
   } else if (workspace.prompt) {
     // The shell expands the prompt from the environment, so its text is never parsed as shell syntax.
     env.CW_PROMPT = workspace.prompt;
-    args += ' "$CW_PROMPT"';
+    // One that starts with a dash (a bulleted list) would be read as an option. Only then, since a wrapper may add options after ours, which `--` would turn into text.
+    prompt = `${workspace.prompt.startsWith('-') ? ' --' : ''} "$CW_PROMPT"`;
     cleanup = 'unset CW_PROMPT; ';
   }
   // Named after the workspace, which is how it is found in claude.ai/code and the mobile app; through the environment, so the name is never parsed as shell syntax.
@@ -83,6 +85,8 @@ export function launchSpec(
     env.CW_HOOKS = hooksFile;
     args += ' --settings "$CW_HOOKS"';
   }
+  // After every option, as nothing past a `--` is read as one.
+  args += prompt;
   // Last, so a `cw` the person linked themselves is the one found; set after the login shell has built its own PATH.
   let path = '';
   if (binDir) {

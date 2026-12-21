@@ -74,9 +74,17 @@ async function run(cwd: string, args: string[], acceptCodes: readonly number[] =
   }
 }
 
+/**
+ * Runs a command that takes paths from `root`, the repository's top, since status and the log give paths from there
+ * whatever directory they ran in. Paths are taken as written: `app/[id]` is a folder, not a pattern matching `app/i`.
+ * A flag and not `run`'s environment, which a commit would hand on to the person's hooks.
+ */
+const onPaths = (root: string, args: string[], ...rest: [acceptCodes?: readonly number[], timeoutMs?: number, keepOverflow?: boolean]): Promise<Ran> =>
+  run(root, ['--literal-pathspecs', ...args], ...rest);
+
 /** Whether git tracks `path`; `ls-files --error-unmatch` exits 1 for one it does not, and anything that fails counts as untracked. */
-async function isTracked(cwd: string, path: string): Promise<boolean> {
-  return (await run(cwd, ['ls-files', '--error-unmatch', '--', path], [0, 1]).catch(() => ({ stdout: '', code: 1 }))).code === 0;
+async function isTracked(root: string, path: string): Promise<boolean> {
+  return (await onPaths(root, ['ls-files', '--error-unmatch', '--', path], [0, 1]).catch(() => ({ stdout: '', code: 1 }))).code === 0;
 }
 
 /** Parses `git status --porcelain=v1 -z --branch`. */
@@ -178,8 +186,8 @@ async function insideRepository(cwd: string, path: string): Promise<string> {
 }
 
 /** A diff from git, cut to DIFF_LIMIT; one too big for git's output buffer is cut too, not refused. */
-async function diffOf(cwd: string, args: string[], acceptCodes: readonly number[] = [0]): Promise<{ diff: string; truncated: boolean }> {
-  return cap((await run(cwd, args, acceptCodes, TIMEOUT_MS, true)).stdout);
+async function diffOf(root: string, args: string[], acceptCodes: readonly number[] = [0]): Promise<{ diff: string; truncated: boolean }> {
+  return cap((await onPaths(root, args, acceptCodes, TIMEOUT_MS, true)).stdout);
 }
 
 function cap(text: string): { diff: string; truncated: boolean } {
@@ -260,21 +268,22 @@ export function createGitService(): GitService {
 
   /** The unified diff of a file: since the base, in a commit, or in the working tree against HEAD. */
   async function diffText(cwd: string, path: string, sha: string | null, base: boolean): Promise<{ diff: string; truncated: boolean }> {
+    const { root } = await locate(cwd);
     if (base) {
       const mergeBase = (await run(cwd, ['merge-base', await findBase(cwd), 'HEAD'])).stdout.trim();
-      return diffOf(cwd, ['diff', '--no-color', '--find-renames', mergeBase, 'HEAD', '--', path]);
+      return diffOf(root, ['diff', '--no-color', '--find-renames', mergeBase, 'HEAD', '--', path]);
     }
-    if (sha !== null) return diffOf(cwd, ['show', '--no-color', '--format=', '--find-renames', sha, '--', path]);
-    if (await isTracked(cwd, path)) {
+    if (sha !== null) return diffOf(root, ['show', '--no-color', '--format=', '--find-renames', sha, '--', path]);
+    if (await isTracked(root, path)) {
       // Staged and unstaged together; a repository with no commits has no HEAD to compare to.
-      const head = await diffOf(cwd, ['diff', '--no-color', 'HEAD', '--', path], [0, 128]).catch(() => null);
+      const head = await diffOf(root, ['diff', '--no-color', 'HEAD', '--', path], [0, 128]).catch(() => null);
       if (head?.diff) return head;
-      return diffOf(cwd, ['diff', '--no-color', '--cached', '--', path]);
+      return diffOf(root, ['diff', '--no-color', '--cached', '--', path]);
     }
     // Untracked: shown whole, as an addition. A symlink in the repository could point anywhere, and `--no-index` would follow it out.
     await insideRepository(cwd, path);
     // Exit code 1 only means the files differ.
-    return diffOf(cwd, ['diff', '--no-color', '--no-index', '--', '/dev/null', path], [0, 1]);
+    return diffOf(root, ['diff', '--no-color', '--no-index', '--', '/dev/null', path], [0, 1]);
   }
 
   async function readText(cwd: string, path: string): Promise<{ content: string; truncated: boolean; binary: boolean }> {
@@ -349,15 +358,16 @@ export function createGitService(): GitService {
     async stage(cwd, paths, stage) {
       const list = repoPaths(paths);
       const scope = list.length ? list : ['.'];
+      const { root } = await locate(cwd);
       if (stage) {
-        await run(cwd, list.length ? ['add', '--', ...scope] : ['add', '-A']);
+        await onPaths(root, list.length ? ['add', '--', ...scope] : ['add', '-A']);
         return `Staged ${list.length ? `${list.length} file${list.length === 1 ? '' : 's'}` : 'everything'}.`;
       }
       try {
-        await run(cwd, ['restore', '--staged', '--', ...scope]);
+        await onPaths(root, ['restore', '--staged', '--', ...scope]);
       } catch {
         // A repository with no commits has no HEAD to restore from; removing from the index is the same.
-        await run(cwd, ['rm', '--cached', '-r', '-q', '--', ...scope]);
+        await onPaths(root, ['rm', '--cached', '-r', '-q', '--', ...scope]);
       }
       return `Unstaged ${list.length ? `${list.length} file${list.length === 1 ? '' : 's'}` : 'everything'}.`;
     },
@@ -365,10 +375,11 @@ export function createGitService(): GitService {
     async discard(cwd, paths) {
       const list = repoPaths(paths);
       if (list.length === 0) throw new Error('choose which files to discard');
+      const { root } = await locate(cwd);
       for (const path of list) {
         // `clean` only removes untracked files, and `restore` only touches tracked ones, so neither can reach the other's.
-        if (await isTracked(cwd, path)) await run(cwd, ['restore', '--', path]);
-        else await run(cwd, ['clean', '-f', '-q', '--', path]);
+        if (await isTracked(root, path)) await onPaths(root, ['restore', '--', path]);
+        else await onPaths(root, ['clean', '-f', '-q', '--', path]);
       }
       return `Discarded ${list.length} file${list.length === 1 ? '' : 's'}.`;
     },

@@ -49,7 +49,15 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
       ws.on('error', (error) => console.error(`socket: ${errorMessage(error)}`));
       const url = req.url ?? '/';
       if (options.control && new URL(url, 'http://localhost').pathname === '/control') options.control.add(ws);
-      else handleConnection(ws, url, options);
+      else {
+        try {
+          handleConnection(ws, url, options);
+        } catch (error) {
+          // Attaching can start the session, and node-pty throws when it cannot (no processes or ptys left); that must not take every terminal down.
+          console.error(`attach: could not start the session: ${errorMessage(error)}`);
+          ws.close(1011, 'could not start the session');
+        }
+      }
     });
   });
 

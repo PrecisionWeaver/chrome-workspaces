@@ -37,7 +37,7 @@ export interface AdminOptions {
   /** Archived workspaces whose session files are still kept, so a transcript the ledger has not yet counted is counted into it. */
   archived?: () => { id: string; name: string; transcript: string }[];
   /** Runs a command line in a login shell, resolving with its output and whether it exited cleanly. */
-  runShell: (command: string) => Promise<{ output: string; ok: boolean }>;
+  runShell: (command: string, timeoutMs?: number) => Promise<{ output: string; ok: boolean }>;
   /** Starts a command that outlives the helper. */
   spawnDetached: (command: string) => void;
   /** Whether launchd runs this process. */

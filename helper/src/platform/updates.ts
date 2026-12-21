@@ -6,6 +6,9 @@ import { errorMessage } from '../../../shared/protocol/errors';
 const execFileAsync = promisify(execFile);
 
 const GIT_TIMEOUT_MS = 60_000;
+// A cold npm install on a slow connection takes minutes.
+const COMMAND_TIMEOUT_MS = 10 * 60_000;
+const BUILD = 'npm run build:extension 2>&1';
 const COMMITS_SHOWN = 20;
 // Only plain release tags count: `npm run release` makes `vX.Y.Z`.
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
@@ -74,9 +77,10 @@ export interface UpdateOutcome {
 
 /**
  * Fast-forwards to the newest release (or the upstream), installs dependencies if they changed, and rebuilds the extension.
+ * When either fails it goes back to the version it was on, which is still the one running, so the update can be tried again.
  * `run` runs a command line in the repository (through a login shell, so npm is found).
  */
-export async function applyUpdate(repo: string, run: (command: string) => Promise<{ output: string; ok: boolean }>): Promise<UpdateOutcome> {
+export async function applyUpdate(repo: string, run: (command: string, timeoutMs: number) => Promise<{ output: string; ok: boolean }>): Promise<UpdateOutcome> {
   // Checked again here: the state may have changed since the card was drawn.
   const status = await checkUpdates(repo);
   if (!status.canUpdate) return { ok: false, message: status.reason ?? 'Nothing to update.', restart: false };
@@ -86,14 +90,29 @@ export async function applyUpdate(repo: string, run: (command: string) => Promis
   const after = await git(repo, ['rev-parse', 'HEAD']);
   const changed = (await git(repo, ['diff', '--name-only', before, after])).split('\n');
 
+  const failed = async (what: string, output: string): Promise<UpdateOutcome> => {
+    const said = `The update did not finish: ${what} failed: ${output.split('\n').pop()}.`;
+    try {
+      // `--keep` stops rather than lose a change made to a tracked file meanwhile.
+      await git(repo, ['reset', '--keep', '--quiet', before]);
+    } catch (error) {
+      return { ok: false, message: `${said} It could not go back to ${status.current} (${errorMessage(error)}), so finish it by hand.`, restart: false };
+    }
+    return { ok: false, message: `${said} Still on ${status.current}, so it can be tried again.`, restart: false };
+  };
+
+  // Not piped through anything: a pipeline's exit code is its last command's, which would hide a failure here.
   if (changed.some((file) => file === 'package.json' || file === 'package-lock.json')) {
-    const install = await run('npm install --no-audit --no-fund 2>&1 | tail -5');
-    if (!install.ok)
-      return { ok: false, message: `Updated to ${after.slice(0, 7)}, but npm install failed: ${install.output.split('\n').pop()}`, restart: false };
+    const install = await run('npm install --no-audit --no-fund 2>&1', COMMAND_TIMEOUT_MS);
+    if (!install.ok) return failed('npm install', install.output);
   }
-  const build = await run('npm run build:extension 2>&1 | tail -5');
-  if (!build.ok)
-    return { ok: false, message: `Updated to ${after.slice(0, 7)}, but the extension build failed: ${build.output.split('\n').pop()}`, restart: false };
+  const build = await run(BUILD, COMMAND_TIMEOUT_MS);
+  if (!build.ok) {
+    const outcome = await failed('the extension build', build.output);
+    // A build empties extension/dist first, so the version gone back to is built again for Chrome to have one to load.
+    const again = await run(BUILD, COMMAND_TIMEOUT_MS);
+    return again.ok ? outcome : { ...outcome, message: `${outcome.message} The extension has to be built by hand: npm run build:extension.` };
+  }
   return {
     ok: true,
     message: `Updated ${status.current} → ${status.release ?? after.slice(0, 7)} (${status.behind} commit${status.behind === 1 ? '' : 's'}). The helper is restarting; reload the extension to finish.`,

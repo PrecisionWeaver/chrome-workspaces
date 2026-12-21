@@ -3,12 +3,17 @@ import { el } from '../ui/dom';
 import { formatCpu, formatDuration, formatKb } from '../ui/format';
 import { actions, card, guarded, plain, row, type SettingsContext } from './settings-parts';
 
-/** The last update check: its answer, whether one is running, and whether an update has just been applied. */
+/** The last update check: its answer and whether one is running; then how applying the update is going. */
 export interface UpdatesState {
   status: UpdateStatus | null;
   error: string | null;
   checking: boolean;
-  applied: boolean;
+  /** The helper is updating, and has not answered yet. */
+  applying?: boolean;
+  /** What the helper said when an update failed; it can be tried again. */
+  failure?: string;
+  /** What the helper said once the update was applied. */
+  applied: string | null;
 }
 
 /** What the Helper card remembers between redraws. */
@@ -20,6 +25,12 @@ export interface HelperState {
 
 export const newHelperState = (): HelperState => ({ logText: null, updates: null });
 
+/** Takes the helper's answer to an update into the card, which showed it as under way until now. */
+export function updateAnswered(state: HelperState, { ok, message }: { ok: boolean; message: string }): void {
+  const status = state.updates?.status ?? null;
+  state.updates = { status, error: null, checking: false, ...(ok ? { applied: message } : { applied: null, failure: message }) };
+}
+
 const UNMANAGED = 'Started by hand, so launchd cannot restart it. Run npm run agent:start to manage it.';
 
 /** The rows and buttons about this copy of the app being current: what runs, what the newest release is, and updating to it. */
@@ -28,7 +39,7 @@ function versionParts(ctx: SettingsContext, state: HelperState, commit: string |
   const check = plain(
     updates?.checking ? 'Checking…' : 'Check for updates',
     () => {
-      state.updates = { status: updates?.status ?? null, error: null, checking: true, applied: false };
+      state.updates = { status: updates?.status ?? null, error: null, checking: true, applied: null };
       ctx.send({ type: 'checkUpdates' });
       ctx.render();
     },
@@ -41,7 +52,7 @@ function versionParts(ctx: SettingsContext, state: HelperState, commit: string |
     const reload = plain('Reload extension', () => chrome.runtime.reload(), 'Finishes the update: the new panel code loads');
     return {
       rows: [row('Version', commit ?? 'unknown')],
-      notes: [el('p', 'Updated. The helper is restarting, so every terminal ends; reload the extension to load the new panel.', 'settings-note')],
+      notes: [el('p', updates.applied, 'settings-note')],
       buttons: [reload],
     };
   }
@@ -66,14 +77,23 @@ function versionParts(ctx: SettingsContext, state: HelperState, commit: string |
     notes.push(list);
     if (!status.canUpdate && status.reason) notes.push(el('p', status.reason, 'settings-note warn'));
   }
+  if (updates?.failure) notes.push(el('p', updates.failure, 'settings-note warn'));
+  if (updates?.applying) {
+    notes.push(el('p', 'Updating. Installing and building can take a few minutes; the helper then restarts, which ends every terminal.', 'settings-note'));
+    const busy = plain('Updating…', () => {});
+    busy.disabled = true;
+    // Checking stays on offer: it is the way out if the helper went away and never answers.
+    return { rows, notes, buttons: [check, busy] };
+  }
   const apply = guarded(
     ctx,
     'apply-update',
     'Update now',
     'Update, rebuild and restart?',
     () => {
-      state.updates = { status, error: null, checking: false, applied: true };
-      ctx.request({ action: 'applyUpdate' });
+      if (ctx.send({ type: 'admin', request: { action: 'applyUpdate' } }))
+        state.updates = { status, error: null, checking: false, applying: true, applied: null };
+      else ctx.showResult({ ok: false, message: 'The helper is not connected, so nothing was updated. Try again once it is.' });
       ctx.render();
     },
     { disabled: status.canUpdate ? undefined : (status.reason ?? 'Nothing to update.') },
