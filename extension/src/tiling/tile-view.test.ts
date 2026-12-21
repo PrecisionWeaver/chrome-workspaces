@@ -479,6 +479,33 @@ describe('dividers', () => {
   });
 });
 
+describe('double-clicking a divider', () => {
+  const doubleClick = (bar: Element) => bar.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+  const leaf = (id: string) => ({ kind: 'leaf' as const, id });
+
+  it.each(['row', 'column'] as const)('evens out every pane of a %s, not only the two beside it, and tells the host', async (direction) => {
+    const { view, container, onLayout } = await make();
+    view.render({ root: { kind: 'split', direction, sizes: [0.6, 0.3, 0.1], children: [leaf(A), leaf(B), leaf(C)] }, focused: A });
+    const bars = container.querySelectorAll('.tile-divider');
+    doubleClick(bars[1]);
+    expect((view.layout.root as { sizes: number[] }).sizes).toEqual([1 / 3, 1 / 3, 1 / 3]);
+    expect(onLayout).toHaveBeenLastCalledWith(view.layout);
+    expect(bars[0].getAttribute('aria-valuenow')).toBe('50');
+    // Already even, so there is nothing to report.
+    onLayout.mockClear();
+    doubleClick(bars[0]);
+    expect(onLayout).not.toHaveBeenCalled();
+  });
+
+  it('leaves the split around a nested one as it was', async () => {
+    const { view, container } = await make();
+    const column = { kind: 'split' as const, direction: 'column' as const, sizes: [0.9, 0.1], children: [leaf(B), leaf(C)] };
+    view.render({ root: { kind: 'split', direction: 'row', sizes: [0.7, 0.3], children: [leaf(A), column] }, focused: A });
+    doubleClick(container.querySelector('.tile-divider.column') as Element);
+    expect(view.layout.root).toMatchObject({ sizes: [0.7, 0.3], children: [leaf(A), { sizes: [0.5, 0.5] }] });
+  });
+});
+
 describe('dividers from the keyboard', () => {
   const press = (bar: HTMLElement, key: string, init: KeyboardEventInit = {}) => {
     const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });

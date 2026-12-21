@@ -174,15 +174,20 @@ export function prune(layout: Layout, liveIds: Iterable<string>): Layout {
     .reduce((acc, id) => close(acc, id), layout);
 }
 
-function resizeAt(node: Node, path: readonly number[], index: number, delta: number): Node {
+/** The tree with `change` applied to the split at `path`; the same node when there is no split there or nothing changed. */
+function updateSplit(node: Node, path: readonly number[], change: (split: Split) => Split): Node {
   if (node.kind === 'leaf') return node;
   if (path.length > 0) {
     const [head, ...rest] = path;
     const child = node.children[head];
     if (!child) return node;
-    const next = resizeAt(child, rest, index, delta);
+    const next = updateSplit(child, rest, change);
     return next === child ? node : { ...node, children: node.children.map((c, i) => (i === head ? next : c)) };
   }
+  return change(node);
+}
+
+function resizeSplit(node: Split, index: number, delta: number): Split {
   if (index < 0 || index + 1 >= node.children.length) return node;
   const before = node.sizes[index];
   const total = before + node.sizes[index + 1];
@@ -204,7 +209,17 @@ function resizeAt(node: Node, path: readonly number[], index: number, delta: num
  */
 export function resize(layout: Layout, path: readonly number[], index: number, delta: number): Layout {
   if (layout.root === null) return layout;
-  const root = resizeAt(layout.root, path, index, delta);
+  const root = updateSplit(layout.root, path, (node) => resizeSplit(node, index, delta));
+  return root === layout.root ? layout : { ...layout, root };
+}
+
+/** Gives every child of the split at `path` the same share; splits inside or around it keep their sizes. */
+export function equalize(layout: Layout, path: readonly number[]): Layout {
+  if (layout.root === null) return layout;
+  const root = updateSplit(layout.root, path, (node) => {
+    const share = 1 / node.children.length;
+    return node.sizes.every((size) => size === share) ? node : { ...node, sizes: node.sizes.map(() => share) };
+  });
   return root === layout.root ? layout : { ...layout, root };
 }
 

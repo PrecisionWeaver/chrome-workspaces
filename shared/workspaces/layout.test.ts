@@ -4,6 +4,7 @@ import {
   type Edge,
   edgeAt,
   emptyLayout,
+  equalize,
   focus,
   focusNeighbour,
   hasPane,
@@ -272,6 +273,32 @@ describe('resize', () => {
     expect(resize(two, [], 0, 0)).toBe(two);
     expect(resize(emptyLayout(), [], 0, 0.1)).toEqual(emptyLayout());
     expect(resize(singleLayout('a'), [], 0, 0.1)).toEqual(singleLayout('a'));
+  });
+});
+
+describe('equalize', () => {
+  it('gives every child of the split the same share', () => {
+    const two: Layout = { root: column([0.8, 0.2], leaf('a'), leaf('b')), focused: 'a' };
+    expect(equalize(two, [])).toEqual({ root: column([0.5, 0.5], leaf('a'), leaf('b')), focused: 'a' });
+    const three: Layout = { root: row([0.5, 0.25, 0.25], leaf('a'), leaf('b'), leaf('c')), focused: 'b' };
+    const next = equalize(three, []);
+    expect(next).toEqual({ root: row([1 / 3, 1 / 3, 1 / 3], leaf('a'), leaf('b'), leaf('c')), focused: 'b' });
+    expect(isValidLayout(next)).toBe(true);
+  });
+
+  it('changes only the split at the path', () => {
+    const nested: Layout = { root: row([0.7, 0.3], leaf('a'), column([0.9, 0.1], leaf('b'), leaf('c'))), focused: 'a' };
+    expect(equalize(nested, [1]).root).toEqual(row([0.7, 0.3], leaf('a'), column([0.5, 0.5], leaf('b'), leaf('c'))));
+    expect(equalize(nested, []).root).toEqual(row([0.5, 0.5], leaf('a'), column([0.9, 0.1], leaf('b'), leaf('c'))));
+  });
+
+  it('returns the same layout when the split is already even or does not exist', () => {
+    const even: Layout = { root: row([0.5, 0.5], leaf('a'), leaf('b')), focused: 'a' };
+    expect(equalize(even, [])).toBe(even);
+    expect(equalize(even, [0])).toBe(even); // path ends at a pane
+    expect(equalize(even, [5])).toBe(even); // no such child
+    const empty = emptyLayout();
+    expect(equalize(empty, [])).toBe(empty);
   });
 });
 
