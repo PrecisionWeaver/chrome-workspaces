@@ -8,7 +8,7 @@ import { type ConfigEditor, createConfigEditor } from './settings-config-edit';
 import type { PrefsHandle, SettingsContext } from './settings-parts';
 import { setupCard, setupChecklist, shownWarnings, warningsCard } from './settings-attention';
 import { preferencesCard, SHORTCUTS, shortcutsCard } from './settings-preferences';
-import { helperCard, type HelperState, newHelperState } from './settings-helper';
+import { helperCard, type HelperState, newHelperState, updateAnswered } from './settings-helper';
 import { newSessionsState, type SessionsState, workspacesCard } from './settings-sessions';
 import { planCard, usageCard } from './settings-usage';
 import { warningKey } from '../../../shared/usage/guardrails';
@@ -203,7 +203,7 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
     show,
     close,
     setUpdates(message) {
-      helper.updates = { status: message.status, error: message.error, checking: false, applied: false };
+      helper.updates = { status: message.status, error: message.error, checking: false, applied: null };
       if (isOpen) render();
     },
     setTimeline(message) {
@@ -244,6 +244,10 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
     },
     setResult(message) {
       showResult(message);
+      if (message.action === 'applyUpdate') {
+        updateAnswered(helper, message);
+        if (isOpen) render();
+      }
       if (isOpen) poll();
     },
     setLog(text) {

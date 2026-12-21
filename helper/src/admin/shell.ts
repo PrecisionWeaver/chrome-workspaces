@@ -5,15 +5,20 @@ import { AGENT_LABEL } from '../platform/config';
 
 const execFileAsync = promisify(execFile);
 
-/** Runs a command line in a login shell, resolving with its output and whether it exited cleanly. */
+const TIMEOUT_MS = 15_000;
+
+/** Runs a command line in a login shell, resolving with its output and whether it exited cleanly in the time it is given. */
 export function defaultRunShell(shell: string) {
-  return async (command: string): Promise<{ output: string; ok: boolean }> => {
+  return async (command: string, timeoutMs = TIMEOUT_MS): Promise<{ output: string; ok: boolean }> => {
     try {
-      const { stdout, stderr } = await execFileAsync(shell, ['-l', '-c', command], { timeout: 15_000, maxBuffer: 1024 * 1024 });
+      const { stdout, stderr } = await execFileAsync(shell, ['-l', '-c', command], { timeout: timeoutMs, maxBuffer: 1024 * 1024 });
       return { output: `${stdout}${stderr}`.trim(), ok: true };
     } catch (error) {
-      const { stdout, stderr } = error as { stdout?: string; stderr?: string };
-      return { output: `${stdout ?? ''}${stderr ?? ''}`.trim() || errorMessage(error), ok: false };
+      const { stdout, stderr, killed, code } = error as { stdout?: string; stderr?: string; killed?: boolean; code?: number | string | null };
+      const printed = `${stdout ?? ''}${stderr ?? ''}`.trim();
+      // Too much output ends a command as well, but with a code of its own.
+      if (killed && code === null) return { output: `${printed}\nstopped after ${timeoutMs / 1000} seconds`.trim(), ok: false };
+      return { output: printed || errorMessage(error), ok: false };
     }
   };
 }

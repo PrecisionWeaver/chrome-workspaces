@@ -248,6 +248,49 @@ describe('git service writes', () => {
     await expect(service.discard(dir, [])).rejects.toThrow('choose');
   });
 
+  it('works from a subdirectory, where the paths it is given are still the root’s', async () => {
+    const dir = repo();
+    const sub = join(dir, 'sub');
+    mkdirSync(sub);
+    writeFileSync(join(sub, 'b.txt'), 'old\n');
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-qm', 'sub');
+    const sha = git(dir, 'rev-parse', 'HEAD').trim();
+    writeFileSync(join(dir, 'a.txt'), 'changed\n');
+    writeFileSync(join(sub, 'b.txt'), 'new\n');
+    writeFileSync(join(sub, 'junk.txt'), 'junk\n');
+
+    expect((await service.diff(sub, 'sub/b.txt', null)).diff).toContain('+new');
+    expect((await service.diff(sub, 'sub/junk.txt', null)).diff).toContain('+junk');
+    expect((await service.diff(sub, 'sub/b.txt', sha)).diff).toContain('+old');
+    await service.stage(sub, ['a.txt', 'sub/b.txt'], true);
+    expect(await names(dir)).toEqual(['?? sub/junk.txt', 'M  a.txt', 'M  sub/b.txt']);
+    await service.stage(sub, [], false);
+    expect(await names(dir)).toEqual([' M a.txt', ' M sub/b.txt', '?? sub/junk.txt']);
+    await service.discard(sub, ['sub/b.txt', 'sub/junk.txt']);
+    expect(readFileSync(join(sub, 'b.txt'), 'utf8')).toBe('old\n');
+    expect(existsSync(join(sub, 'junk.txt'))).toBe(false);
+  });
+
+  it('takes a path as it is written, not as a pattern that reaches its neighbours', async () => {
+    const dir = repo();
+    for (const folder of ['[id]', 'd']) {
+      mkdirSync(join(dir, folder));
+      writeFileSync(join(dir, folder, 'page.txt'), 'old\n');
+    }
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-qm', 'pages');
+    for (const folder of ['[id]', 'd']) writeFileSync(join(dir, folder, 'page.txt'), 'new\n');
+
+    await service.stage(dir, ['[id]/page.txt'], true);
+    expect(await names(dir)).toEqual([' M d/page.txt', 'M  [id]/page.txt']);
+    await service.stage(dir, ['[id]/page.txt'], false);
+    expect((await service.diff(dir, '[id]/page.txt', null)).diff).not.toContain('d/page.txt b/d');
+    await service.discard(dir, ['[id]/page.txt']);
+    expect(readFileSync(join(dir, '[id]', 'page.txt'), 'utf8')).toBe('old\n');
+    expect(readFileSync(join(dir, 'd', 'page.txt'), 'utf8')).toBe('new\n');
+  });
+
   it('refuses paths that climb out of the repository, for every write', async () => {
     const dir = repo();
     for (const bad of ['../x', '/etc/passwd', 'a/../../b']) {

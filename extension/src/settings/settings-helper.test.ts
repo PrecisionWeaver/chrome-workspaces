@@ -88,14 +88,14 @@ describe('helperCard', () => {
     it('marks the check as running, asks the helper, and redraws', () => {
       const { ctx, sent, renders } = fakeContext();
       button('Check for updates', helperCard(ctx, state, makeSnapshot())).click();
-      expect(state.updates).toEqual({ status: null, error: null, checking: true, applied: false });
+      expect(state.updates).toEqual({ status: null, error: null, checking: true, applied: null });
       expect(sent).toEqual([{ type: 'checkUpdates' }]);
       expect(renders()).toBe(1);
     });
 
     it('keeps the last answer while a new check runs, and cannot be pressed again meanwhile', () => {
       const { ctx } = fakeContext();
-      state.updates = { status: status({ behind: 1, commits: [{ short: 'def5678', subject: 'Fix it' }] }), error: null, checking: false, applied: false };
+      state.updates = { status: status({ behind: 1, commits: [{ short: 'def5678', subject: 'Fix it' }] }), error: null, checking: false, applied: null };
       button('Check for updates', helperCard(ctx, state, makeSnapshot())).click();
       expect(state.updates.status?.behind).toBe(1);
       expect(state.updates.checking).toBe(true);
@@ -107,7 +107,7 @@ describe('helperCard', () => {
   describe('the version rows for each answer', () => {
     it('shows what tracks what, and the latest release, when up to date', () => {
       const { ctx } = fakeContext();
-      state.updates = { status: status(), error: null, checking: false, applied: false };
+      state.updates = { status: status(), error: null, checking: false, applied: null };
       const node = helperCard(ctx, state, makeSnapshot());
       expect(kv(node).Version).toBe('abc1234 on main (tracks origin/main)');
       expect(kv(node)['Latest release']).toBe('v0.24.0');
@@ -118,7 +118,7 @@ describe('helperCard', () => {
 
     it('leaves out the upstream and the release when there are none', () => {
       const { ctx } = fakeContext();
-      state.updates = { status: status({ upstream: null, release: null }), error: null, checking: false, applied: false };
+      state.updates = { status: status({ upstream: null, release: null }), error: null, checking: false, applied: null };
       const node = helperCard(ctx, state, makeSnapshot());
       expect(kv(node).Version).toBe('abc1234 on main');
       expect(kv(node)['Latest release']).toBeUndefined();
@@ -130,7 +130,7 @@ describe('helperCard', () => {
         { short: 'def5678', subject: 'Fix it' },
         { short: '9876543', subject: 'Tidy up' },
       ];
-      state.updates = { status: status({ behind: 5, commits }), error: null, checking: false, applied: false };
+      state.updates = { status: status({ behind: 5, commits }), error: null, checking: false, applied: null };
       const node = helperCard(ctx, state, makeSnapshot());
       expect(kv(node).Available).toBe('5 new commits');
       expect([...node.querySelectorAll('.update-commit')].map((c) => c.textContent)).toEqual(['def5678  Fix it', '9876543  Tidy up', '…and 3 more']);
@@ -143,7 +143,7 @@ describe('helperCard', () => {
         status: status({ behind: 1, commits: [{ short: 'def5678', subject: 'Fix it' }], canUpdate: false, reason: 'Local changes would be lost.' }),
         error: null,
         checking: false,
-        applied: false,
+        applied: null,
       };
       const node = helperCard(ctx, state, makeSnapshot());
       expect(kv(node).Available).toBe('1 new commit');
@@ -155,7 +155,7 @@ describe('helperCard', () => {
 
     it('says when a check failed, and keeps the check button', () => {
       const { ctx } = fakeContext();
-      state.updates = { status: status(), error: 'no network', checking: false, applied: false };
+      state.updates = { status: status(), error: 'no network', checking: false, applied: null };
       const node = helperCard(ctx, state, makeSnapshot());
       expect(kv(node).Version).toBe('abc1234');
       expect([...node.querySelectorAll('.settings-note.warn')].map((n) => n.textContent)).toEqual(['Could not check: no network']);
@@ -164,25 +164,42 @@ describe('helperCard', () => {
   });
 
   describe('applying an update', () => {
-    it('asks twice, then tells the helper and remembers that it was applied', () => {
-      const { ctx, requests, renders } = fakeContext();
-      state.updates = { status: status({ behind: 1, commits: [{ short: 'def5678', subject: 'Fix it' }] }), error: null, checking: false, applied: false };
+    it('asks twice, then tells the helper and shows the update as under way', () => {
+      const { ctx, sent, renders } = fakeContext();
+      state.updates = { status: status({ behind: 1, commits: [{ short: 'def5678', subject: 'Fix it' }] }), error: null, checking: false, applied: null };
       const node = helperCard(ctx, state, makeSnapshot());
       const update = button('Update now', node);
       update.click();
-      expect(requests).toEqual([]);
+      expect(sent).toEqual([]);
       expect(button('Update, rebuild and restart?', helperCard(ctx, state, makeSnapshot()))).toBeDefined();
       update.click();
-      expect(requests).toEqual([{ action: 'applyUpdate' }]);
-      expect(state.updates.applied).toBe(true);
+      expect(sent).toEqual([{ type: 'admin', request: { action: 'applyUpdate' } }]);
+      const busy = helperCard(ctx, state, makeSnapshot());
+      expect(button('Updating…', busy).disabled).toBe(true);
+      expect(button('Reload extension', busy)).toBeUndefined();
       expect(renders()).toBeGreaterThanOrEqual(2);
+    });
+
+    it('does not claim to be updating when the helper is not connected', () => {
+      const { ctx, results } = fakeContext();
+      state.updates = { status: status({ behind: 1 }), error: null, checking: false, applied: null };
+      const update = button('Update now', helperCard({ ...ctx, send: () => false }, state, makeSnapshot()));
+      update.click();
+      update.click();
+      expect(results).toEqual([{ ok: false, message: expect.stringContaining('not connected') }]);
+      expect(button('Updating…', helperCard(ctx, state, makeSnapshot()))).toBeUndefined();
     });
 
     it('once applied, offers only to reload the extension, and reloads at one click', () => {
       const { ctx } = fakeContext();
-      state.updates = { status: status({ behind: 1 }), error: null, checking: false, applied: true };
+      state.updates = {
+        status: status({ behind: 1 }),
+        error: null,
+        checking: false,
+        applied: 'Updated abc1234 → v0.24.0 (1 commit). Restart the helper by hand, then reload the extension.',
+      };
       const node = helperCard(ctx, state, makeSnapshot());
-      expect(notes(node)).toEqual(['Updated. The helper is restarting, so every terminal ends; reload the extension to load the new panel.']);
+      expect(notes(node)).toEqual(['Updated abc1234 → v0.24.0 (1 commit). Restart the helper by hand, then reload the extension.']);
       expect(button('Check for updates', node)).toBeUndefined();
       expect(button('Update now', node)).toBeUndefined();
       button('Reload extension', node).click();

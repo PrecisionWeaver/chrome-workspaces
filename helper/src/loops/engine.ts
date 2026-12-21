@@ -8,6 +8,7 @@ import {
   findLoop,
   isLoopRun,
   type Loop,
+  type LoopAction,
   type LoopRun,
   newRun,
   nextAction,
@@ -216,7 +217,7 @@ export class LoopEngine implements LoopService {
       if (!this.timers.has(id)) this.lookIn(id, this.settleMs - (now - since));
       return;
     }
-    const action = nextAction(run, true, turnPrompts(this.options.activity(id) ?? [], run.sentAt));
+    const action = this.nextFor(id, run);
     // A repeating step's turn is over: it moves on only once its check passes.
     if ((action === 'deliver' || action === 'finish') && wantsCheck(run)) {
       this.verify(id, run);
@@ -227,14 +228,23 @@ export class LoopEngine implements LoopService {
         this.deliver(id, run);
         break;
       case 'pause':
-        this.log(`${run.loop} paused in ${id}: a message that is not the loop's was sent`);
-        this.set(id, { ...run, state: 'paused' });
+        this.pause(id, run);
         break;
       case 'finish':
         this.log(`${run.loop} finished in ${id}`);
         this.end(id, run, 'finished');
         break;
     }
+  }
+
+  /** What the run does next if claude is idle, going by the prompts it has been sent since the step. */
+  private nextFor(id: string, run: LoopRun): LoopAction {
+    return nextAction(run, true, turnPrompts(this.options.activity(id) ?? [], run.sentAt));
+  }
+
+  private pause(id: string, run: LoopRun): void {
+    this.log(`${run.loop} paused in ${id}: a message that is not the loop's was sent`);
+    this.set(id, { ...run, state: 'paused' });
   }
 
   private deliver(id: string, run: LoopRun): void {
@@ -259,6 +269,16 @@ export class LoopEngine implements LoopService {
     this.log(`${run.loop} checking step ${run.sent} of ${run.steps.length} in ${id}`);
     void this.evaluate(id, run.steps[run.sent - 1].until as StepCheck, run.sentAt).then((result) => {
       if (this.active.get(id) !== checking) return;
+      // A check can run for minutes, and the person may have taken over meanwhile.
+      if (this.nextFor(id, run) === 'pause') {
+        this.pause(id, run);
+        return;
+      }
+      // Claude is busy, or asking something that a retry's Enter would answer: the step is checked again once it is idle.
+      if (this.options.status(id) !== 'idle') {
+        this.set(id, run);
+        return;
+      }
       if (result.ok) {
         const next = passed(run, this.stamp());
         this.log(`${run.loop} step ${run.sent} passed its check in ${id}`);

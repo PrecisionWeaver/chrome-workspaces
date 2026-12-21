@@ -546,9 +546,23 @@ describe('the cards', () => {
       expect(requests()).toEqual([]);
       button('Update, rebuild and restart?', card('Helper')).click();
       expect(requests()).toEqual([{ action: 'applyUpdate' }]);
-      expect(text('.settings-note', card('Helper'))[0]).toContain('The helper is restarting');
+      expect(button('Updating…', card('Helper')).disabled).toBe(true);
+      expect(button('Reload extension', card('Helper'))).toBeUndefined();
+      view.setResult({ type: 'adminResult', action: 'applyUpdate', ok: true, message: 'Updated. The helper is restarting.' });
+      expect(text('.settings-note', card('Helper'))).toEqual(['Updated. The helper is restarting.']);
       button('Reload extension', card('Helper')).click();
       expect(fake.mock.runtime.reload).toHaveBeenCalled();
+    });
+
+    it('says why an update failed and lets it be tried again', async () => {
+      await open();
+      view.setUpdates({ type: 'updates', status: status({ behind: 1, commits: [{ short: 'a1', subject: 'Fix it' }] }), error: null });
+      button('Update now', card('Helper')).click();
+      button('Update, rebuild and restart?', card('Helper')).click();
+      view.setResult({ type: 'adminResult', action: 'applyUpdate', ok: false, message: 'Not updated: npm install failed.' });
+      expect(text('.settings-note.warn', card('Helper'))).toEqual(['Not updated: npm install failed.']);
+      expect(button('Update now', card('Helper')).disabled).toBe(false);
+      expect(button('Reload extension', card('Helper'))).toBeUndefined();
     });
 
     it('cannot update when it is not safe, and says why', async () => {

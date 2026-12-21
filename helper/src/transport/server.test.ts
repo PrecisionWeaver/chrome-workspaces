@@ -148,6 +148,18 @@ describe('helper server', () => {
     ws.close();
   });
 
+  it('closes only that socket when its session cannot be started', async () => {
+    await start((id) => {
+      if (id === 'broken') throw new Error('posix_spawnp failed.');
+      return undefined;
+    });
+    expect(await closeCode(connect('/attach?session=broken'))).toBe(1011);
+    const next = connect('/attach?session=cat');
+    await new Promise((resolve) => next.on('open', resolve));
+    expect(sessions.get('cat')?.exited).toBe(false);
+    next.close();
+  });
+
   it('ends the monitor when the last panel leaves, but keeps any other session running', async () => {
     await start((id) => sessions.create({ id, command: '/bin/cat', args: [], cwd: tmpdir() }));
     const open = async (id: string) => {

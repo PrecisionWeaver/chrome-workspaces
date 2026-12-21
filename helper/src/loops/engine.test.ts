@@ -437,6 +437,40 @@ describe('a step that repeats until its check passes', () => {
     expect(w.engine.get(WS)).toBeUndefined();
   });
 
+  it.each([true, false])('pauses rather than type over a message sent while the check ran (check passes: %s)', async (ok) => {
+    const { w, answer } = checked();
+    w.engine.start(WS, 'fix ci');
+    w.settle();
+    await waitFor(() => w.written.length === 2);
+    w.answer('fix the failing tests');
+    w.settle();
+    w.answer('actually, look at the login page');
+    w.status = 'needs_input';
+    answer(ok, 'nope');
+    await waitFor(() => w.engine.get(WS)?.state === 'paused');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(w.written).toHaveLength(2);
+  });
+
+  it('waits when claude is busy as the check answers, and checks again once it is idle', async () => {
+    const { w, commands, answer } = checked();
+    w.engine.start(WS, 'fix ci');
+    w.settle();
+    await waitFor(() => w.written.length === 2);
+    w.answer('fix the failing tests');
+    w.settle();
+    w.status = 'working';
+    answer(false, 'nope');
+    await waitFor(() => w.engine.get(WS)?.state === 'running');
+    expect(w.written).toHaveLength(2);
+    w.status = 'idle';
+    w.settle();
+    expect(commands).toHaveLength(2);
+    answer(false, 'still failing');
+    await waitFor(() => w.written.length === 4);
+    expect(w.written[2]).toBe(PASTE(RETRY('still failing')));
+  });
+
   it('checks again after a restart that came while a check ran', async () => {
     const first = checked();
     first.w.engine.start(WS, 'fix ci');
