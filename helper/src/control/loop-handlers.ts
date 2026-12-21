@@ -1,8 +1,8 @@
 import type { WebSocket } from 'ws';
-import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import { errorMessage } from '../../../shared/protocol/errors';
 import type { LoopEntry, LoopsEdit } from '../../../shared/workspaces/loop-draft';
 import type { HubContext } from './hub';
+import { type Guarded, requestGuard } from './requests';
 
 export interface LoopsEditResult {
   ok: boolean;
@@ -22,16 +22,9 @@ export interface LoopsEditor {
   writeWatcherSettings(cwd: string, key: string, loops: string[], prLoops: string[]): LoopsEditResult;
 }
 
-export type LoopEditRequest = Extract<
-  ControlToHelper,
-  { type: 'getLoopsEdit' | 'saveLoop' | 'moveLoop' | 'triggerLoop' | 'cancelQueuedLoop' | 'forgetSeen' | 'writeWatcherSettings' }
->;
+export const isLoopEditRequest = requestGuard('getLoopsEdit', 'saveLoop', 'moveLoop', 'triggerLoop', 'cancelQueuedLoop', 'forgetSeen', 'writeWatcherSettings');
 
-const TYPES = new Set(['getLoopsEdit', 'saveLoop', 'moveLoop', 'triggerLoop', 'cancelQueuedLoop', 'forgetSeen', 'writeWatcherSettings']);
-
-export function isLoopEditRequest(message: ControlToHelper): message is LoopEditRequest {
-  return TYPES.has(message.type);
-}
+export type LoopEditRequest = Guarded<typeof isLoopEditRequest>;
 
 /** Answers the Loops view: each change is reported to the asker, followed by the file as it now stands. */
 export function handleLoopEdit(hub: HubContext, message: LoopEditRequest, ws: WebSocket): void {

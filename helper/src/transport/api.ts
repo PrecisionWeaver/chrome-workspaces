@@ -79,6 +79,10 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
 
   const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
   const { store, control } = options;
+  // `/workspaces/<id>/<action>`; the action is empty for the workspace itself, and null for an address that names no workspace.
+  const at = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})(?:\/(.+))?$/);
+  const id = at?.[1] ?? '';
+  const action = at ? (at[2] ?? '') : null;
 
   if (pathname === '/workspaces' && req.method === 'GET') {
     return { status: 200, body: { workspaces: store.list(), statuses: options.statuses() } };
@@ -110,26 +114,23 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
     return { status: 201, body: { workspace, created: true, delivered } };
   }
 
-  const focus = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/focus$/);
-  if (focus && req.method === 'POST') {
-    if (!store.get(focus[1])) throw new HttpError(404, 'unknown workspace');
-    if (!control.send({ type: 'focus', id: focus[1] })) throw new HttpError(409, 'extension not connected');
+  if (action === 'focus' && req.method === 'POST') {
+    if (!store.get(id)) throw new HttpError(404, 'unknown workspace');
+    if (!control.send({ type: 'focus', id })) throw new HttpError(409, 'extension not connected');
     return { status: 200, body: { ok: true } };
   }
 
-  const send = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/send$/);
-  if (send && req.method === 'POST') {
-    if (!store.get(send[1])) throw new HttpError(404, 'unknown workspace');
-    const body = await readJson(req);
-    const { text, submit } =
-      typeof body === 'object' && body !== null ? (body as { text?: unknown; submit?: unknown }) : ({} as { text?: unknown; submit?: unknown });
+  if (action === 'send' && req.method === 'POST') {
+    if (!store.get(id)) throw new HttpError(404, 'unknown workspace');
+    const body = await readObject(req);
+    const { text, submit } = body;
     if (typeof text !== 'string' || !text.trim()) throw new HttpError(400, 'text is required');
     if (text.length > MAX_PASTE_LENGTH) throw new HttpError(400, `text is longer than ${MAX_PASTE_LENGTH} characters`);
-    const session = options.sessions.get(send[1]);
+    const session = options.sessions.get(id);
     if (!session || session.exited) throw new HttpError(409, 'that workspace has no running terminal; open it first');
     // Pasted and left for the person, unless the caller asks for it to be sent: a caller holds the token, and so could
     // already start a workspace on a message of its choosing.
-    if (submit === true) options.loops.submit(send[1], text);
+    if (submit === true) options.loops.submit(id, text);
     else session.write(asPaste(text));
     return { status: 200, body: { ok: true, submitted: submit === true } };
   }
@@ -145,8 +146,8 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
   }
 
   if (pathname === '/seen' && req.method === 'POST') {
-    const body = await readJson(req);
-    const { key, ids } = typeof body === 'object' && body !== null ? (body as { key?: unknown; ids?: unknown }) : ({} as { key?: unknown; ids?: unknown });
+    const body = await readObject(req);
+    const { key, ids } = body;
     if (typeof key !== 'string' || !SEEN_KEY.test(key)) throw new HttpError(400, 'key is required: letters, digits, dot, dash or underscore, up to 40');
     if (!Array.isArray(ids) || ids.length > MAX_SEEN_IDS || ids.some((id) => typeof id !== 'string' || !id || id.length > MAX_SEEN_ID))
       throw new HttpError(400, `ids must be a list of up to ${MAX_SEEN_IDS} ids, each up to ${MAX_SEEN_ID} characters`);
@@ -154,11 +155,8 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
   }
 
   if (pathname === '/loops/trigger' && req.method === 'POST') {
-    const body = await readJson(req);
-    const { name, pr, from } =
-      typeof body === 'object' && body !== null
-        ? (body as { name?: unknown; pr?: unknown; from?: unknown })
-        : ({} as { name?: unknown; pr?: unknown; from?: unknown });
+    const body = await readObject(req);
+    const { name, pr, from } = body;
     if (typeof name !== 'string' || !name.trim() || name.length > MAX_LOOP_NAME) throw new HttpError(400, 'name is required: the loop to start');
     if (pr !== undefined && pr !== null && (typeof pr !== 'string' || !isPullRequestUrl(pr))) throw new HttpError(400, 'pr must be a GitHub pull request url');
     // The workspace whose terminal asked, which a workspace made for the run is nested under; one that is gone is no parent.
@@ -171,29 +169,26 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
     return { status: result.outcome === 'started' ? 201 : result.outcome === 'queued' ? 202 : 200, body: result };
   }
 
-  const loop = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/loop$/);
-  if (loop && req.method === 'POST') {
-    if (!store.get(loop[1])) throw new HttpError(404, 'unknown workspace');
-    const body = await readJson(req);
-    const name = typeof body === 'object' && body !== null ? (body as { name?: unknown }).name : undefined;
+  if (action === 'loop' && req.method === 'POST') {
+    if (!store.get(id)) throw new HttpError(404, 'unknown workspace');
+    const body = await readObject(req);
+    const name = body.name;
     if (typeof name !== 'string' || !name.trim() || name.length > MAX_LOOP_NAME) throw new HttpError(400, 'name is required: the loop to run');
-    return { status: 201, body: { loop: inLoops(() => options.loops.start(loop[1], name)) } };
+    return { status: 201, body: { loop: inLoops(() => options.loops.start(id, name)) } };
   }
-  if (loop && req.method === 'DELETE') {
-    if (!options.loops.stop(loop[1])) throw new HttpError(404, 'that workspace is not running a loop');
+  if (action === 'loop' && req.method === 'DELETE') {
+    if (!options.loops.stop(id)) throw new HttpError(404, 'that workspace is not running a loop');
     return { status: 200, body: { ok: true } };
   }
 
-  const resume = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/loop\/resume$/);
-  if (resume && req.method === 'POST') {
-    if (!options.loops.resume(resume[1])) throw new HttpError(409, 'that workspace has no paused loop');
+  if (action === 'loop/resume' && req.method === 'POST') {
+    if (!options.loops.resume(id)) throw new HttpError(409, 'that workspace has no paused loop');
     return { status: 200, body: { ok: true } };
   }
 
-  const screen = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/screen$/);
-  if (screen && req.method === 'GET') {
-    if (!store.get(screen[1])) throw new HttpError(404, 'unknown workspace');
-    const session = options.sessions.get(screen[1]);
+  if (action === 'screen' && req.method === 'GET') {
+    if (!store.get(id)) throw new HttpError(404, 'unknown workspace');
+    const session = options.sessions.get(id);
     if (!session) throw new HttpError(409, 'that workspace has no terminal; open it first');
     const lines = Number(searchParams.get('lines') ?? DEFAULT_SCREEN_LINES);
     if (!Number.isInteger(lines) || lines < 1 || lines > MAX_SCREEN_LINES)
@@ -201,14 +196,13 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
     return { status: 200, body: { text: await screenText(session.snapshot(), session.size, lines) } };
   }
 
-  const keys = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/keys$/);
-  if (keys && req.method === 'POST') {
-    if (!store.get(keys[1])) throw new HttpError(404, 'unknown workspace');
-    const body = await readJson(req);
-    const names = typeof body === 'object' && body !== null ? (body as { keys?: unknown }).keys : undefined;
+  if (action === 'keys' && req.method === 'POST') {
+    if (!store.get(id)) throw new HttpError(404, 'unknown workspace');
+    const body = await readObject(req);
+    const names = body.keys;
     if (!Array.isArray(names) || names.length === 0 || names.length > MAX_KEYS || !names.every((name) => typeof name === 'string' && Object.hasOwn(KEYS, name)))
       throw new HttpError(400, `keys must be a list of 1 to ${MAX_KEYS} of: ${Object.keys(KEYS).join(', ')}`);
-    const session = options.sessions.get(keys[1]);
+    const session = options.sessions.get(id);
     if (!session || session.exited) throw new HttpError(409, 'that workspace has no running terminal; open it first');
     // One write each, a moment apart: Esc run together with the next key reads as one sequence.
     for (const [index, name] of (names as string[]).entries()) {
@@ -218,16 +212,14 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
     return { status: 200, body: { ok: true } };
   }
 
-  const approve = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/loop\/approve$/);
-  if (approve && req.method === 'POST') {
-    if (!options.loops.approve(approve[1])) throw new HttpError(409, 'that workspace has no loop waiting at a gate');
+  if (action === 'loop/approve' && req.method === 'POST') {
+    if (!options.loops.approve(id)) throw new HttpError(409, 'that workspace has no loop waiting at a gate');
     return { status: 200, body: { ok: true } };
   }
 
-  const wait = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})\/wait$/);
-  if (wait && req.method === 'GET') {
-    if (!store.get(wait[1])) throw new HttpError(404, 'unknown workspace');
-    return { status: 200, body: await waitForTurn(req, wait[1], waitSeconds(searchParams.get('timeout')), options) };
+  if (action === 'wait' && req.method === 'GET') {
+    if (!store.get(id)) throw new HttpError(404, 'unknown workspace');
+    return { status: 200, body: await waitForTurn(req, id, waitSeconds(searchParams.get('timeout')), options) };
   }
 
   if (pathname === '/archived' && req.method === 'GET') {
@@ -242,19 +234,18 @@ async function handle(req: IncomingMessage, options: ApiOptions): Promise<{ stat
     return { status: 201, body: { workspace, delivered: control.clientCount > 0 } };
   }
 
-  const one = pathname.match(/^\/workspaces\/(ws-[0-9a-f]{8})$/);
-  if (one && req.method === 'GET') {
-    const workspace = store.get(one[1]);
+  if (action === '' && req.method === 'GET') {
+    const workspace = store.get(id);
     if (!workspace) throw new HttpError(404, 'unknown workspace');
     return {
       status: 200,
-      body: { workspace, status: options.statuses()[one[1]] ?? null, waiting: options.waiting()[one[1]] ?? null, loop: options.loops.get(one[1]) ?? null },
+      body: { workspace, status: options.statuses()[id] ?? null, waiting: options.waiting()[id] ?? null, loop: options.loops.get(id) ?? null },
     };
   }
-  if (one && req.method === 'DELETE') {
-    if (!store.get(one[1])) throw new HttpError(404, 'unknown workspace');
+  if (action === '' && req.method === 'DELETE') {
+    if (!store.get(id)) throw new HttpError(404, 'unknown workspace');
     // The same archive as the panel's, so the workspace can be restored from Archived.
-    control.remove(one[1]);
+    control.remove(id);
     return { status: 200, body: { ok: true } };
   }
 
@@ -356,6 +347,12 @@ function optionalString(value: unknown, field: string, max: number): string | nu
   if (value === undefined || value === null || value === '') return null;
   if (typeof value !== 'string' || value.length > max) throw new HttpError(400, `${field} must be a string of at most ${max} characters`);
   return value;
+}
+
+/** The body's fields, none for one that is not an object. */
+async function readObject(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const body = await readJson(req);
+  return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
 }
 
 function readJson(req: IncomingMessage): Promise<unknown> {

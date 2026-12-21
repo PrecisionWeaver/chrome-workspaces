@@ -45,6 +45,18 @@ export interface CreateView {
   setPrThreads(message: Extract<ControlToClient, { type: 'prThreads' }>): void;
 }
 
+type CreateMessage = Extract<ControlToHelper, { type: 'create' }>;
+
+/** What the form remembers between workspaces, each empty when it was left alone. */
+interface Choices {
+  model: string;
+  /** `on` or `off`. */
+  codeMode: string;
+  repo: string;
+  /** The branch to make a worktree for. */
+  worktree: string;
+}
+
 /** Marks one button of a segmented control active and returns a getter for its value. */
 function segmented(container: HTMLElement, onChange: () => void) {
   const buttons = [...container.querySelectorAll<HTMLButtonElement>('button')];
@@ -386,27 +398,20 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
       // A review's repo and tabs belong to that PR, not to the next workspace.
       ...(review ? {} : { newRepo: repoSelect.value }),
     });
-    const sent = send({
-      type: 'create',
+    const created = createWorkspace(
       name,
-      windowId: useHere ? windowId : null,
-      // Joining a window that already holds a workspace gives the new one a tab group beside it.
-      ...(useHere && workspace ? { group: true } : {}),
-      ...(urls.length ? { urls } : {}),
-      ...(modelSelect.value ? { model: modelSelect.value } : {}),
-      ...(codeModeSelect.value ? { codeMode: codeModeSelect.value === 'on' } : {}),
-      ...(color ? { color } : {}),
-      ...(repoSelect.value ? { cwd: repoSelect.value } : {}),
-      ...(worktree ? { worktree } : {}),
-      ...(prompt ? { prompt } : {}),
-      ...(loop ? { loop } : {}),
-      ...(review ? { pr: review.url } : {}),
-    });
+      useHere,
+      { model: modelSelect.value, codeMode: codeModeSelect.value, repo: repoSelect.value, worktree: worktree ?? '' },
+      {
+        ...(urls.length ? { urls } : {}),
+        ...(color ? { color } : {}),
+        ...(prompt ? { prompt } : {}),
+        ...(loop ? { loop } : {}),
+        ...(review ? { pr: review.url } : {}),
+      },
+    );
     // Nothing was created, so the form stays as it was for another try.
-    if (!sent) {
-      toast('The helper is not connected, so the workspace was not created. Try again once it is.', { kind: 'bad' });
-      return;
-    }
+    if (!created) return;
     // A window with no workspace is adopted as it is; one that holds a workspace gets the tabs in its new group instead.
     if (useHere && !workspace) {
       void (async () => {
@@ -416,28 +421,31 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
     close();
   });
 
-  async function startLoop(name: string, loop: string): Promise<void> {
+  /** Asks the helper for a workspace, in this window or one of its own; says so and returns false when it could not be asked. */
+  function createWorkspace(name: string, useHere: boolean, choices: Choices, rest: Partial<CreateMessage>): boolean {
     const { windowId, workspace } = here();
-    const { useThisWindow, newRepo, newModel, newCodeMode, newWorktree } = await chrome.storage.local.get([
-      'useThisWindow',
-      'newRepo',
-      'newModel',
-      'newCodeMode',
-      'newWorktree',
-    ]);
-    const useHere = useThisWindow !== false && windowId !== undefined;
     const sent = send({
       type: 'create',
       name,
-      windowId: useHere ? windowId : null,
+      windowId: useHere && windowId !== undefined ? windowId : null,
+      // Joining a window that already holds a workspace gives the new one a tab group beside it.
       ...(useHere && workspace ? { group: true } : {}),
-      ...(typeof newModel === 'string' && newModel ? { model: newModel } : {}),
-      ...(newCodeMode === 'on' || newCodeMode === 'off' ? { codeMode: newCodeMode === 'on' } : {}),
-      ...(typeof newRepo === 'string' && newRepo ? { cwd: newRepo } : {}),
-      ...(newWorktree === true ? { worktree: slugBranch(name) } : {}),
-      loop,
+      ...(choices.model ? { model: choices.model } : {}),
+      ...(choices.codeMode ? { codeMode: choices.codeMode === 'on' } : {}),
+      ...(choices.repo ? { cwd: choices.repo } : {}),
+      ...(choices.worktree ? { worktree: choices.worktree } : {}),
+      ...rest,
     });
     if (!sent) toast('The helper is not connected, so the workspace was not created. Try again once it is.', { kind: 'bad' });
+    return sent;
+  }
+
+  async function startLoop(name: string, loop: string): Promise<void> {
+    const stored = await chrome.storage.local.get(['useThisWindow', 'newRepo', 'newModel', 'newCodeMode', 'newWorktree']);
+    const text = (value: unknown) => (typeof value === 'string' ? value : '');
+    const useHere = stored.useThisWindow !== false && here().windowId !== undefined;
+    const worktree = stored.newWorktree === true ? slugBranch(name) : '';
+    createWorkspace(name, useHere, { model: text(stored.newModel), codeMode: text(stored.newCodeMode), repo: text(stored.newRepo), worktree }, { loop });
   }
 
   return {

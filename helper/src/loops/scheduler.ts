@@ -1,9 +1,9 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { errorMessage } from '../../../shared/protocol/errors';
 import type { WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import { findLoop, type Loop, type LoopRun } from '../../../shared/workspaces/loops';
 import { nextAfter } from '../../../shared/workspaces/schedule';
 import type { LoopService } from './engine';
+import { loadJson, trySaveJson } from '../store/json-file';
 
 /** What starting a loop on a trigger came to. */
 export type TriggerOutcome =
@@ -318,14 +318,11 @@ export class LoopScheduler {
   }
 
   private load(): { since: Record<string, string>; started: Record<string, string> } {
-    if (!existsSync(this.options.file)) return { since: {}, started: {} };
-    try {
-      const { since, started } = JSON.parse(readFileSync(this.options.file, 'utf8')) as { since?: unknown; started?: unknown };
+    const kept = (raw: unknown) => {
+      const { since, started } = raw as { since?: unknown; started?: unknown };
       return { since: times(since), started: times(started) };
-    } catch (error) {
-      this.log(`could not read ${this.options.file}: ${errorMessage(error)}`);
-      return { since: {}, started: {} };
-    }
+    };
+    return loadJson(this.options.file, { since: {}, started: {} }, kept, (line) => this.log(line));
   }
 
   /** Keeps the loops still scheduled, so a removed one starts afresh if it comes back. */
@@ -336,13 +333,7 @@ export class LoopScheduler {
   }
 
   private write(): void {
-    try {
-      const tmp = `${this.options.file}.tmp`;
-      writeFileSync(tmp, JSON.stringify({ since: this.since, started: this.started }, null, 2), { mode: 0o600 });
-      renameSync(tmp, this.options.file);
-    } catch (error) {
-      this.log(`could not save ${this.options.file}: ${errorMessage(error)}`);
-    }
+    trySaveJson(this.options.file, JSON.stringify({ since: this.since, started: this.started }, null, 2), (line) => this.log(line));
   }
 }
 

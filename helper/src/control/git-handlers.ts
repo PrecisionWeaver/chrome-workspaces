@@ -1,34 +1,14 @@
 import { isAbsolute } from 'node:path';
 import type { WebSocket } from 'ws';
-import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
+import type { ControlToClient } from '../../../shared/protocol/protocol';
 import type { Workspace } from '../../../shared/protocol/workspace';
 import type { GitResultAction } from '../../../shared/protocol/git';
 import { parseBranchChecks } from '../git/pr-details';
 import { isDirectory } from '../platform/config';
 import type { HubContext } from './hub';
+import { type Guarded, requestGuard } from './requests';
 
-export type GitRequest = Extract<
-  ControlToHelper,
-  {
-    type:
-      | 'git'
-      | 'gitCommit'
-      | 'gitDiff'
-      | 'fileTree'
-      | 'fileRead'
-      | 'gitBranches'
-      | 'gitChecks'
-      | 'gitCompare'
-      | 'gitStage'
-      | 'gitDiscard'
-      | 'gitSave'
-      | 'gitSwitch'
-      | 'gitPush'
-      | 'gitCreatePr';
-  }
->;
-
-const GIT_REQUESTS: ReadonlySet<string> = new Set([
+export const isGitRequest = requestGuard(
   'git',
   'gitCommit',
   'gitDiff',
@@ -43,11 +23,9 @@ const GIT_REQUESTS: ReadonlySet<string> = new Set([
   'gitSwitch',
   'gitPush',
   'gitCreatePr',
-]);
+);
 
-export function isGitRequest(message: ControlToHelper): message is GitRequest {
-  return GIT_REQUESTS.has(message.type);
-}
+export type GitRequest = Guarded<typeof isGitRequest>;
 
 /**
  * Where to run git for a workspace: the directory its claude reports, when that is another worktree

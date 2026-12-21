@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ACTIVITY_EVENTS } from '../../../shared/sessions/activity';
 import { STATUS_BY_EVENT } from '../../../shared/protocol/session-file';
+import { saveFile } from '../platform/save-file';
 
 /** Every event the hook runs on: those that set a status, and those the activity view draws. */
 const HOOK_EVENTS: readonly string[] = [...new Set([...Object.keys(STATUS_BY_EVENT), ...ACTIVITY_EVENTS])];
@@ -46,10 +47,7 @@ export function writeHooksFile(
   statusLineScript = STATUS_LINE_SCRIPT,
 ): string | null {
   if (!existsSync(script) || !typeStrippingSupported(nodeVersion)) return null;
-  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const file = join(dataDir, 'hooks.json');
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(hooksSettings(node, script, existsSync(statusLineScript) ? statusLineScript : null), null, 2)}\n`);
-  renameSync(tmp, file);
+  saveFile(file, `${JSON.stringify(hooksSettings(node, script, existsSync(statusLineScript) ? statusLineScript : null), null, 2)}\n`);
   return file;
 }

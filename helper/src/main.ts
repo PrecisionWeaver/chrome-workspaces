@@ -10,7 +10,7 @@ import { createAdmin } from './admin/admin';
 import { defaultIsManaged, defaultRunShell, defaultSpawnDetached } from './admin/shell';
 import { createApi } from './transport/api';
 import { readConfigEdit, saveConfigEdit } from './platform/config-edit';
-import { DATA_DIR, expandHome, HOST, isDirectory, loadConfig, SESSIONS_DIR, PORT, SCROLLBACK_LIMIT } from './platform/config';
+import { DATA_DIR, expandHome, folderAt, HOST, isDirectory, loadConfig, SESSIONS_DIR, PORT, SCROLLBACK_LIMIT } from './platform/config';
 import { ControlHub } from './control/hub';
 import {
   listWorkspaceSessions,
@@ -379,10 +379,7 @@ const scheduler = new LoopScheduler({
   // A getter on the config, so a save from Settings reaches the next run.
   defaultCwd: () => config.defaultCwd,
   prWorkspace: (url) => prRunWorkspace(url, { reviews: reviews.state().items, repoDirs: config.repoDirs, defaultCwd: config.defaultCwd }),
-  folder: (path) => {
-    const dir = expandHome(path);
-    return isDirectory(dir) ? dir : null;
-  },
+  folder: folderAt,
   launch,
   restart: (id, prompt) => {
     runStatus.markRestarting(id);
@@ -417,10 +414,7 @@ reviews.onChange(() => autoTrigger.check());
 // A loop's `inbox` starts it when a file lands there, for a flow that can reach a synced folder but not the helper.
 const inboxTrigger = new InboxTrigger({
   loops: () => readLoopsFile(config.loopsFile),
-  folder: (path) => {
-    const dir = expandHome(path);
-    return isDirectory(dir) ? dir : null;
-  },
+  folder: folderAt,
   trigger: (loop) => scheduler.trigger(loop, BY_INBOX),
   log: console.log,
 });

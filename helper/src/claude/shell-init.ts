@@ -1,5 +1,5 @@
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { saveFile } from '../platform/save-file';
 
 /**
  * claude's own subcommands, which manage it rather than start a conversation, so they are run as typed. A name
@@ -77,11 +77,6 @@ export const isZsh = (shell: string): boolean => basename(shell) === 'zsh';
 /** Writes the startup files and returns their folder, to be the left-behind shell's ZDOTDIR. Rewritten on every start, as the hooks file is. */
 export function writeZshStartupFiles(dataDir: string): string {
   const dir = join(dataDir, 'shell', 'zsh');
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  for (const [name, text] of Object.entries(zshStartupFiles())) {
-    const tmp = join(dir, `${name}.${process.pid}.tmp`);
-    writeFileSync(tmp, text, { mode: 0o600 });
-    renameSync(tmp, join(dir, name));
-  }
+  for (const [name, text] of Object.entries(zshStartupFiles())) saveFile(join(dir, name), text);
   return dir;
 }

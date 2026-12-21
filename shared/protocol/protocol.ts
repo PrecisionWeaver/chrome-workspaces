@@ -29,6 +29,9 @@ export const TOKEN_PROTOCOL_PREFIX = 'token.';
 
 export const NATIVE_HOST_NAME = 'com.chrome_workspaces.helper';
 
+/** The id of a terminal in `/attach`: a workspace's, or its shell's. It also names files, so it can never hold a path. */
+export const TERMINAL_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
 export const MAX_PROMPT_LENGTH = 8000;
 
 export const MAX_TAB_URLS = 20;

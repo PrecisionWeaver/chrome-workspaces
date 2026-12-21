@@ -1,14 +1,12 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MAX_UPLOAD_BYTES, MONITOR_SESSION, PROTOCOL, type ServerMessage } from '../../../shared/protocol/protocol';
+import { MAX_UPLOAD_BYTES, MONITOR_SESSION, PROTOCOL, type ServerMessage, TERMINAL_ID } from '../../../shared/protocol/protocol';
 import { isAuthorized, tokenFromProtocols, type AuthPolicy } from './auth';
 import type { ControlHub } from '../control/hub';
 import type { Session, SessionManager } from '../pty/session';
 import { saveUpload } from './uploads';
 import { errorMessage } from '../../../shared/protocol/errors';
 import { isClientMessage } from '../control/messages';
-
-const SESSION_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export interface ServerOptions {
   host: string;
@@ -81,7 +79,7 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
 function handleConnection(ws: WebSocket, url: string, options: ServerOptions): void {
   const { pathname, searchParams } = new URL(url, 'http://localhost');
   const id = searchParams.get('session');
-  if (pathname !== '/attach' || !id || !SESSION_ID.test(id)) {
+  if (pathname !== '/attach' || !id || !TERMINAL_ID.test(id)) {
     ws.close(4400, 'bad request');
     return;
   }

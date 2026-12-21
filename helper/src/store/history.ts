@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { errorMessage } from '../../../shared/protocol/errors';
-import { dirname } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import type { HistoryEntry, Workspace } from '../../../shared/protocol/workspace';
+import { saveFile } from '../platform/save-file';
+import { setDamagedAside } from './json-file';
 
 export const MAX_HISTORY = 50;
 
@@ -71,22 +71,14 @@ export class HistoryStore {
       // Entries written before pin and color were kept load with them unset.
       return Array.isArray(entries) ? entries.slice(0, MAX_HISTORY).map((e) => ({ ...e, pinned: e.pinned ?? false, color: e.color ?? null })) : [];
     } catch (error) {
-      // History is a convenience: a damaged file starts it again rather than stopping the helper. It is kept aside, not overwritten, in case it can be mended.
-      console.error(`history: ${this.file} is damaged (${errorMessage(error)}); starting again, the old file is kept as ${this.file}.damaged`);
-      try {
-        renameSync(this.file, `${this.file}.damaged`);
-      } catch {
-        // Nothing more to do: the next save replaces it.
-      }
+      // History is a convenience: a damaged file starts it again rather than stopping the helper.
+      setDamagedAside(this.file, 'history', error);
       return [];
     }
   }
 
   private save(): void {
-    mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, `${JSON.stringify({ entries: this.entries }, null, 2)}\n`, { mode: 0o600 });
-    renameSync(tmp, this.file);
+    saveFile(this.file, `${JSON.stringify({ entries: this.entries }, null, 2)}\n`);
     for (const listener of this.listeners) listener();
   }
 }

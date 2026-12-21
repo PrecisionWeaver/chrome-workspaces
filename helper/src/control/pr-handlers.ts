@@ -1,13 +1,11 @@
 import type { WebSocket } from 'ws';
-import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import { parsePrDetails, parsePrThreads, parsePrUrl } from '../git/pr-details';
 import type { HubContext } from './hub';
+import { type Guarded, requestGuard } from './requests';
 
-export type PrRequest = Extract<ControlToHelper, { type: 'prThreads' | 'prDetails' }>;
+export const isPrRequest = requestGuard('prThreads', 'prDetails');
 
-export function isPrRequest(message: ControlToHelper): message is PrRequest {
-  return message.type === 'prThreads' || message.type === 'prDetails';
-}
+export type PrRequest = Guarded<typeof isPrRequest>;
 
 /** Answers what the New workspace view asks about a pull request: its review threads and its details. */
 export function handlePr(hub: HubContext, message: PrRequest, ws: WebSocket): void {

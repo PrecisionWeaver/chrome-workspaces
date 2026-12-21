@@ -419,6 +419,9 @@ export class ControlHub implements HubContext {
       case 'playSound':
         this.options.playSound(message.sound);
         break;
+      default:
+        // A message nothing answers fails the type check here, rather than being dropped in silence.
+        message satisfies never;
     }
   }
 }

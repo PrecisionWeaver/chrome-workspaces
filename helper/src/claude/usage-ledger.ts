@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { errorMessage } from '../../../shared/protocol/errors';
+import { existsSync, readFileSync } from 'node:fs';
 import { addTokens } from '../../../shared/usage/usage';
 import type { UsageBucket } from './tokens';
+import { saveFile } from '../platform/save-file';
+import { setDamagedAside } from '../store/json-file';
 
 /** What one transcript used, as it was when last counted. */
 export interface LedgerEntry {
@@ -92,10 +92,7 @@ export class UsageLedger {
   /** Writes the file if anything changed since it was last written. */
   save(): void {
     if (!this.dirty) return;
-    mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, `${JSON.stringify({ entries: this.list() })}\n`, { mode: 0o600 });
-    renameSync(tmp, this.file);
+    saveFile(this.file, `${JSON.stringify({ entries: this.list() })}\n`);
     this.dirty = false;
   }
 
@@ -105,13 +102,8 @@ export class UsageLedger {
       const { entries } = JSON.parse(readFileSync(this.file, 'utf8')) as { entries?: LedgerEntry[] };
       return new Map((Array.isArray(entries) ? entries : []).map((e) => [e.transcript, e]));
     } catch (error) {
-      // A damaged file starts the ledger again rather than stopping the helper; live transcripts are counted back in. The old file is kept aside.
-      console.error(`usage: ${this.file} is damaged (${errorMessage(error)}); starting again, the old file is kept as ${this.file}.damaged`);
-      try {
-        renameSync(this.file, `${this.file}.damaged`);
-      } catch {
-        // Nothing more to do: the next save replaces it.
-      }
+      // A damaged file starts the ledger again rather than stopping the helper; live transcripts are counted back in.
+      setDamagedAside(this.file, 'usage', error);
       return new Map();
     }
   }

@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { TERMINAL_ID } from '../../../shared/protocol/protocol';
 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -20,7 +21,7 @@ export class ScrollbackStore {
 
   private file(id: string): string | null {
     // The id becomes a file name.
-    return /^[\w-]{1,64}$/.test(id) ? join(this.dir, `${id}.txt`) : null;
+    return TERMINAL_ID.test(id) ? join(this.dir, `${id}.txt`) : null;
   }
 
   save(id: string, text: string): void {

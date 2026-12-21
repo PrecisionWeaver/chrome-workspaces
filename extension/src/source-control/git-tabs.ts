@@ -1,9 +1,9 @@
-import type { GitFile } from '../../../shared/protocol/git';
 import { fileIcon } from '../../../shared/lib/file-icon';
 import { el, fileIconEl } from '../ui/dom';
 import { openFile } from './file-view';
 import { LETTER_TONE, openWorking } from './git-diff';
 import type { GitViewContext } from './git-view';
+import { statusLetter } from './status-letter';
 
 /** What a tab shows of its file: its diff against HEAD, or the file itself. */
 export type TabKind = 'diff' | 'file';
@@ -29,12 +29,6 @@ export const tabKey = (kind: TabKind, path: string): string => `${kind}:${path}`
 /** The view shows the active tab's file; commits and comparisons have no tabs. */
 const showingTab = (ctx: GitViewContext): boolean =>
   ctx.isOpen && !ctx.openSha && !ctx.comparing && ctx.openPath !== null && tabKey(ctx.openKind, ctx.openPath) === ctx.tabs.active;
-
-/** The status letter a tab shows: the working-tree change, else the staged one. */
-function statusLetter(file: GitFile): string {
-  if (file.index === '?') return 'U';
-  return file.worktree !== ' ' ? file.worktree : file.index;
-}
 
 const show = (ctx: GitViewContext, tab: DiffTab): void => (tab.kind === 'file' ? openFile(ctx, tab.path) : openWorking(ctx, tab.path));
 

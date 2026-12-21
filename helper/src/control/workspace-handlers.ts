@@ -7,14 +7,11 @@ import type { Workspace } from '../../../shared/protocol/workspace';
 import { prWorkspace } from '../git/pr-workspace';
 import { isDirectory } from '../platform/config';
 import type { HubContext } from './hub';
+import { type Guarded, requestGuard } from './requests';
 
-export type WorkspaceRequest = Extract<ControlToHelper, { type: 'create' | 'rename' | 'move' | 'mark' | 'order' | 'restore' | 'forget' | 'forgetAll' }>;
+export const isWorkspaceRequest = requestGuard('create', 'rename', 'move', 'mark', 'order', 'restore', 'forget', 'forgetAll');
 
-const WORKSPACE_REQUESTS: ReadonlySet<string> = new Set(['create', 'rename', 'move', 'mark', 'order', 'restore', 'forget', 'forgetAll']);
-
-export function isWorkspaceRequest(message: ControlToHelper): message is WorkspaceRequest {
-  return WORKSPACE_REQUESTS.has(message.type);
-}
+export type WorkspaceRequest = Guarded<typeof isWorkspaceRequest>;
 
 /** Changes the list of workspaces, or the archive, as a client asks; the store's change event then carries the new state to everyone. */
 export function handleWorkspace(hub: HubContext, message: WorkspaceRequest, ws: WebSocket): void {

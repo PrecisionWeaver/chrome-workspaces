@@ -1,5 +1,4 @@
-/** The same shape the helper accepts for a session id in `/attach`. */
-const SESSION_ID = /^[A-Za-z0-9_-]{1,64}$/;
+import { TERMINAL_ID } from '../protocol/protocol';
 
 const PAGE = 'popout.html';
 
@@ -18,7 +17,7 @@ export function popoutWorkspaceId(url: string): string | null {
   }
   if (!parsed.pathname.endsWith(`/${PAGE}`)) return null;
   const id = parsed.searchParams.get('ws');
-  return id !== null && SESSION_ID.test(id) ? id : null;
+  return id !== null && TERMINAL_ID.test(id) ? id : null;
 }
 
 /** The open window already showing the workspace, so asking again brings it forward rather than opening a second. */

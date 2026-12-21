@@ -1,27 +1,11 @@
 import type { WebSocket } from 'ws';
-import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import { errorMessage } from '../../../shared/protocol/errors';
 import type { HubContext } from './hub';
+import { type Guarded, requestGuard } from './requests';
 
-export type AdminRequest = Extract<
-  ControlToHelper,
-  { type: 'system' | 'admin' | 'systemLog' | 'timeline' | 'exportData' | 'checkUpdates' | 'getConfigEdit' | 'saveConfigEdit' }
->;
+export const isAdminRequest = requestGuard('system', 'admin', 'systemLog', 'timeline', 'exportData', 'checkUpdates', 'getConfigEdit', 'saveConfigEdit');
 
-const ADMIN_REQUESTS: ReadonlySet<string> = new Set([
-  'system',
-  'admin',
-  'systemLog',
-  'timeline',
-  'exportData',
-  'checkUpdates',
-  'getConfigEdit',
-  'saveConfigEdit',
-]);
-
-export function isAdminRequest(message: ControlToHelper): message is AdminRequest {
-  return ADMIN_REQUESTS.has(message.type);
-}
+export type AdminRequest = Guarded<typeof isAdminRequest>;
 
 /** Answers what Settings asks of the helper: the snapshot, its actions, the log, a session's timeline, the export, the update check and the config editor. */
 export function handleAdmin(hub: HubContext, message: AdminRequest, ws: WebSocket): void {

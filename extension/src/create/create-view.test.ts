@@ -729,6 +729,12 @@ describe('starting a loop from ⌘K', () => {
     expect(view.isOpen).toBe(false);
   });
 
+  it('leaves out the worktree when the name makes no branch, since the helper drops a message with an empty one', async () => {
+    fake.storage.local.newWorktree = true;
+    await view.startLoop('修复', 'Quest ticket');
+    expect(created()).not.toHaveProperty('worktree');
+  });
+
   it('opens a new window when that was the last choice, and says so when the helper is away', async () => {
     here = { windowId: 7, workspace: undefined };
     fake.storage.local.useThisWindow = false;

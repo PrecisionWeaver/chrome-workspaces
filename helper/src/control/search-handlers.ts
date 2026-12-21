@@ -1,14 +1,12 @@
 import type { WebSocket } from 'ws';
-import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { ConversationHit } from '../../../shared/protocol/workspace';
 import { errorMessage } from '../../../shared/protocol/errors';
 import type { HubContext } from './hub';
+import { type Guarded, requestGuard } from './requests';
 
-export type SearchRequest = Extract<ControlToHelper, { type: 'searchConversations' }>;
+export const isSearchRequest = requestGuard('searchConversations');
 
-export function isSearchRequest(message: ControlToHelper): message is SearchRequest {
-  return message.type === 'searchConversations';
-}
+export type SearchRequest = Guarded<typeof isSearchRequest>;
 
 /** Answers the command palette's search of what was said in the conversations, to the panel that asked. */
 export async function handleSearch(hub: HubContext, message: SearchRequest, ws: WebSocket): Promise<void> {

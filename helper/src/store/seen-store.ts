@@ -1,6 +1,5 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { errorMessage } from '../../../shared/protocol/errors';
 import { SEEN_KEY } from '../../../shared/workspaces/teams-watcher';
+import { loadJson, trySaveJson } from './json-file';
 
 export { SEEN_KEY };
 
@@ -48,28 +47,16 @@ export class SeenStore {
   }
 
   private load(): Record<string, string[]> {
-    if (!existsSync(this.file)) return {};
-    try {
-      const parsed = JSON.parse(readFileSync(this.file, 'utf8')) as unknown;
-      if (typeof parsed !== 'object' || parsed === null) return {};
-      return Object.fromEntries(
-        Object.entries(parsed).flatMap(([key, ids]) =>
+    const kept = (raw: unknown): Record<string, string[]> =>
+      Object.fromEntries(
+        Object.entries(raw ?? {}).flatMap(([key, ids]) =>
           SEEN_KEY.test(key) && Array.isArray(ids) ? [[key, ids.filter((id): id is string => typeof id === 'string')]] : [],
         ),
       );
-    } catch (error) {
-      this.log(`could not read ${this.file}: ${errorMessage(error)}`);
-      return {};
-    }
+    return loadJson(this.file, {}, kept, this.log);
   }
 
   private save(): void {
-    try {
-      const tmp = `${this.file}.tmp`;
-      writeFileSync(tmp, JSON.stringify(this.seen), { mode: 0o600 });
-      renameSync(tmp, this.file);
-    } catch (error) {
-      this.log(`could not save ${this.file}: ${errorMessage(error)}`);
-    }
+    trySaveJson(this.file, JSON.stringify(this.seen), this.log);
   }
 }

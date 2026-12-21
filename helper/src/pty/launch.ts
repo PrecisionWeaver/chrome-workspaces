@@ -1,11 +1,9 @@
 import { MODEL_PATTERN, MONITOR_SESSION, SHELL_SESSION } from '../../../shared/protocol/protocol';
 import { CODE_MODE_ENV, CW_CODE_MODE_ENV } from '../../../shared/protocol/session-file';
 import type { Workspace } from '../../../shared/protocol/workspace';
+import { CLAUDE_SESSION_ID } from '../claude/session-id';
 import { isZsh } from '../claude/shell-init';
 import type { SessionSpec } from './session';
-
-// The id is interpolated into a shell command, so only a bare session uuid is accepted.
-const SESSION_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export interface LaunchOptions {
   shell: string;
@@ -63,7 +61,7 @@ export function launchSpec(
   let prompt = '';
   let cleanup = '';
   let attach = '';
-  if (resumeId && SESSION_UUID.test(resumeId)) {
+  if (resumeId && CLAUDE_SESSION_ID.test(resumeId)) {
     args += ` --resume ${resumeId}`;
     // A session still running in the background (claude keeps one alive when its terminal goes, as at a helper restart)
     // cannot be resumed, so a failed resume attaches to it when claude lists it. The short id is the uuid's first eight characters.
