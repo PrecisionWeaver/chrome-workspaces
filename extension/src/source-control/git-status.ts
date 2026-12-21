@@ -83,7 +83,7 @@ function drawStatus(ctx: GitViewContext): void {
         );
         branchEl.append(button);
       }
-    } else if (state.branch && ctx.checksBranch === state.branch) {
+    } else if (state.branch && ctx.noPr) {
       // The lookup has answered for this branch and found none, so a pull request can be made.
       const create = el('button', 'Create PR', 'git-chip-btn git-create-pr');
       create.type = 'button';

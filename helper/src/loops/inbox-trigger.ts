@@ -1,4 +1,4 @@
-import { readdirSync, rmSync } from 'node:fs';
+import { readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { errorMessage } from '../../../shared/protocol/errors';
 import type { Loop } from '../../../shared/workspaces/loops';
@@ -27,17 +27,30 @@ function arrivals(dir: string): string[] {
     .map((entry) => entry.name);
 }
 
+/** When a file was last written; null when it is gone. */
+function writtenAt(path: string): number | null {
+  try {
+    return statSync(path).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Starts a loop when a file lands in its `inbox`, for something that cannot reach the helper but can write to a synced
  * folder, like a Power Automate flow writing to OneDrive. A file is only a knock: neither its name nor what it holds
  * reaches the run. Files that arrive together start one run. They are removed once the run starts or takes its place
  * in line, and kept while it is skipped (its workspace busy, plan usage high), so the knock is answered once it can be.
- * A turned-off loop's files are removed unanswered, as a schedule's turn passes while it is off.
+ * A turned-off loop's files are removed unanswered, as a schedule's turn passes while it is off. A file that cannot be
+ * removed is answered once, until it is written again.
  */
 export class InboxTrigger {
   private timer: NodeJS.Timeout | undefined;
   /** The last thing said about each loop's inbox, so a reason that holds for many ticks is logged once. */
   private readonly said = new Map<string, string>();
+
+  /** Files answered but still there, as they could not be removed, by path with when each was written. */
+  private readonly left = new Map<string, number>();
 
   constructor(private readonly options: InboxTriggerOptions) {}
 
@@ -70,7 +83,7 @@ export class InboxTrigger {
     }
     let files: string[];
     try {
-      files = arrivals(dir);
+      files = arrivals(dir).filter((file) => !this.answered(join(dir, file)));
     } catch (error) {
       this.say(loop, `could not read ${inbox}: ${errorMessage(error)}`);
       return;
@@ -110,9 +123,28 @@ export class InboxTrigger {
       try {
         rmSync(join(dir, file), { force: true });
       } catch (error) {
+        const written = writtenAt(join(dir, file));
+        if (written !== null) this.left.set(join(dir, file), written);
         this.options.log(`loop inbox: could not remove ${file}: ${errorMessage(error)}`);
       }
     }
+  }
+
+  /** Whether a file is one already answered that could not be removed; removing it is tried again, quietly. */
+  private answered(path: string): boolean {
+    const written = this.left.get(path);
+    if (written === undefined) return false;
+    if (written !== writtenAt(path)) {
+      this.left.delete(path);
+      return false;
+    }
+    try {
+      rmSync(path, { force: true });
+      this.left.delete(path);
+    } catch {
+      // Said when it was answered.
+    }
+    return true;
   }
 
   /** Logs a line about a loop's inbox, unless it is what was said last; `always` for an event rather than a state. */

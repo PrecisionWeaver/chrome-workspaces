@@ -62,6 +62,8 @@ export interface TileView {
   render(layout: Layout): void;
   /** Redraws each header's name and status. */
   refreshHeaders(): void;
+  /** The helper replaced the workspace's session; its pane, if it has one, attaches to the new one. */
+  reattach(id: string): void;
   /** Puts the keyboard in the focused pane's terminal. */
   focusTerminal(): void;
   setTheme(theme: ITheme): void;
@@ -75,6 +77,7 @@ interface Pane {
   open(): void;
   /** Fits the terminal to the pane and tells the session its size. */
   refit(): void;
+  reattach(): void;
   refresh(): void;
   setFocused(focused: boolean): void;
   hideDrop(): void;
@@ -279,6 +282,12 @@ export function createTileView(options: TileViewOptions): TileView {
         connect();
       },
       refit,
+      reattach() {
+        // A retry may be waiting, which would attach a second time.
+        clearTimeout(timer);
+        link?.close();
+        connect(true);
+      },
       refresh() {
         const info = options.workspace(id);
         nameEl.textContent = info?.name ?? id;
@@ -450,6 +459,7 @@ export function createTileView(options: TileViewOptions): TileView {
     refreshHeaders() {
       for (const pane of panes.values()) pane.refresh();
     },
+    reattach: (id) => panes.get(id)?.reattach(),
     focusTerminal() {
       if (layout.focused !== null) panes.get(layout.focused)?.terminal.term.focus();
     },

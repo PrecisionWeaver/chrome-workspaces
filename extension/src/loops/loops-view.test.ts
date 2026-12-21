@@ -32,6 +32,7 @@ const edit = (over: Partial<LoopsEdit> = {}): LoopsEdit => ({
 
 let view: LoopsView;
 let sent: ControlToHelper[];
+let connected: boolean;
 let prompts: Prompt[];
 let runs: Record<string, LoopRun>;
 let opened: string[];
@@ -67,6 +68,7 @@ function open(current: LoopsEdit = edit()): void {
 beforeEach(() => {
   loadPanelHtml();
   sent = [];
+  connected = true;
   prompts = [];
   runs = {};
   opened = [];
@@ -74,7 +76,7 @@ beforeEach(() => {
   archive = [];
   restored = [];
   view = createLoopsView({
-    send: (message) => (sent.push(message), true),
+    send: (message) => connected && (sent.push(message), true),
     onToggle: vi.fn(),
     runs: () => runs,
     workspaceName: (id) => (id === 'ws-1' ? 'app#42' : null),
@@ -689,6 +691,19 @@ describe('picking steps', () => {
     click('Add step');
     search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(body().querySelector('.loops-picker')).toBeNull();
+    // Only the picker closes: the form keeps the loop being written.
+    expect(view.isOpen).toBe(true);
+    expect(cards()).toEqual(['Empty step', 'Empty step']);
+  });
+
+  it('closes only the picker on Escape from its Cancel button too', () => {
+    open();
+    click('New loop', document.getElementById('loops-bar') as HTMLElement);
+    click('Add step');
+    const cancel = buttons(body().querySelector('.loops-picker') as HTMLElement).find((b) => b.textContent === 'Cancel')!;
+    cancel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(body().querySelector('.loops-picker')).toBeNull();
+    expect(view.isOpen).toBe(true);
   });
 
   it('opens a loop of typed steps in Advanced, shows them as custom cards in Simple with a way back, and keeps the text', () => {
@@ -917,5 +932,72 @@ describe('the Teams watcher form', () => {
     saveButton('Save watcher').click();
     view.setResult({ type: 'loopsResult', ok: true, message: 'Saved.' });
     expect(sent.at(-1)).toEqual({ type: 'writeWatcherSettings', cwd: '~/watchers/teams', key: 'teams-watch', loops: [], prLoops: ['Deploy check'] });
+  });
+});
+
+describe('the pull request box', () => {
+  it('closes on Escape without closing the view', () => {
+    open(edit({ loops: [{ name: 'PR review', steps: [{ prompt: '/code-review PR-URL', gate: false }] }] }));
+    click('Run now', card('PR review'));
+    expect(body().querySelector('.loop-pr-prompt')).not.toBeNull();
+    const box = () => body().querySelector('.loop-pr-prompt input') as HTMLInputElement;
+    box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(box()).toBeNull();
+    expect(view.isOpen).toBe(true);
+  });
+});
+
+describe('without the helper', () => {
+  const HELD: Loop = { name: 'Ship', steps: [{ prompt: 'ship it', gate: false }] };
+  const names = () => [...body().querySelectorAll<HTMLElement>('[data-loop]')].map((node) => node.dataset.loop);
+  const moveDown = (name: string) => card(name).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }));
+
+  it('says a save was not sent, keeps the form, and saves once the helper is back', () => {
+    open();
+    click('Edit', card('Review'));
+    connected = false;
+    saveButton().click();
+    expect(lastToast()).toEqual({ text: expect.stringContaining('not connected'), kind: 'bad' });
+    expect(saveButton().textContent).toBe('Save');
+    expect(saveButton().disabled).toBe(false);
+    connected = true;
+    saveButton().click();
+    expect(sent.at(-1)).toMatchObject({ type: 'saveLoop', previous: 'Review' });
+  });
+
+  it('puts the On switch back, and leaves the order alone, when the change was not sent', () => {
+    open(edit({ loops: [REVIEW, DEPLOY, HELD] }));
+    connected = false;
+    const on = () => card('Review').querySelector('.loop-toggle input') as HTMLInputElement;
+    on().click();
+    expect(on().checked).toBe(true);
+    expect(on().disabled).toBe(false);
+    // One the helper refuses goes back as well.
+    connected = true;
+    on().click();
+    view.setResult({ type: 'loopsResult', ok: false, message: 'The file changed.' });
+    expect(on().checked).toBe(true);
+    connected = false;
+    moveDown('Review');
+    expect(names()).toEqual(['Review', 'Deploy check', 'Ship']);
+  });
+
+  it('stops waiting for an answer the helper went away without giving, and asks for the loops when it is back', () => {
+    open();
+    click('Edit', card('Review'));
+    saveButton().click();
+    expect(saveButton().textContent).toBe('Saving…');
+    view.setConnected(false);
+    expect(lastToast()).toEqual({ text: expect.stringContaining('before it answered'), kind: 'bad' });
+    expect(saveButton().textContent).toBe('Save');
+    view.setConnected(true);
+    expect(sent.at(-1)).toEqual({ type: 'getLoopsEdit' });
+    saveButton().click();
+    expect(sent.at(-1)).toMatchObject({ type: 'saveLoop' });
+  });
+
+  it('asks for nothing when it reconnects while closed', () => {
+    view.setConnected(true);
+    expect(sent).toEqual([]);
   });
 });

@@ -122,6 +122,20 @@ describe('following', () => {
     expect(fake.storage.local.activityCollapsed).toBe(false);
   });
 
+  it('asks again on a new connection, which the helper knows nothing of, and keeps what it shows meanwhile', async () => {
+    await make();
+    section.reconnected();
+    expect(follows()).toEqual([]);
+    section.setWorkspace(a);
+    section.setActivity({ type: 'activity', id: 'ws-a', items, error: null });
+    section.reconnected();
+    expect(follows()).toEqual(['ws-a', 'ws-a']);
+    expect(text('.empty', nav())).toEqual([]);
+    $('activity-toggle').click();
+    section.reconnected();
+    expect(follows()).toEqual(['ws-a', 'ws-a', null]);
+  });
+
   it('starts collapsed when left that way, and expands on request', async () => {
     fake.storage.local.activityCollapsed = true;
     await make();

@@ -33,6 +33,7 @@ const tiling = createTiling({
 followAppearance((theme) => tiling.setTheme(terminalTheme(theme)));
 
 const control = connectControl((message) => {
+  if (message.type === 'sessionReset') tiling.reattach(message.id);
   if (message.type !== 'state') return;
   workspaces = message.workspaces;
   statuses = shownStatuses(message.statuses, message.waiting);

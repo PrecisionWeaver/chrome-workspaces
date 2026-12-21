@@ -165,7 +165,7 @@ Rather than look every few minutes, a watcher can start when something tells it 
 This suits something that cannot reach the helper, which listens only on this Mac, but can write to a folder that syncs to it: a Power Automate flow on _When a new channel message is added_ with a OneDrive _Create file_ action, say, into a folder the OneDrive app syncs. Set it in the loop's form as **Inbox folder**.
 
 - A file is only a knock. Neither its name nor what it holds reaches the run, so the steps read Teams themselves, with `LAST-RUN` and `cw seen` as above, and a flow can write whatever it likes there.
-- The helper looks every 15 seconds. Files that arrived together start one run, and are removed once it starts or takes its place in line. While the run is skipped (its workspace still on the last run, plan usage high) they are kept, and the run starts once it can, so a post that came in during a run gets a run of its own after it.
+- The helper looks every 15 seconds. Files that arrived together start one run, and are removed once it starts or takes its place in line. While the run is skipped (its workspace still on the last run, plan usage high) they are kept, and the run starts once it can, so a post that came in during a run gets a run of its own after it. A file that cannot be removed starts one run, not one at every look, until it is written again.
 - A turned-off loop's files are removed without starting it. Hidden files and ones ending `.tmp`, `.partial` or `.download`, which a sync client writes while one arrives, are passed over.
 - Anything that can write to the folder can start the loop, so keep it to one only you and your flow write to.
 
@@ -287,7 +287,7 @@ Double-click a name to rename (a tab group takes the new name). **Archive** (rig
 
 ## Pop out
 
-Hover a workspace and click the ↗ button (next to the ✕) to open its terminal in a window of its own, pinned to that workspace. It is a second view of the same session: the side panel keeps working, both type into one shell, and the terminal takes the size of whichever view you used last. Only the terminal and a bar with the workspace's name and status; the list, Git, Activity and Settings stay in the side panel. One window per workspace (clicking again brings it forward); it closes itself when the workspace is archived or its shell exits.
+Hover a workspace and click the ↗ button (next to the ✕) to open its terminal in a window of its own, pinned to that workspace. It is a second view of the same session: the side panel keeps working, both type into one shell, and the terminal takes the size of whichever view you used last. Only the terminal and a bar with the workspace's name and status; the list, Git, Activity and Settings stay in the side panel. One window per workspace (clicking again brings it forward); it closes itself when the workspace is archived or its shell exits, and moves to the new terminal, as a tiled pane does, when the workspace is restarted or resumes another conversation.
 
 ## Side by side
 

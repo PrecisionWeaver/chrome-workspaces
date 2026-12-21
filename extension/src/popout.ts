@@ -17,6 +17,7 @@ const statusEl = $<HTMLSpanElement>('status');
 
 let link: SessionLink | null = null;
 let closed = false;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
 const send = (message: ClientMessage) => link?.send(message);
 
 const terminal = createSessionTerminal(send);
@@ -35,6 +36,7 @@ window.addEventListener('focus', () => terminal.refit());
 function finish(reason: string): void {
   if (closed) return;
   closed = true;
+  clearTimeout(retryTimer);
   link?.close();
   link = null;
   term.write(`\r\n\x1b[33m[${reason}]\x1b[0m\r\n`);
@@ -45,7 +47,7 @@ function attach(workspace: string): void {
   const retry = (notice: string) => {
     link = null;
     term.write(`\r\n\x1b[33m[${notice}]\x1b[0m\r\n`);
-    setTimeout(() => attach(workspace), RETRY_MS);
+    retryTimer = setTimeout(() => attach(workspace), RETRY_MS);
   };
   link = connectSession(workspace, terminal, {
     onOpen() {
@@ -59,6 +61,15 @@ function attach(workspace: string): void {
   });
 }
 
+/** The helper replaced the workspace's session (restarted, or another conversation resumed), so this moves to the new one. */
+function reattach(workspace: string): void {
+  if (closed) return;
+  // A retry may be waiting, which would attach a second time.
+  clearTimeout(retryTimer);
+  link?.close();
+  attach(workspace);
+}
+
 if (id === null) {
   nameEl.textContent = 'No workspace';
   term.write('\x1b[33mThis window was not opened for a workspace.\x1b[0m\r\n');
@@ -66,6 +77,7 @@ if (id === null) {
   const workspace = id;
   attach(workspace);
   connectControl((message: ControlToClient) => {
+    if (message.type === 'sessionReset' && message.id === workspace) reattach(workspace);
     if (message.type !== 'state') return;
     const ws = message.workspaces.find((candidate) => candidate.id === workspace);
     if (!ws) return finish('Workspace closed');

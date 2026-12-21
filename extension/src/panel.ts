@@ -71,6 +71,7 @@ let handleMessage: (message: ControlToClient) => void = () => {};
 const control = connectControl(
   (message) => handleMessage(message),
   (connected) => {
+    loopsView.setConnected(connected);
     if (!connected) return notices.showOffline();
     notices.clear();
     // The system snapshot fills the usage in the list header and the gear's warning; asked for here, on every connect,
@@ -81,6 +82,7 @@ const control = connectControl(
     control.send({ type: 'listLoops' });
     const shown = state.current();
     if (shown) control.send({ type: 'listCommands', id: shown.id });
+    activity.reconnected();
   },
 );
 const send = control.send.bind(control);

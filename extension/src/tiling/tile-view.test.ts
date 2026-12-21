@@ -287,6 +287,34 @@ describe('attaching', () => {
   });
 });
 
+describe('a replaced session', () => {
+  it('attaches that pane to the new session with a clean screen, and leaves the others alone', async () => {
+    const { view } = await make();
+    view.render(two());
+    await flush();
+    view.reattach(A);
+    await flush();
+    expect(sockets().map((s) => s.path)).toEqual([`/attach?session=${A}`, `/attach?session=${B}`, `/attach?session=${A}`]);
+    expect(sockets().map((s) => s.closed)).toEqual([true, false, false]);
+    sockets()[2].onopen?.();
+    expect(terms.map((term) => term.resets)).toEqual([1, 0]);
+    view.reattach(C);
+    await flush();
+    expect(sockets()).toHaveLength(3);
+  });
+
+  it('takes the place of a retry that was waiting, so the pane attaches once', async () => {
+    const { view } = await make();
+    view.render(singleLayout(A));
+    await flush();
+    vi.useFakeTimers();
+    sockets()[0].onclose?.();
+    view.reattach(A);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sockets()).toHaveLength(2);
+  });
+});
+
 describe('window focus', () => {
   it('refits every pane, as another view may have set the session’s size', async () => {
     const { view, container } = await make();

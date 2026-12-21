@@ -240,7 +240,8 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     const rows = [...listEl.querySelectorAll<HTMLElement>('.ws[data-id]')];
     const at = rows.indexOf(target.closest<HTMLElement>('.ws[data-id]') as HTMLElement);
     if (event.key === 'Enter' || event.key === ' ') {
-      if (at >= 0) {
+      // A row's own buttons (Archive, the pop-out) press themselves; only the row opens the workspace.
+      if (at >= 0 && !target.closest('button')) {
         event.preventDefault();
         rows[at].click();
       }

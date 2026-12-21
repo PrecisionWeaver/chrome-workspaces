@@ -34,7 +34,7 @@ export interface MessageHandlerOptions {
   state: PanelState;
   views: MessageViews;
   session: Pick<SessionAttachment, 'attachedId' | 'detach'>;
-  tiling: Pick<Tiling, 'workspacesChanged'>;
+  tiling: Pick<Tiling, 'workspacesChanged' | 'reattach'>;
   showNotice: (text: string) => void;
   /** Redraws the panel after a change to the state. */
   render: () => void;
@@ -88,10 +88,13 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
     if (message.type === 'configSaved') settings.setConfigSaved(message);
     if (message.type === 'systemLog') settings.setLog(message.text);
     if (message.type === 'exportData') settings.download(message.json);
-    if (message.type === 'sessionReset' && session.attachedId() === message.id) {
-      // The helper replaced this workspace's session; attach to the new one.
-      session.detach();
-      render();
+    if (message.type === 'sessionReset') {
+      // The helper replaced this workspace's session; whichever terminal shows it attaches to the new one.
+      tiling.reattach(message.id);
+      if (session.attachedId() === message.id) {
+        session.detach();
+        render();
+      }
     }
     if (message.type === 'git') {
       git.setState(message);

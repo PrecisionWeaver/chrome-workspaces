@@ -192,6 +192,26 @@ describe('the branch line', () => {
       expect($('git-branch').querySelector('.git-create-pr')).toBeNull();
     });
 
+    it('does not offer to create a PR until the lookup has answered, or when it failed', async () => {
+      const create = () => $('git-branch').querySelector('.git-create-pr');
+      await h.ready();
+      expect(create()).toBeNull();
+      h.view.setChecks({ type: 'gitChecks', id: 'ws-a', pr: null, checks: null, error: 'gh: not signed in' });
+      expect(create()).toBeNull();
+      answer(null, null);
+      expect(create()).not.toBeNull();
+      // Another branch has to be looked up afresh.
+      h.setState(gitState({ branch: 'other' }));
+      expect(create()).toBeNull();
+    });
+
+    it('withdraws the offer once a PR was made, before the lookup finds it', async () => {
+      await h.ready();
+      answer(null, null);
+      h.view.setResult({ type: 'gitResult', id: 'ws-a', action: 'pr', ok: true, message: 'Opened', url: pr.url });
+      expect($('git-branch').querySelector('.git-create-pr')).toBeNull();
+    });
+
     it('does not offer to create a PR for a detached HEAD', async () => {
       await h.ready(gitState({ branch: null }));
       answer(null, null);
