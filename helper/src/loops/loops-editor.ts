@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { errorMessage } from '../../../shared/protocol/errors';
 import type { LoopEntry } from '../../../shared/workspaces/loop-draft';
 import { type Loop, MAX_LOOPS, parseLoops } from '../../../shared/workspaces/loops';
 import { permissionSafe, SEEN_KEY, watcherPermissions } from '../../../shared/workspaces/teams-watcher';
 import type { TriggerOutcome } from './scheduler';
+import { saveUserFile } from '../platform/save-file';
 
 export interface EditResult {
   ok: boolean;
@@ -60,36 +61,48 @@ const entryName = (entry: unknown): string | null => {
   return typeof name === 'string' ? name.trim().toLowerCase() : null;
 };
 
-function writeAtomic(file: string, text: string): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  writeFileSync(tmp, text, { mode: 0o600 });
-  renameSync(tmp, file);
-}
-
 /**
- * Adds, replaces or removes one loop in the file. `previous` names the loop being changed (null to add one), and
- * `entry` is what it becomes (null to remove it). Every other entry, unreadable ones included, stays as written.
- * Refused when the file changed since `version` was read, so an edit made by hand in the meantime is not lost.
+ * Changes the file's entries and writes them back. Refused when the file changed since `version` was read, so an edit made
+ * by hand in the meantime is not lost; `refusal` says what was not done. `change` edits the entries it is given and says
+ * how that went, and nothing is written when it did not go well.
  */
-export function saveLoopEntry(file: string, previous: string | null, entry: LoopEntry | null, version: string): EditResult {
+function editEntries(file: string, version: string, refusal: string, change: (entries: unknown[]) => EditResult): EditResult {
   let raw: { entries: unknown[]; version: string };
   try {
     raw = readRaw(file);
   } catch (error) {
     return { ok: false, message: `${errorMessage(error)}. Fix it by hand first.` };
   }
-  if (raw.version !== version)
-    return {
-      ok: false,
-      message: 'The loops file changed since this was opened, so nothing was saved. Save again to make your change to the file as it is now.',
-    };
-  const entries = [...raw.entries];
-  const index = previous === null ? -1 : entries.findIndex((other) => entryName(other) === previous.trim().toLowerCase());
-  if (previous !== null && index < 0) return { ok: false, message: `"${previous}" is no longer in the loops file.` };
-  if (entry === null) {
-    entries.splice(index, 1);
-  } else {
+  if (raw.version !== version) return { ok: false, message: `The loops file changed since this was opened, so ${refusal}` };
+  const result = change(raw.entries);
+  return result.ok ? saved(file, raw.entries, result.message) : result;
+}
+
+/** Writes a file the user keeps, answering `message` or why it could not be saved. */
+function saved(file: string, content: unknown, message: string): EditResult {
+  try {
+    saveUserFile(file, `${JSON.stringify(content, null, 2)}\n`);
+  } catch (error) {
+    return { ok: false, message: `Could not save ${file}: ${errorMessage(error)}` };
+  }
+  return { ok: true, message };
+}
+
+/** Where the loop called `name` is among the entries, or -1. */
+const indexOf = (entries: readonly unknown[], name: string): number => entries.findIndex((entry) => entryName(entry) === name.trim().toLowerCase());
+
+/**
+ * Adds, replaces or removes one loop in the file. `previous` names the loop being changed (null to add one), and
+ * `entry` is what it becomes (null to remove it). Every other entry, unreadable ones included, stays as written.
+ */
+export function saveLoopEntry(file: string, previous: string | null, entry: LoopEntry | null, version: string): EditResult {
+  return editEntries(file, version, 'nothing was saved. Save again to make your change to the file as it is now.', (entries) => {
+    const index = previous === null ? -1 : indexOf(entries, previous);
+    if (previous !== null && index < 0) return { ok: false, message: `"${previous}" is no longer in the loops file.` };
+    if (entry === null) {
+      entries.splice(index, 1);
+      return { ok: true, message: `Deleted "${previous}".` };
+    }
     const [loop] = parseLoops([entry]);
     if (!loop) return { ok: false, message: 'The helper could not read that loop.' };
     if (entries.some((other, at) => at !== index && entryName(other) === loop.name.toLowerCase()))
@@ -97,47 +110,23 @@ export function saveLoopEntry(file: string, previous: string | null, entry: Loop
     if (index < 0 && parseLoops(entries).length >= MAX_LOOPS) return { ok: false, message: `The loops file holds at most ${MAX_LOOPS} loops.` };
     if (index < 0) entries.push(entry);
     else entries[index] = entry;
-  }
-  try {
-    writeAtomic(file, `${JSON.stringify(entries, null, 2)}\n`);
-  } catch (error) {
-    return { ok: false, message: `Could not save ${file}: ${errorMessage(error)}` };
-  }
-  if (entry === null) return { ok: true, message: `Deleted "${previous}".` };
-  return { ok: true, message: `Saved "${entry.name}".` };
+    return { ok: true, message: `Saved "${entry.name}".` };
+  });
 }
 
 /**
  * Moves the loop called `name` to just before the one called `before`, or to the end when `before` is null, so the
  * list reads in the order chosen. Every other entry, unreadable ones included, keeps its place relative to the rest.
- * Refused when the file changed since `version` was read, as a save is.
  */
 export function moveLoopEntry(file: string, name: string, before: string | null, version: string): EditResult {
-  let raw: { entries: unknown[]; version: string };
-  try {
-    raw = readRaw(file);
-  } catch (error) {
-    return { ok: false, message: `${errorMessage(error)}. Fix it by hand first.` };
-  }
-  if (raw.version !== version)
-    return {
-      ok: false,
-      message: 'The loops file changed since this was opened, so nothing was moved. Try again to move it in the file as it is now.',
-    };
-  const find = (wanted: string) => raw.entries.findIndex((entry) => entryName(entry) === wanted.trim().toLowerCase());
-  const from = find(name);
-  if (from < 0) return { ok: false, message: `"${name}" is no longer in the loops file.` };
-  if (before !== null && find(before) < 0) return { ok: false, message: `"${before}" is no longer in the loops file.` };
-  const entries = [...raw.entries];
-  const [moving] = entries.splice(from, 1);
-  const to = before === null ? entries.length : entries.findIndex((entry) => entryName(entry) === before.trim().toLowerCase());
-  entries.splice(to, 0, moving);
-  try {
-    writeAtomic(file, `${JSON.stringify(entries, null, 2)}\n`);
-  } catch (error) {
-    return { ok: false, message: `Could not save ${file}: ${errorMessage(error)}` };
-  }
-  return { ok: true, message: `Moved "${(moving as { name: string }).name}".` };
+  return editEntries(file, version, 'nothing was moved. Try again to move it in the file as it is now.', (entries) => {
+    const from = indexOf(entries, name);
+    if (from < 0) return { ok: false, message: `"${name}" is no longer in the loops file.` };
+    if (before !== null && indexOf(entries, before) < 0) return { ok: false, message: `"${before}" is no longer in the loops file.` };
+    const [moving] = entries.splice(from, 1);
+    entries.splice(before === null ? entries.length : indexOf(entries, before), 0, moving);
+    return { ok: true, message: `Moved "${(moving as { name: string }).name}".` };
+  });
 }
 
 /**
@@ -170,10 +159,5 @@ export function writeWatcherSettings(
   const allow = Array.isArray(permissions.allow) ? permissions.allow.filter((rule): rule is string => typeof rule === 'string') : [];
   const added = watcherPermissions(key, loops, prLoops).filter((rule) => !allow.includes(rule));
   if (added.length === 0) return { ok: true, message: `${file} already allows what the watcher needs.` };
-  try {
-    writeAtomic(file, `${JSON.stringify({ ...settings, permissions: { ...permissions, allow: [...allow, ...added] } }, null, 2)}\n`);
-  } catch (error) {
-    return { ok: false, message: `Could not save ${file}: ${errorMessage(error)}` };
-  }
-  return { ok: true, message: `Allowed in ${file}: ${added.join(', ')}.` };
+  return saved(file, { ...settings, permissions: { ...permissions, allow: [...allow, ...added] } }, `Allowed in ${file}: ${added.join(', ')}.`);
 }

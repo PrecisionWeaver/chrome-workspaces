@@ -23,7 +23,7 @@ git checkout main && git pull
 git branch -D release/vX.Y.Z    # a squash merge leaves the branch looking unmerged, so -d refuses it
 ```
 
-`main` takes no direct pushes and no local merges, so the old fast-forward (`git merge --ff-only release/vX.Y.Z && git push`) is not available; the pull request is the only way in.
+`main` takes no direct pushes and no local merges; the pull request is the only way in.
 
 Merging to `main` triggers `.github/workflows/release.yml`. If `package.json`'s version has no tag, it installs, checks (format, types, tests), builds, and pushes the tag `vX.Y.Z`. A push whose version is already tagged does nothing, so ordinary commits never tag.
 
@@ -36,6 +36,6 @@ Merging to `main` triggers `.github/workflows/release.yml`. If `package.json`'s 
 ## Notes
 
 - There are no release notes; the history is the merged pull requests (`git log vA..vB`). Write PR titles that read well, since they become the squash commit subjects.
-- A test checks that both version files match.
+- A test checks that the version is the same in `package.json`, `package-lock.json` and `extension/manifest.json`.
 - To redo a bad release, delete the tag (`git push origin :refs/tags/vX.Y.Z`), fix, bump again.
 - The in-app updater fast-forwards to the newest `vX.Y.Z` tag, so merged work reaches users only once it is released.

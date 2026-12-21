@@ -32,7 +32,8 @@ async function ask(request: unknown, replyType: ControlToClient['type']) {
   const { ws, messages } = connectControl(h);
   await opened(ws);
   ws.send(JSON.stringify(request));
-  await waitFor(() => messages.some((m) => m.type === replyType));
+  // An update fetches, merges and builds, which takes a while on a busy machine.
+  await waitFor(() => messages.some((m) => m.type === replyType), 9000);
   const reply = messages.find((m) => m.type === replyType)!;
   return { ws, messages, reply };
 }

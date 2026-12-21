@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import type { Workspace, WorkspaceColor } from '../../../shared/protocol/workspace';
 import { errorMessage } from '../../../shared/protocol/errors';
+import { saveFile } from '../platform/save-file';
 
 export interface NewWorkspace {
   name: string;
@@ -241,10 +241,7 @@ export class WorkspaceStore {
   }
 
   private save(): void {
-    mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, `${JSON.stringify({ workspaces: this.workspaces }, null, 2)}\n`, { mode: 0o600 });
-    renameSync(tmp, this.file);
+    saveFile(this.file, `${JSON.stringify({ workspaces: this.workspaces }, null, 2)}\n`);
     for (const listener of this.listeners) listener();
   }
 }

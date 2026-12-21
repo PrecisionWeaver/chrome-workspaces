@@ -1,4 +1,3 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { errorMessage } from '../../../shared/protocol/errors';
 import type { Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { ActivityItem } from '../../../shared/sessions/activity';
@@ -21,6 +20,7 @@ import {
 import type { CheckResult } from './check-command';
 import type { PromptValues } from '../../../shared/workspaces/prompts';
 import { asPaste } from '../pty/paste';
+import { loadJson, trySaveJson } from '../store/json-file';
 
 /** What the control hub and the HTTP API ask of the loops. */
 export interface LoopService {
@@ -377,30 +377,17 @@ export class LoopEngine implements LoopService {
   }
 
   private load(): Record<string, LoopRun> {
-    if (!existsSync(this.options.file)) return {};
-    try {
-      const { runs } = JSON.parse(readFileSync(this.options.file, 'utf8')) as { runs?: unknown };
-      if (typeof runs !== 'object' || runs === null) return {};
-      return Object.fromEntries(
-        Object.entries(runs)
+    const kept = (raw: unknown): Record<string, LoopRun> =>
+      Object.fromEntries(
+        Object.entries((raw as { runs?: unknown }).runs ?? {})
           .filter((entry): entry is [string, LoopRun] => isLoopRun(entry[1]))
           // A check the helper stopped in the middle of is made again, once claude is next idle.
           .map(([id, run]) => [id, run.state === 'checking' ? { ...run, state: 'running' as const } : run]),
       );
-    } catch (error) {
-      this.log(`could not read ${this.options.file}: ${errorMessage(error)}`);
-      return {};
-    }
+    return loadJson(this.options.file, {}, kept, (line) => this.log(line));
   }
 
   private save(): void {
-    try {
-      const tmp = `${this.options.file}.tmp`;
-      writeFileSync(tmp, JSON.stringify({ runs: this.runs() }, null, 2), { mode: 0o600 });
-      renameSync(tmp, this.options.file);
-    } catch (error) {
-      // A run that cannot be saved still runs; it is only a restart that would lose it.
-      this.log(`could not save ${this.options.file}: ${errorMessage(error)}`);
-    }
+    trySaveJson(this.options.file, JSON.stringify({ runs: this.runs() }, null, 2), (line) => this.log(line));
   }
 }

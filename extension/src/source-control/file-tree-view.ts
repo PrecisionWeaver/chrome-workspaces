@@ -7,6 +7,7 @@ import type { Workspace } from '../../../shared/protocol/workspace';
 import { collapsible } from '../ui/collapsible';
 import { $, caret, el, fileIconEl } from '../ui/dom';
 import { fileRow, LETTER_TONE } from './git-diff';
+import { statusLetter } from './status-letter';
 
 // The most rows a filter shows; past that the query needs to be longer.
 const MAX_MATCHES = 100;
@@ -26,12 +27,6 @@ export interface FileTree {
   /** The files open in tabs and the one showing, which the tree marks as an editor's explorer does. */
   setOpen(open: readonly string[], active: string | null): void;
   refresh(): void;
-}
-
-/** The status letter a changed file shows: the working-tree change, else the staged one. */
-function statusLetter(file: GitFile): string {
-  if (file.index === '?') return 'U';
-  return file.worktree !== ' ' ? file.worktree : file.index;
 }
 
 /** The Files accordion: the repository's files as a tree, filtered by a fuzzy query, opening each in the viewer. */

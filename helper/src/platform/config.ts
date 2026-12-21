@@ -212,3 +212,9 @@ export function isDirectory(path: string): boolean {
     return false;
   }
 }
+
+/** The folder `path` names, with `~` spelled out, or null when there is none. */
+export function folderAt(path: string): string | null {
+  const dir = expandHome(path);
+  return isDirectory(dir) ? dir : null;
+}

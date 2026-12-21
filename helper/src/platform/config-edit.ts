@@ -1,9 +1,10 @@
-import { chmodSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import type { ConfigEdit, ConfigEditValues } from '../../../shared/protocol/system';
 import { errorMessage } from '../../../shared/protocol/errors';
 import { MODEL_PATTERN } from '../../../shared/protocol/protocol';
 import { COMMAND_NAME, DEFAULT_PROMPTS_FILE, expandHome, type HelperConfig, isDirectory, isLoopUsageLimit, parseConfig } from './config';
+import { saveUserFile } from './save-file';
 
 /** The fields Settings edits, which a save applies to the running helper; everything else in the file is left as it was. */
 const EDITABLE = ['defaultCwd', 'defaultModel', 'claudeCommand', 'promptsFile', 'loopUsageLimit'] as const;
@@ -17,20 +18,6 @@ function readRaw(file: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error(`${file} must hold a JSON object`);
   return parsed as Record<string, unknown>;
-}
-
-/** Writes beside the target and renames, so a crash leaves the old file whole; keeps the target's permissions. */
-function writeAtomic(file: string, text: string): void {
-  let mode: number | null = null;
-  try {
-    mode = statSync(file).mode & 0o777;
-  } catch {
-    // A new file takes the default mode.
-  }
-  const tmp = `${file}.tmp`;
-  writeFileSync(tmp, text);
-  if (mode !== null) chmodSync(tmp, mode);
-  renameSync(tmp, file);
 }
 
 /** The editable fields as the file spells them, and the text of the prompts note the config names. */
@@ -102,7 +89,7 @@ export function saveConfigEdit(file: string, config: HelperConfig, values: Confi
     const text = `${JSON.stringify(raw, null, 2)}\n`;
     // Parsed before it is written, so a value the helper would drop never reaches the file.
     const applied = parseConfig(text, file);
-    writeAtomic(file, text);
+    saveUserFile(file, text);
     config.defaultCwd = applied.defaultCwd;
     config.defaultModel = applied.defaultModel;
     config.claudeCommand = applied.claudeCommand;
@@ -114,7 +101,7 @@ export function saveConfigEdit(file: string, config: HelperConfig, values: Confi
   }
   if (prompts !== null) {
     try {
-      writeAtomic(config.promptsFile, prompts);
+      saveUserFile(config.promptsFile, prompts);
     } catch (error) {
       return { ok: false, message: `Saved the settings, but could not write ${config.promptsFile}: ${errorMessage(error)}` };
     }

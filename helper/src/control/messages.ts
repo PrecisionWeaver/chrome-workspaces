@@ -12,12 +12,10 @@ import { isBranchName } from '../../../shared/workspaces/branch-name';
 import { MAX_LOOP_NAME, MAX_LOOPS } from '../../../shared/workspaces/loops';
 import { isCustomSound, isPlayableSound, MAX_SOUND_BYTES } from '../../../shared/workspaces/notification-sounds';
 import { SEEN_KEY } from '../../../shared/workspaces/teams-watcher';
+import { CLAUDE_SESSION_ID } from '../claude/session-id';
 import { isPullRequestUrl } from '../git/pr-workspace';
 
 /** Validation of the messages an extension context sends to the helper; anything that fails is dropped. */
-
-// A claude session id, which reaches `claude --resume` on a shell line.
-const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A Chrome window or tab group id: a positive integer (`-1` means none, and is never a workspace's). */
 function isWindowId(value: unknown): value is number {
@@ -114,7 +112,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
       return (
         typeof m.historyId === 'string' &&
         (m.windowId === null || isWindowId(m.windowId)) &&
-        (m.sessionId === undefined || (typeof m.sessionId === 'string' && SESSION_ID.test(m.sessionId)))
+        (m.sessionId === undefined || (typeof m.sessionId === 'string' && CLAUDE_SESSION_ID.test(m.sessionId)))
       );
     case 'forget':
       return typeof m.historyId === 'string';
@@ -157,7 +155,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
     case 'searchConversations':
       return typeof m.query === 'string' && m.query.trim().length >= MIN_CONVERSATION_QUERY && m.query.length <= MAX_CONVERSATION_QUERY;
     case 'resumeSession':
-      return typeof m.id === 'string' && typeof m.sessionId === 'string' && SESSION_ID.test(m.sessionId);
+      return typeof m.id === 'string' && typeof m.sessionId === 'string' && CLAUDE_SESSION_ID.test(m.sessionId);
     case 'switchCodeMode':
       return typeof m.id === 'string' && typeof m.codeMode === 'boolean';
     case 'activity':

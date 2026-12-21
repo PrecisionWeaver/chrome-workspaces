@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { MAX_UPLOAD_BYTES } from '../../../shared/protocol/protocol';
+import { MAX_UPLOAD_BYTES, TERMINAL_ID } from '../../../shared/protocol/protocol';
 
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -19,7 +19,7 @@ export function safeName(name: string): string {
  * reveals where a dropped file lives, so the bytes are copied to a folder the terminal can read.
  */
 export function saveUpload(root: string, sessionId: string, name: string, base64: string): string {
-  if (!/^[\w-]{1,64}$/.test(sessionId)) throw new Error('bad session');
+  if (!TERMINAL_ID.test(sessionId)) throw new Error('bad session');
   // Four base64 characters carry three bytes.
   if (base64.length > Math.ceil(MAX_UPLOAD_BYTES / 3) * 4 + 4) throw new Error('file too large');
   const bytes = Buffer.from(base64, 'base64');
