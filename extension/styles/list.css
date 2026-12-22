@@ -528,12 +528,13 @@ body.collapsed:not(.peek) #new .label {
 #reviews-tools {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
   padding: 0 8px var(--section-foot);
 }
 
-#reviews-search,
-#reviews-tools .facet {
+#reviews-search {
+  flex: 1 1 120px;
   min-width: 0;
   box-sizing: border-box;
   background: var(--bg);
@@ -544,10 +545,6 @@ body.collapsed:not(.peek) #new .label {
   outline: none;
 }
 
-#reviews-search {
-  flex: 1 1 120px;
-}
-
 /* In a narrow list the search takes a line of its own, with the facet buttons below it. */
 @container (max-width: 320px) {
   #reviews-search {
@@ -555,10 +552,10 @@ body.collapsed:not(.peek) #new .label {
   }
 }
 
+/* The shared button (.settings-btn), quiet until its filter is on. */
 #reviews-tools .facet {
   flex: none;
   color: var(--muted);
-  cursor: pointer;
 }
 
 #reviews-tools .facet.active {
@@ -570,8 +567,7 @@ body.collapsed:not(.peek) #new .label {
   background: var(--raised);
 }
 
-#reviews-search:focus,
-#reviews-tools .facet:focus-visible {
+#reviews-search:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
