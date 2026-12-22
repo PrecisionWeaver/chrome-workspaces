@@ -1,5 +1,18 @@
-import { describe, expect, it } from 'vitest';
-import { formatBytes, formatCpu, formatDuration, formatTokens, formatUsageShort, homePath, newTokens, resourceTotal } from './format';
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from 'vitest';
+import {
+  cpuShare,
+  formatBytes,
+  formatCpu,
+  formatDuration,
+  formatTokens,
+  formatUsageShort,
+  homePath,
+  macLoad,
+  newTokens,
+  resourceTitle,
+  resourceTotal,
+} from './format';
 import { makeSession, makeSnapshot } from '../../testing/fixtures';
 
 describe('homePath', () => {
@@ -48,5 +61,37 @@ describe('settings formatters', () => {
     expect(formatUsageShort(1.1 * 1024 ** 2, 4.6)).toEqual(['1.1 GB', '5%']);
     expect(formatUsageShort(348_160, 0.2)).toEqual(['340 MB', '0%']);
     expect(formatUsageShort(1024, undefined)).toEqual(['1 MB', '–']);
+  });
+});
+
+describe('the Mac a total is a share of', () => {
+  const mac = { cores: 10, memoryKb: 48 * 1024 ** 2 };
+
+  it('reads a CPU total against every core, up to all of them', () => {
+    const snapshot = makeSnapshot({ machine: mac });
+    expect(cpuShare(snapshot, 250)).toBe(25);
+    expect(cpuShare(snapshot, 1200)).toBe(100);
+    expect(cpuShare(snapshot, undefined)).toBeUndefined();
+  });
+
+  it('averages its cores, once they have been measured', () => {
+    expect(macLoad(makeSnapshot({ machine: { ...mac, coreLoad: [10, 30, 80] } }))).toBe(40);
+    expect(macLoad(makeSnapshot({ machine: mac }))).toBeUndefined();
+  });
+
+  it('says how much of its memory and cores are used', () => {
+    const snapshot = makeSnapshot({ machine: mac });
+    expect(resourceTitle(snapshot)).toContain("Memory is under 1% of this Mac's 48 GB");
+    const busy = { ...snapshot, helper: { ...snapshot.helper, rssKb: 12 * 1024 ** 2, cpu: 249.9 } };
+    expect(resourceTitle(busy)).toContain("Memory is 25% of this Mac's 48 GB");
+    expect(resourceTitle(busy)).toContain("CPU is 25.0% of this Mac's 10 cores, or 250.0% of one core");
+  });
+
+  it('takes the cores from Chrome and leaves the memory out when an older helper reports neither', () => {
+    vi.stubGlobal('navigator', { hardwareConcurrency: 4 });
+    const older = makeSnapshot({ machine: undefined });
+    expect(cpuShare(older, 100)).toBe(25);
+    expect(resourceTitle(older)).not.toContain('Memory is');
+    vi.unstubAllGlobals();
   });
 });

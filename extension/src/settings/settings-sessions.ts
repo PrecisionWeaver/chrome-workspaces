@@ -3,9 +3,9 @@ import { statusLabel } from '../../../shared/workspaces/attention';
 import { formatUsd } from '../../../shared/usage/pricing';
 import type { SystemProcess, SystemSession, SystemSnapshot, TokenTotals } from '../../../shared/protocol/system';
 import { caret, el } from '../ui/dom';
-import { formatCpu, formatKb, formatTokens, newTokens, resourceTitle, resourceTotal } from '../ui/format';
+import { cpuShare, formatCpu, formatKb, formatTokens, newTokens, resourceTitle, resourceTotal } from '../ui/format';
 import { card, guarded, type SettingsContext, shortId } from './settings-parts';
-import { resourcesChart } from './settings-resources';
+import { coresChart, resourcesChart } from './settings-resources';
 import { resourceChart } from '../ui/sparkline';
 
 /** What the Workspaces card remembers between redraws. */
@@ -236,9 +236,10 @@ export function workspacesCard(ctx: SettingsContext, state: SessionsState, s: Sy
   return card(
     `Workspaces · ${running} running${counted.length ? ` · ${formatTokens(total)} tokens` : ''}`,
     ...resourcesChart(s),
+    ...coresChart(s),
     list,
     memoryLine('Helper', s.helper.rssKb, s.helper.cpu, 'The helper process that runs these sessions'),
     // RSS counts shared pages once per process, so the total runs a little high.
-    memoryLine('Total', kb, cpu, resourceTitle(s), 'memory-total'),
+    memoryLine('Total', kb, cpuShare(s, cpu), resourceTitle(s), 'memory-total'),
   );
 }

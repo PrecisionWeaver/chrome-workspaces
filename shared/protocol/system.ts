@@ -122,6 +122,13 @@ export interface SystemSnapshot {
     configPath: string;
     extensionId: string;
   };
+  /** The Mac it all runs on, for reading a total as a share of it. Absent from a helper that predates it. */
+  machine?: {
+    cores: number;
+    memoryKb: number;
+    /** Percent of each core in use lately by everything on the Mac, not only the workspaces; macOS does not say which core a process is on. Absent until it has been measured. */
+    coreLoad?: number[];
+  };
   sessions: SystemSession[];
   storage: { uploadsBytes: number; logBytes: number; dataBytes: number };
   /** Every sound a notification can have. Absent from a helper that predates it, which plays only the system's. */

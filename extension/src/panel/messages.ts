@@ -1,18 +1,16 @@
 import type { ControlToClient } from '../../../shared/protocol/protocol';
-import type { SystemSnapshot } from '../../../shared/protocol/system';
 import type { ActivitySection } from '../activity/activity-section';
 import type { CreateView } from '../create/create-view';
 import type { SettingsView } from '../settings/settings-view';
 import type { LoopsView } from '../loops/loops-view';
 import type { FileTree } from '../source-control/file-tree-view';
 import type { GitView } from '../source-control/git-view';
-import { $, el } from '../ui/dom';
-import { formatCpu, formatKb, formatUsageShort, resourceTitle, resourceTotal } from '../ui/format';
-import { planUsed, resetLabel } from '../../../shared/usage/plan-usage';
+import { $ } from '../ui/dom';
 import type { Tiling } from '../tiling/tiling';
 import type { WorkspaceList } from '../workspace-list/workspace-list';
 import type { SessionAttachment } from './attach';
 import type { ConversationSearch } from './conversation-search';
+import { createFigures } from './figures';
 import type { PanelState } from './state';
 
 /** The views a control message can be for. */
@@ -44,6 +42,7 @@ export interface MessageHandlerOptions {
 /** Routes each message from the helper's control connection to the view it is for, and keeps the state current. */
 export function createMessageHandler({ state, views, session, tiling, showNotice, render }: MessageHandlerOptions): (message: ControlToClient) => void {
   const { creator, git, files, settings, activity, workspaceList, loopsView, conversations } = views;
+  const figures = createFigures($<HTMLDivElement>('list-usage'));
 
   return (message) => {
     if (message.type === 'prompts') {
@@ -81,7 +80,7 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
       const attention = settings.warningCount + settings.setupRemaining;
       $<HTMLButtonElement>('settings-open').classList.toggle('has-warning', attention > 0);
       $<HTMLButtonElement>('settings-open').title = attention ? `Settings · ${attention} to look at` : 'Settings';
-      showUsage(message.snapshot);
+      figures.show(message.snapshot);
     }
     // Closing a shell's pane ends it through an admin action, which is not Settings' to report.
     if (message.type === 'adminResult' && message.action !== 'endShell') settings.setResult(message);
@@ -129,33 +128,4 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
     tiling.workspacesChanged();
     render();
   };
-}
-
-/** What the widened rail calls each plan limit, in the width of the rail; the others are left to Settings. */
-const PLAN_LABELS: Record<string, string> = { five_hour: 'Session', seven_day: 'Week' };
-
-/**
- * The helper's and every workspace's memory and CPU, rolled up in the list header; the same total as Settings. The rail
- * shows the CPU alone, and widened adds the memory and how much of the plan's limits is used, each under its label.
- */
-function showUsage(snapshot: SystemSnapshot | null): void {
-  const usage = $<HTMLSpanElement>('list-usage');
-  usage.hidden = !snapshot;
-  if (!snapshot) return;
-  const figure = (label: string, value: string, className: string): HTMLElement => {
-    const span = el('span', value, className);
-    span.dataset.label = label;
-    return span;
-  };
-  const { kb, cpu } = resourceTotal(snapshot);
-  const [memory, percent] = formatUsageShort(kb, cpu);
-  const plan = snapshot.plan.limits.flatMap((limit) => {
-    if (!(limit.id in PLAN_LABELS)) return [];
-    const used = planUsed(limit.percent);
-    const span = figure(PLAN_LABELS[limit.id], `${used.percent}%`, `plan${used.level ? ` ${used.level}` : ''}`);
-    span.title = `${limit.label}: ${used.percent}% of the plan's limit used\n${resetLabel(limit.resetsAt, Date.parse(snapshot.takenAt))}`;
-    return [span];
-  });
-  usage.replaceChildren(figure('Memory', memory, 'memory'), figure('CPU', percent, 'cpu'), ...plan);
-  usage.title = `${formatKb(kb)} · ${formatCpu(cpu)}\n${resourceTitle(snapshot)}`;
 }

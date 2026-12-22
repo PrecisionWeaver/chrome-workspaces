@@ -2,6 +2,10 @@ import { DENSITIES, THEMES, type Density, type Theme } from '../../../shared/lib
 import { isNotificationSound, type NotificationSound } from '../../../shared/workspaces/notification-sounds';
 import { DEFAULT_USAGE_RANGE, USAGE_RANGES, type UsageRangeId } from '../../../shared/usage/usage';
 
+/** The figures at the foot of the list, in the order they are cycled through, and what Settings calls each. */
+export const FIGURES = { cpu: 'CPU', memory: 'Memory', session: '5-hour limit', week: 'Weekly limit' } as const;
+export type FigureId = keyof typeof FIGURES;
+
 export interface Prefs {
   /** Desktop notification when a workspace starts waiting for input or finishes. */
   notify: boolean;
@@ -13,6 +17,8 @@ export interface Prefs {
   soundFinished: NotificationSound;
   theme: Theme;
   density: Density;
+  /** The figure that comes first at the foot of the list, and so the one the collapsed rail shows. */
+  figure: FigureId;
   /** The setup checklist in Settings was dismissed. */
   setupDismissed: boolean;
   /** How far back the usage chart and its figures in Settings go. */
@@ -28,6 +34,7 @@ const DEFAULTS: Prefs = {
   soundFinished: 'default',
   theme: 'system',
   density: 'comfortable',
+  figure: 'cpu',
   setupDismissed: false,
   usageRange: DEFAULT_USAGE_RANGE,
   dismissedWarnings: [],
@@ -43,6 +50,7 @@ export function normalizePrefs(stored: unknown): Prefs {
     soundFinished: isNotificationSound(p.soundFinished) ? p.soundFinished : DEFAULTS.soundFinished,
     theme: THEMES.includes(p.theme as Theme) ? (p.theme as Theme) : DEFAULTS.theme,
     density: DENSITIES.includes(p.density as Density) ? (p.density as Density) : DEFAULTS.density,
+    figure: typeof p.figure === 'string' && Object.hasOwn(FIGURES, p.figure) ? (p.figure as FigureId) : DEFAULTS.figure,
     setupDismissed: p.setupDismissed === true,
     usageRange: USAGE_RANGES.some((range) => range.id === p.usageRange) ? (p.usageRange as UsageRangeId) : DEFAULT_USAGE_RANGE,
     dismissedWarnings: Array.isArray(p.dismissedWarnings) ? p.dismissedWarnings.filter((k): k is string => typeof k === 'string') : DEFAULTS.dismissedWarnings,

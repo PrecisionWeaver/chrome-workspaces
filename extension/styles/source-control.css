@@ -187,8 +187,9 @@
 /* The filter over the changes and the commits, styled as the one over the files. */
 #git-search {
   box-sizing: border-box;
-  width: 100%;
-  margin: 0 0 6px;
+  /* In a little from the rows below, as far from the edge as the other sections' filter boxes. */
+  width: calc(100% - 4px);
+  margin: 0 2px 6px;
   padding: 4px 6px;
   background: var(--bg);
   border: 1px solid var(--border);

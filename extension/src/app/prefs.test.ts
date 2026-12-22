@@ -10,6 +10,7 @@ describe('normalizePrefs', () => {
       soundFinished: 'default',
       theme: 'system',
       density: 'comfortable',
+      figure: 'cpu',
       setupDismissed: false,
       usageRange: '14d',
       dismissedWarnings: [],
@@ -27,6 +28,7 @@ describe('normalizePrefs', () => {
       soundFinished: 'default',
       theme: 'light',
       density: 'compact',
+      figure: 'cpu',
       setupDismissed: true,
       usageRange: '30d',
       dismissedWarnings: [],
@@ -38,6 +40,7 @@ describe('normalizePrefs', () => {
       soundFinished: 'default',
       theme: 'system',
       density: 'comfortable',
+      figure: 'cpu',
       setupDismissed: false,
       usageRange: '14d',
       dismissedWarnings: [],
@@ -49,6 +52,7 @@ describe('normalizePrefs', () => {
       soundFinished: 'default',
       theme: 'dark',
       density: 'comfortable',
+      figure: 'cpu',
       setupDismissed: false,
       usageRange: '14d',
       dismissedWarnings: [],
@@ -60,6 +64,11 @@ describe('normalizePrefs', () => {
     const chosen = { soundWaiting: 'Bamboo', soundFinished: 'custom:My chime.mp3' };
     expect(normalizePrefs(chosen)).toMatchObject(chosen);
     expect(normalizePrefs({ soundWaiting: 'Kazoo', soundFinished: 7 })).toMatchObject({ soundWaiting: 'default', soundFinished: 'default' });
+  });
+
+  it('keeps a figure it knows for the foot of the list, and goes back to the CPU for any other', () => {
+    expect(normalizePrefs({ figure: 'week' }).figure).toBe('week');
+    for (const figure of ['disk', 'toString', 3]) expect(normalizePrefs({ figure }).figure).toBe('cpu');
   });
 
   it('keeps only the strings in the dismissed warnings', () => {

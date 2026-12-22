@@ -67,23 +67,25 @@ describe('preferencesCard', () => {
     expect(card.querySelector('.settings-actions')).toBeNull();
   });
 
-  it('saves a theme, a density and the notifications switch as each is changed', () => {
+  it('saves a theme, a density, the collapsed list’s figure and the notifications switch as each is changed', () => {
     const card = preferencesCard(ctx, handle, SOUNDS);
     const selects = [...card.querySelectorAll<HTMLSelectElement>('select')];
     selects[0]!.value = 'light';
     selects[0]!.dispatchEvent(new Event('change'));
     selects[1]!.value = 'compact';
     selects[1]!.dispatchEvent(new Event('change'));
+    selects[2]!.value = 'week';
+    selects[2]!.dispatchEvent(new Event('change'));
     const [box, gates] = card.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     box!.checked = true;
     box!.dispatchEvent(new Event('change'));
     gates!.checked = true;
     gates!.dispatchEvent(new Event('change'));
-    expect(changes).toEqual([{ theme: 'light' }, { density: 'compact' }, { notify: true }, { notifyGates: true }]);
+    expect(changes).toEqual([{ theme: 'light' }, { density: 'compact' }, { figure: 'week' }, { notify: true }, { notifyGates: true }]);
   });
 
   it('saves a sound as it is picked and lets it be heard, the default through a sample notification', () => {
-    const [, , waiting, finished] = preferencesCard(ctx, handle, SOUNDS).querySelectorAll<HTMLSelectElement>('select');
+    const [, , , waiting, finished] = preferencesCard(ctx, handle, SOUNDS).querySelectorAll<HTMLSelectElement>('select');
     for (const [select, value] of [
       [waiting!, 'Glass'],
       [finished!, 'none'],
@@ -100,11 +102,11 @@ describe('preferencesCard', () => {
 
   it('groups the sounds by kind, keeps one that has gone in view, and offers the system ones to an older helper', () => {
     prefs = { ...prefs, soundWaiting: 'custom:gone.mp3' };
-    const options = (card: HTMLElement) => [...card.querySelectorAll('select')[2]!.querySelectorAll('option')].map((option) => option.textContent);
+    const options = (card: HTMLElement) => [...card.querySelectorAll('select')[3]!.querySelectorAll('option')].map((option) => option.textContent);
     const card = preferencesCard(ctx, handle, SOUNDS);
     expect(options(card)).toEqual(['macOS default', 'None', 'gone (missing)', 'My chime', 'Glass', 'Bamboo']);
-    expect(card.querySelectorAll('select')[2]!.value).toBe('custom:gone.mp3');
-    expect([...card.querySelectorAll('select')[2]!.querySelectorAll('optgroup')].map((group) => group.label)).toEqual([
+    expect(card.querySelectorAll('select')[3]!.value).toBe('custom:gone.mp3');
+    expect([...card.querySelectorAll('select')[3]!.querySelectorAll('optgroup')].map((group) => group.label)).toEqual([
       'Your sounds',
       'System sounds',
       'Alert tones',
@@ -118,7 +120,7 @@ describe('preferencesCard', () => {
     const card = preferencesCard(ctx, handle, SOUNDS);
     const hint = card.querySelector<HTMLElement>('.sound-hint')!;
     expect(hint.hidden).toBe(false);
-    for (const select of [...card.querySelectorAll('select')].slice(2)) {
+    for (const select of [...card.querySelectorAll('select')].slice(3)) {
       select.value = 'Glass';
       select.dispatchEvent(new Event('change'));
     }
@@ -174,10 +176,10 @@ describe('preferencesCard', () => {
   });
 
   it('starts each control from the saved value', () => {
-    prefs = { ...prefs, theme: 'dark', density: 'compact', notify: true };
+    prefs = { ...prefs, theme: 'dark', density: 'compact', figure: 'memory', notify: true };
     const card = preferencesCard(ctx, handle, SOUNDS);
     const selects = [...card.querySelectorAll<HTMLSelectElement>('select')];
-    expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'default', 'default']);
+    expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'memory', 'default', 'default']);
     expect(card.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
   });
 });

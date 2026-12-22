@@ -13,7 +13,7 @@ import { newSessionsState, type SessionsState, workspacesCard } from './settings
 import { planCard, usageCard } from './settings-usage';
 import { warningKey } from '../../../shared/usage/guardrails';
 import { remaining } from '../../../shared/workspaces/onboarding';
-import { loadPrefs, normalizePrefs, savePrefs, type Prefs } from '../app/prefs';
+import { loadPrefs, normalizePrefs, onPrefsChange, savePrefs, type Prefs } from '../app/prefs';
 import { toast } from '../ui/toast';
 
 export interface SettingsViewOptions {
@@ -67,6 +67,12 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
   void readShortcut();
   void loadPrefs().then((loaded) => {
     prefs = loaded;
+    if (isOpen) render();
+  });
+  // The one preference that is also set elsewhere, by a click at the foot of the list.
+  onPrefsChange(({ figure }) => {
+    if (figure === prefs.figure) return;
+    prefs = { ...prefs, figure };
     if (isOpen) render();
   });
   const prefsHandle: PrefsHandle = {

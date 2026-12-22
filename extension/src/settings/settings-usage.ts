@@ -13,6 +13,7 @@ import {
 } from '../../../shared/usage/usage';
 import { el, hoverTip } from '../ui/dom';
 import { formatTokens } from '../ui/format';
+import { arc, around, RING_BOX, RING_R, SVG, svg, track } from '../ui/ring';
 import type { Prefs } from '../app/prefs';
 import { card, endActions, plain, row, stackedRow } from './settings-parts';
 
@@ -47,42 +48,6 @@ function segmented<T extends string | number>(
     picker.append(button);
   }
   return picker;
-}
-
-const SVG = 'http://www.w3.org/2000/svg';
-
-/** A ring's radius about the centre of a 36-unit square: its circumference is 100, so a dash length is a percentage. */
-const RING_R = 50 / Math.PI;
-
-/**
- * The square a ring is drawn in, a unit wider than 36 on every side: the radius alone leaves under 2 units for the
- * stroke outside it, and the donut's thicker stroke and the pace tick reach past that.
- */
-const RING_BOX = '-1 -1 38 38';
-
-function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>): SVGElementTagNameMap[K] {
-  const node = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
-  return node;
-}
-
-/** An arc of the ring from `start` for `length`, both in percent of the way round from the top. */
-const arc = (className: string, start: number, length: number): SVGCircleElement =>
-  svg('circle', {
-    class: className,
-    cx: 18,
-    cy: 18,
-    r: RING_R,
-    'stroke-dasharray': `${round(length)} ${round(100 - length)}`,
-    'stroke-dashoffset': round(25 - start),
-  });
-
-const round = (n: number): number => Math.round(n * 100) / 100;
-
-/** The point `percent` of the way round a circle of radius `r` from the top, clockwise. */
-function around(percent: number, r: number): [number, number] {
-  const angle = (percent / 100) * 2 * Math.PI;
-  return [18 + r * Math.sin(angle), 18 - r * Math.cos(angle)];
 }
 
 /** claude.ai's own usage page, with the same limits as `/usage`, counted across every session and device. */
@@ -121,7 +86,7 @@ export function planCard(s: SystemSnapshot): HTMLElement {
     ring.setAttribute('aria-label', limit.label);
     ring.setAttribute('aria-valuenow', String(used));
     const chart = svg('svg', { class: 'plan-ring', viewBox: RING_BOX, 'aria-hidden': 'true' });
-    chart.append(svg('circle', { class: 'plan-meter-track', cx: 18, cy: 18, r: RING_R }), arc('plan-meter-fill', 0, Math.min(100, limit.percent)));
+    chart.append(track('plan-meter-track'), arc('plan-meter-fill', 0, Math.min(100, limit.percent)));
     const pace = planPace(limit, now);
     if (pace) {
       // A short stroke across the ring where an even pace would be by now.

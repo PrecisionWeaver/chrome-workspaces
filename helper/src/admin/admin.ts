@@ -11,6 +11,7 @@ import type { HelperConfig } from '../platform/config';
 import type { Sounds } from '../platform/sound';
 import { type Proc, readProcesses, subtree } from '../platform/system';
 import type { SessionManager } from '../pty/session';
+import { CoreLoad } from '../platform/core-load';
 import { ResourceHistory } from '../store/resource-history';
 import type { WorkspaceStore } from '../store/workspace-store';
 import { checkUpdates, runAction } from './actions';
@@ -77,6 +78,7 @@ export function createAdmin(options: AdminOptions): AdminService {
   const tokens = new TranscriptTokens();
   const ledger = new UsageLedger(join(paths.dataDir, USAGE_LEDGER_FILE));
   const history = new ResourceHistory();
+  const coreLoad = new CoreLoad();
   const sync = createLedgerSync({
     workspaces: () => store.list(),
     transcript: (id) => options.transcript(id),
@@ -84,7 +86,7 @@ export function createAdmin(options: AdminOptions): AdminService {
     tokens,
     ledger,
   });
-  const context: SnapshotContext = { options, readProcs, tokens, ledger, history, sync, warnings: [], storage: null };
+  const context: SnapshotContext = { options, readProcs, tokens, ledger, history, coreLoad, sync, warnings: [], storage: null };
 
   return {
     snapshot: (extra) => buildSnapshot(context, extra),
@@ -114,6 +116,8 @@ export function createAdmin(options: AdminOptions): AdminService {
     },
 
     async sample(now = Date.now()) {
+      // Read here too, so the first look after a while away covers the last minute rather than the whole time.
+      coreLoad.percents(now);
       const procs = await readProcs();
       const running: string[] = [];
       for (const ws of store.list()) {
