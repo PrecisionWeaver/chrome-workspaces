@@ -909,25 +909,29 @@ body.collapsed #settings-open {
   margin-bottom: 4px;
 }
 
-/* The total CPU as a caption under the system monitor's icon, which says what the figure is; the memory is in its tooltip. */
+/* The total CPU, named and set apart by a line at the foot of the rail, so it does not read as one of the buttons; the memory is in its tooltip. */
 body.collapsed #list-usage {
   order: 2;
-  align-self: center;
-  /* Right under the button's box, clear of its highlight while the monitor is open. */
-  margin: -4px 0 4px;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  margin: 0 6px 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 10px;
-  line-height: 12px;
+  line-height: 13px;
+}
+
+body.collapsed #list-usage::before {
+  content: 'CPU';
+  color: var(--faint);
+  font-size: 9px;
 }
 
 body.collapsed #list-usage[hidden],
 body.collapsed #list-usage span:first-child {
   display: none;
-}
-
-body.collapsed #loops-open,
-body.collapsed #settings-open {
-  order: 3;
 }
 
 body.collapsed #settings-open {

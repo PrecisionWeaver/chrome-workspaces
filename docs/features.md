@@ -257,7 +257,7 @@ The `>_` button in the list header, or **Terminal** in `⌘K`, opens a plain log
 
 ## System monitor
 
-The pulse button in the list header, or **System monitor** in `⌘K`, opens `btop` in the panel (plain `top` if `btop` isn't installed: `brew install btop`). It is a terminal of its own, not a workspace, so it needs no window or tab group. Quit with `q` or **Back** and it stops; it only runs while you are looking at it. If the helper drops the connection the view says so and attaches again after two seconds, as a pop-out does. The list header shows the total memory and CPU of the helper and every workspace, before the waiting count's red badge (just the number when that keeps the header on one line), the same figure as Settings' **Total** (hover for exact figures and the split); it refreshes every 15 seconds. The collapsed rail shows just the CPU, under the system monitor button (hover for the memory). A list too narrow for one line splits the header in two: the buttons above, the waiting badge and the figures (on the right) below.
+The pulse button in the list header, or **System monitor** in `⌘K`, opens `btop` in the panel (plain `top` if `btop` isn't installed: `brew install btop`). It is a terminal of its own, not a workspace, so it needs no window or tab group. Quit with `q` or **Back** and it stops; it only runs while you are looking at it. If the helper drops the connection the view says so and attaches again after two seconds, as a pop-out does. The list header shows the total memory and CPU of the helper and every workspace, before the waiting count's red badge (just the number when that keeps the header on one line), the same figure as Settings' **Total** (hover for exact figures and the split); it refreshes every 15 seconds. The collapsed rail shows just the CPU, at its foot (hover for the memory). A list too narrow for one line splits the header in two: the buttons above, the waiting badge and the figures (on the right) below.
 
 ## Settings
 
@@ -309,7 +309,7 @@ Settings has **Theme** (system, dark or light), **Density** (comfortable or comp
 
 ## Collapse
 
-`‹` shrinks the list to a narrow rail of workspace badges, with the terminal, system monitor (the total CPU under it), loops and settings buttons moved to its bottom; Activity, Source control, Files and Review requests are hidden until it is widened again.
+`‹` shrinks the list to a narrow rail of workspace badges, with the terminal, system monitor, loops and settings buttons moved to its bottom, and the total CPU below them; Activity, Source control, Files and Review requests are hidden until it is widened again.
 
 The terminal, system monitor, loops, settings and **New workspace** buttons stay highlighted while their view is open, in the list or the rail; clicking one again closes its view.
 
