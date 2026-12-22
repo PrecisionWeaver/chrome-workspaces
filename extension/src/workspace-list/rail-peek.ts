@@ -1,9 +1,9 @@
 /** How long the pointer rests on the rail before it widens, so crossing it on the way elsewhere does nothing. */
-export const PEEK_OPEN_MS = 200;
+export const PEEK_OPEN_MS = 100;
 /** How long after the pointer leaves it narrows again, so slipping off its edge is forgiven. */
-export const PEEK_CLOSE_MS = 250;
+export const PEEK_CLOSE_MS = 100;
 /** How long it takes to slide shut; the transition on `body.peek #list` takes as long. */
-export const PEEK_SLIDE_MS = 160;
+export const PEEK_SLIDE_MS = 180;
 
 /**
  * Widens the collapsed rail while the pointer is on it, as Chrome does its collapsed vertical tabs: `body` gets the class

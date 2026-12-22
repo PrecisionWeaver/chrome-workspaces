@@ -836,8 +836,6 @@ body.collapsed:not(.peek) #new .label {
 
 body.collapsed #list {
   width: 48px;
-  /* Nothing to cut at this width; it is where the slide to and from the widened rail starts and ends. */
-  clip-path: inset(0 calc(100% - 49px) 0 0);
 }
 
 body.collapsed #list-title,
@@ -962,13 +960,52 @@ body.peek #list {
   z-index: 10;
   width: max(180px, var(--list-width, 200px));
   box-shadow: 4px 0 16px var(--shadow);
-  /* Uncovered from the rail outwards and covered again on the way back, always at its full width, so no name rewraps; the negative inset leaves room for the shadow. */
-  clip-path: inset(0 -24px 0 0);
-  transition: clip-path 0.16s ease-out;
+  /* The width itself moves, so the edge, its shadow and the row highlights go together; everything in it hangs from the left and stays put. */
+  overflow: hidden;
+  transition: width 0.18s cubic-bezier(0.2, 0, 0, 1);
 }
 
 body.peek-closing #list {
-  clip-path: inset(0 calc(100% - 49px) 0 0);
+  width: 48px;
+}
+
+/* A name too long for the width on the way takes nothing from its icon, and brings no scrollbar. */
+body.peek #list-actions .icon,
+body.peek #collapse .icon,
+body.peek #new .plus {
+  flex: none;
+}
+
+body.peek #workspaces {
+  overflow-x: hidden;
+}
+
+/* What the rail has no room for fades with the slide rather than being squeezed by it. */
+body.peek .ws > :not(.badge),
+body.peek #new .label,
+body.peek #list-usage span:first-child,
+body.peek #collapse::before,
+body.peek #list-actions .icon-btn::before {
+  white-space: nowrap;
+  transition: opacity 0.12s ease-out;
+}
+
+body.peek-closing .ws > :not(.badge),
+body.peek-closing #new .label,
+body.peek-closing #list-usage span:first-child,
+body.peek-closing #collapse::before,
+body.peek-closing #list-actions .icon-btn::before {
+  opacity: 0;
+}
+
+@starting-style {
+  body.peek .ws > :not(.badge),
+  body.peek #new .label,
+  body.peek #list-usage span:first-child,
+  body.peek #collapse::before,
+  body.peek #list-actions .icon-btn::before {
+    opacity: 0;
+  }
 }
 
 /* The rail's width and its border. */
