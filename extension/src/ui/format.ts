@@ -49,6 +49,9 @@ export function macLoad(s: SystemSnapshot): number | undefined {
   return loads?.length ? loads.reduce((sum, load) => sum + load, 0) / loads.length : undefined;
 }
 
+/** The whole Mac's CPU in whole percents, written the same everywhere it is shown, so the foot of the list and Settings agree. */
+export const formatLoad = (load: number): string => `${Math.round(load)}%`;
+
 /** What the total is made of, how much of the Mac it is, and why it reads a little high, as a tooltip. */
 export function resourceTitle(s: SystemSnapshot): string {
   const { workspaceKb, kb, cpu } = resourceTotal(s);

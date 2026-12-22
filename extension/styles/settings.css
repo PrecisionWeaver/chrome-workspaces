@@ -302,7 +302,7 @@
   flex-wrap: wrap;
 }
 
-/* A sound on the list: its name plays it, the × takes it off. */
+/* A sound on the list: its play icon and name play it, the × takes it off. */
 .sound-chip {
   box-sizing: border-box;
   display: inline-flex;
@@ -328,10 +328,26 @@
 }
 
 .sound-chip .sound-play {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
   color: var(--text);
+}
+
+.sound-play span {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sound-play .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.sound-play:hover .icon {
+  color: var(--accent);
 }
 
 .sound-chip .sound-remove {
