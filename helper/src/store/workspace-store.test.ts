@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { WorkspaceStore } from './workspace-store';
 
 function tempFile(): string {
@@ -45,10 +45,33 @@ describe('WorkspaceStore', () => {
     expect(new WorkspaceStore(tempFile()).list()).toEqual([]);
   });
 
-  it('refuses to load a corrupt file rather than overwrite it', () => {
+  it('refuses to load a corrupt file with no copy rather than overwrite it', () => {
     const file = tempFile();
     writeFileSync(file, '{ not json');
     expect(() => new WorkspaceStore(file)).toThrow(file);
+    writeFileSync(`${file}.bak`, '{ nor this');
+    expect(() => new WorkspaceStore(file)).toThrow(`cannot read ${file}:`);
+    expect(readFileSync(file, 'utf8')).toBe('{ not json');
+  });
+
+  it('restores the list from its copy when the file is damaged, and keeps the damaged one', () => {
+    const quiet = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')].map((spy) => spy.mockImplementation(() => {}));
+    const file = tempFile();
+    const { id } = new WorkspaceStore(file).create({ name: 'app', cwd: '/tmp' });
+    for (const damage of ['', '{ not json', '{"workspaces":null}']) {
+      writeFileSync(file, damage);
+      expect(new WorkspaceStore(file).list().map((ws) => ws.id)).toEqual([id]);
+      expect(readFileSync(`${file}.damaged`, 'utf8')).toBe(damage);
+      expect(new WorkspaceStore(file).get(id)?.name).toBe('app');
+    }
+    for (const spy of quiet) spy.mockRestore();
+  });
+
+  it('copies a list saved before there were copies as soon as it is read', () => {
+    const file = tempFile();
+    writeFileSync(file, JSON.stringify({ workspaces: [] }));
+    new WorkspaceStore(file);
+    expect(JSON.parse(readFileSync(`${file}.bak`, 'utf8'))).toEqual({ workspaces: [] });
   });
 
   it('lets workspaces share a window, each with its own tab group', () => {

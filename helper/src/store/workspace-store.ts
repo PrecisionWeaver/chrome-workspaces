@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { Workspace, WorkspaceColor } from '../../../shared/protocol/workspace';
 import { errorMessage } from '../../../shared/protocol/errors';
 import { saveFile } from '../platform/save-file';
+import { setDamagedAside, trySaveJson } from './json-file';
 
 export interface NewWorkspace {
   name: string;
@@ -216,10 +217,39 @@ export class WorkspaceStore {
     return ws;
   }
 
+  /** The saved list; when its file is damaged, the copy kept beside it. With neither, it throws, since losing the list is worse than not starting. */
   private load(): Workspace[] {
     if (!existsSync(this.file)) return [];
     try {
-      const { workspaces } = JSON.parse(readFileSync(this.file, 'utf8')) as { workspaces: Workspace[] };
+      const workspaces = this.read(this.file);
+      // From the start, so a file damaged before the next change has one too.
+      this.keepCopy(workspaces);
+      return workspaces;
+    } catch (error) {
+      let copy: Workspace[];
+      try {
+        copy = this.read(this.copy);
+      } catch {
+        throw error;
+      }
+      setDamagedAside(this.file, 'workspaces', error);
+      saveFile(this.file, listText(copy));
+      console.warn(`workspaces: ${copy.length} restored from ${this.copy}`);
+      return copy;
+    }
+  }
+
+  private get copy(): string {
+    return `${this.file}.bak`;
+  }
+
+  private keepCopy(workspaces: Workspace[]): void {
+    trySaveJson(this.copy, listText(workspaces), console.warn);
+  }
+
+  private read(file: string): Workspace[] {
+    try {
+      const { workspaces } = JSON.parse(readFileSync(file, 'utf8')) as { workspaces: Workspace[] };
       // Files written before a field existed load with it unset.
       return workspaces.map((ws) => ({
         ...ws,
@@ -236,12 +266,15 @@ export class WorkspaceStore {
         loop: ws.loop ?? null,
       }));
     } catch (error) {
-      throw new Error(`cannot read ${this.file}: ${errorMessage(error)}`);
+      throw new Error(`cannot read ${file}: ${errorMessage(error)}`);
     }
   }
 
   private save(): void {
-    saveFile(this.file, `${JSON.stringify({ workspaces: this.workspaces }, null, 2)}\n`);
+    saveFile(this.file, listText(this.workspaces));
+    this.keepCopy(this.workspaces);
     for (const listener of this.listeners) listener();
   }
 }
+
+const listText = (workspaces: Workspace[]) => `${JSON.stringify({ workspaces }, null, 2)}\n`;

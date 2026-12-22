@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NATIVE_HOST_NAME, PROTOCOL, TOKEN_PROTOCOL_PREFIX, type ControlToClient } from '../../../shared/protocol/protocol';
-import { connectControl, getHelper, isHostMissing, openSocket, startHelper } from './helper-client';
+import { connectControl, getHelper, helperFailure, isHostMissing, openSocket, startHelper } from './helper-client';
 import { installChrome } from '../../testing/chrome-mock';
 
 class FakeSocket {
@@ -67,6 +67,18 @@ describe('getHelper and startHelper', () => {
     fake.mock.runtime.sendNativeMessage.mockResolvedValue({ ok: false, error: 'helper not installed' });
     await expect(getHelper()).rejects.toThrow('helper not installed');
     await expect(startHelper()).rejects.toThrow('helper not installed');
+  });
+
+  it('asks the host what the helper last ended on, and takes no answer as nothing to say', async () => {
+    const failure = { reason: 'boom', at: '2026-01-02T03:04:05.000Z' };
+    fake.mock.runtime.sendNativeMessage.mockResolvedValueOnce({ ok: true, failure });
+    await expect(helperFailure()).resolves.toEqual(failure);
+    expect(fake.mock.runtime.sendNativeMessage).toHaveBeenCalledWith(NATIVE_HOST_NAME, { type: 'failure' });
+    // A host from before it knew the question answers with the token.
+    fake.mock.runtime.sendNativeMessage.mockResolvedValueOnce({ ok: true, token: 'abc', port: 4321 });
+    await expect(helperFailure()).resolves.toBeNull();
+    fake.mock.runtime.sendNativeMessage.mockRejectedValueOnce(new Error('gone'));
+    await expect(helperFailure()).resolves.toBeNull();
   });
 
   it('asks the host to start the agent', async () => {
