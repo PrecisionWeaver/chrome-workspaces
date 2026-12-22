@@ -270,7 +270,7 @@ details[open] > summary .caret {
   text-align: center;
 }
 
-body.collapsed #new .label {
+body.collapsed:not(.peek) #new .label {
   display: none;
 }
 
@@ -839,11 +839,12 @@ body.collapsed #list {
 }
 
 body.collapsed #list-title,
-body.collapsed .ws .name,
-body.collapsed .ws .remove,
-body.collapsed .ws .marks,
-body.collapsed .ws .fold,
-body.collapsed .ws .pop-out,
+body.collapsed:not(.peek) .ws .name,
+body.collapsed:not(.peek) .ws .remove,
+body.collapsed:not(.peek) .ws .marks,
+body.collapsed:not(.peek) .ws .pin,
+body.collapsed:not(.peek) .ws .fold,
+body.collapsed:not(.peek) .ws .pop-out,
 body.collapsed #git,
 body.collapsed #files,
 body.collapsed #reviews,
@@ -864,6 +865,11 @@ body.collapsed .ws.nested {
 
 body.collapsed .ws.nested::before {
   display: none;
+}
+
+/* As tall a row as the others, so widening the rail moves nothing below it. */
+body.collapsed .ws.nested .badge {
+  margin-block: 3px;
 }
 
 /* The expand arrow and + match as two equal square buttons. */
@@ -942,12 +948,17 @@ body.collapsed #collapse {
   transform: rotate(180deg);
 }
 
-/* The rail widened under the pointer: the whole list, over the terminal, which stays where the rail leaves it. */
+/*
+ * The rail widened under the pointer, as Chrome's collapsed vertical tabs do: over the terminal, which stays where the rail
+ * leaves it, with every icon where it was and its name to the right. The offsets below put what the rail centres in its
+ * 48px at the same place in a wide row, and every name at 41px.
+ */
 
 body.peek #list {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 10;
+  width: max(180px, var(--list-width, 200px));
   box-shadow: 4px 0 16px var(--shadow);
   animation: peek 0.12s ease-out;
 }
@@ -957,13 +968,81 @@ body.peek #main {
   margin-left: 49px;
 }
 
-body.peek #list-resizer {
-  display: none;
+body.peek .ws {
+  justify-content: flex-start;
+  padding-left: 9px;
 }
 
-/* Still the way to open the list for good. */
+body.peek .ws.nested {
+  padding-left: 12px;
+  gap: 11px;
+}
+
+/* No taller than the badge, or each row would sit a little lower than the last. */
+body.peek .ws .name {
+  line-height: 18px;
+}
+
+body.peek #new,
+body.peek #collapse,
+body.peek #list-actions .icon-btn {
+  align-self: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  width: auto;
+  margin-left: 6px;
+  margin-right: 6px;
+  padding-left: 11px;
+  font-size: 12.5px;
+}
+
+body.peek #new {
+  gap: 8px;
+  padding-left: 9px;
+}
+
+/* Each button's name is the label it already has for a screen reader. */
+body.peek #collapse::before,
+body.peek #list-actions .icon-btn::before {
+  content: attr(aria-label);
+  order: 1;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* Only the arrow turns, not its name. */
 body.peek #collapse {
+  transform: none;
+}
+
+body.peek #collapse .icon {
   transform: rotate(180deg);
+}
+
+body.peek #settings-open.has-warning::after {
+  right: auto;
+  left: 19px;
+}
+
+/* The CPU stays centred in the rail's width, with the memory the rail has no room for beside it. */
+body.peek #list-usage {
+  position: relative;
+  padding-right: calc(100% - 48px);
+}
+
+body.peek #list-usage span:first-child {
+  display: block;
+  position: absolute;
+  top: 8px;
+  left: 41px;
+  font-size: 11px;
+  line-height: 26px;
+}
+
+body.peek #list-usage span:first-child::after {
+  content: ' memory';
 }
 
 /* Uncovered from the rail outwards at its full width, so nothing in it rewraps on the way; the negative inset leaves room for the shadow. */

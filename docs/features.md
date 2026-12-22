@@ -309,7 +309,7 @@ Settings has **Theme** (system, dark or light), **Density** (comfortable or comp
 
 ## Collapse
 
-`‹` shrinks the list to a narrow rail of workspace badges, with the terminal, system monitor, loops and settings buttons moved to its bottom, and the total CPU below them; Activity, Source control, Files and Review requests are hidden until it is widened again. Rest the pointer on the rail and the whole list opens over the terminal, which keeps its size, until the pointer leaves (a menu opened from it, or a name being typed, holds it open); `›` keeps it open. The rail's own buttons do not open it, so they stay under the pointer.
+`‹` shrinks the list to a narrow rail of workspace badges, with the terminal, system monitor, loops and settings buttons moved to its bottom, and the total CPU below them; Activity, Source control, Files and Review requests are hidden until it is widened again. Rest the pointer on the rail and it widens over the terminal, which keeps its size, as Chrome's collapsed vertical tabs do: every badge and button stays where it is and its name appears to the right, with the memory beside the CPU. It narrows when the pointer leaves (a menu opened from it, or a name being typed, holds it open); **Expand list** opens the whole list for good.
 
 The terminal, system monitor, loops, settings and **New workspace** buttons stay highlighted while their view is open, in the list or the rail; clicking one again closes its view.
 

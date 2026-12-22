@@ -7,7 +7,7 @@ import { installRailPeek, PEEK_CLOSE_MS, PEEK_OPEN_MS } from './rail-peek';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const state = () => ['collapsed', 'peek'].filter((name) => document.body.classList.contains(name)).join(' ');
-const over = (id: string, pointerType = 'mouse') => $(id).dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType }));
+const enter = (pointerType = 'mouse') => $('list').dispatchEvent(new PointerEvent('pointerenter', { pointerType }));
 const leave = () => $('list').dispatchEvent(new PointerEvent('pointerleave'));
 
 beforeEach(async () => {
@@ -25,47 +25,38 @@ afterEach(() => {
 });
 
 function peek() {
-  over('workspaces');
+  enter();
   vi.advanceTimersByTime(PEEK_OPEN_MS);
-  expect(state()).toBe('peek');
+  expect(state()).toBe('collapsed peek');
 }
 
 describe('the collapsed rail under the pointer', () => {
   it('widens once the pointer has rested on it, and narrows after it leaves', () => {
-    over('workspaces');
-    vi.advanceTimersByTime(PEEK_OPEN_MS - 50);
-    // Moving within the rail does not start the wait again.
-    over('list');
+    enter();
+    vi.advanceTimersByTime(PEEK_OPEN_MS - 1);
     expect(state()).toBe('collapsed');
-    vi.advanceTimersByTime(50);
-    expect(state()).toBe('peek');
+    vi.advanceTimersByTime(1);
+    expect(state()).toBe('collapsed peek');
     leave();
-    expect(state()).toBe('peek');
+    expect(state()).toBe('collapsed peek');
     vi.advanceTimersByTime(PEEK_CLOSE_MS);
     expect(state()).toBe('collapsed');
   });
 
-  it('stays as it is when the pointer only crosses it, or for a touch', () => {
-    over('workspaces');
+  it('stays narrow when the pointer only crosses it, or for a touch', () => {
+    enter();
     leave();
-    over('workspaces', 'touch');
+    enter('touch');
     vi.advanceTimersByTime(PEEK_OPEN_MS * 2);
     expect(state()).toBe('collapsed');
   });
 
-  it('stays narrow over its own buttons, which would move from under the pointer', () => {
-    over('workspaces');
-    for (const id of ['settings-open', 'new', 'list-usage']) over(id);
-    vi.advanceTimersByTime(PEEK_OPEN_MS * 2);
-    expect(state()).toBe('collapsed');
-  });
-
-  it('stays wide when the pointer comes back in time, or goes to one of the buttons', () => {
+  it('stays wide when the pointer comes back in time', () => {
     peek();
     leave();
-    over('settings-open');
-    vi.advanceTimersByTime(PEEK_CLOSE_MS * 2);
-    expect(state()).toBe('peek');
+    enter();
+    vi.advanceTimersByTime(PEEK_CLOSE_MS + PEEK_OPEN_MS);
+    expect(state()).toBe('collapsed peek');
   });
 
   it('waits for a menu opened from it, and for text being typed in it', () => {
@@ -75,36 +66,30 @@ describe('the collapsed rail under the pointer', () => {
     document.body.append(menu);
     leave();
     vi.advanceTimersByTime(PEEK_CLOSE_MS * 3);
-    expect(state()).toBe('peek');
+    expect(state()).toBe('collapsed peek');
     menu.remove();
-    $('list-search').hidden = false;
-    $('list-search').focus();
+    const rename = document.createElement('input');
+    $('list').append(rename);
+    rename.focus();
     vi.advanceTimersByTime(PEEK_CLOSE_MS * 3);
-    expect(state()).toBe('peek');
-    $('list-search').blur();
+    expect(state()).toBe('collapsed peek');
+    rename.blur();
     vi.advanceTimersByTime(PEEK_CLOSE_MS);
     expect(state()).toBe('collapsed');
   });
 
-  it('opens for good from the arrow, whether or not it is widened', () => {
+  it('opens for good from the arrow, and collapsing again does not widen it under the same pointer', () => {
     peek();
     $('collapse').click();
     expect(state()).toBe('');
-    expect($('collapse').getAttribute('aria-expanded')).toBe('true');
-    leave();
-    vi.advanceTimersByTime(PEEK_CLOSE_MS);
-    expect(state()).toBe('');
     $('collapse').click();
+    vi.advanceTimersByTime(PEEK_OPEN_MS * 2);
     expect(state()).toBe('collapsed');
-    over('collapse');
-    $('collapse').click();
-    vi.advanceTimersByTime(PEEK_OPEN_MS);
-    expect(state()).toBe('');
   });
 
   it('does nothing to a list that is open', () => {
-    document.body.className = '';
-    over('workspaces');
+    $('collapse').click();
+    enter();
     vi.advanceTimersByTime(PEEK_OPEN_MS);
     leave();
     expect(state()).toBe('');
