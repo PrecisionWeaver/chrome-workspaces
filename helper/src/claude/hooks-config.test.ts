@@ -23,6 +23,7 @@ describe('hooksSettings', () => {
       'SessionEnd',
       'SessionStart',
       'Stop',
+      'StopFailure',
       'SubagentStart',
       'SubagentStop',
       'UserPromptSubmit',

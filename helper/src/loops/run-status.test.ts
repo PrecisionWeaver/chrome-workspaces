@@ -57,6 +57,9 @@ describe('createRunStatus', () => {
     expect(status.hookStatus('ws-a')).toBe('idle');
     sessions.set('ws-a', session('needs_input', OLD, { waiting: { type: 'permission_prompt', message: 'Claude needs your permission to use Bash' } }));
     expect(status.hookStatus('ws-a')).toBe('needs_input');
+    // A step an error ended is not done, so the loop holds there.
+    sessions.set('ws-a', session('needs_input', OLD, { waiting: { type: 'api_error', message: 'API Error: 500' } }));
+    expect(status.hookStatus('ws-a')).toBe('needs_input');
   });
 
   it('waits for a first conversation when a workspace with none is restarted', () => {

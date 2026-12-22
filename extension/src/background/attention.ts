@@ -42,7 +42,7 @@ async function openPr(url: string): Promise<void> {
 
 /** The toolbar badge, and the optional notifications: for a workspace that starts waiting or finishes, and for pull requests. */
 export function installAttention({ workspaces, open, send }: AttentionDeps) {
-  let previous: Record<string, WorkspaceStatus> | null = null;
+  let previous: { statuses: Record<string, WorkspaceStatus>; waiting: Record<string, WaitingOn> } | null = null;
   let seen: SeenReviews | null = null;
   const find = (id: string) => workspaces().find((ws) => ws.id === id);
 
@@ -70,8 +70,8 @@ export function installAttention({ workspaces, open, send }: AttentionDeps) {
       await chrome.action.setBadgeText({ text: count ? String(count) : '' });
       await chrome.action.setBadgeBackgroundColor({ color: counts.needs_input ? NEEDS_INPUT : FINISHED });
       // The first state only sets the baseline, so reopening Chrome with sessions already waiting is quiet.
-      const events = previous ? attentionEvents(previous, statuses, wantedBy) : [];
-      previous = statuses;
+      const events = previous ? attentionEvents(previous.statuses, statuses, wantedBy, previous.waiting) : [];
+      previous = { statuses, waiting: wantedBy };
       if (events.length === 0) return;
       const { notices } = await loadPrefs();
       for (const event of events) {

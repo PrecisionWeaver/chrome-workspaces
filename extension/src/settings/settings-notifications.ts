@@ -29,6 +29,12 @@ const KINDS: Record<NoticeKind, { label: string; hint: string; title: string; me
     title: 'acme/app needs your permission',
     message: 'Claude needs your permission to use Bash',
   },
+  error: {
+    label: 'Claude stops on an error',
+    hint: 'A usage limit, a server error, a sign-in that ran out.',
+    title: 'acme/app stopped on an error',
+    message: 'API Error: 500 Internal server error',
+  },
   gate: {
     label: 'A loop stops at a gate',
     hint: 'A step that waits for you to press Enter.',
