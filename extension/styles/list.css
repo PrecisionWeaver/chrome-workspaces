@@ -68,6 +68,11 @@
   row-gap: 2px;
 }
 
+/* The header's two ends match: this button is as far from the left edge as the gear is from the right. */
+#collapse {
+  margin-left: -6px;
+}
+
 #list-actions {
   display: flex;
   gap: 4px;
@@ -130,13 +135,17 @@
     order: 1;
   }
 
+  /* First on its line, so it starts where the workspace badges below do. */
   body:not(.collapsed) #list-header:has(.waiting) #list-title {
     order: 3;
+    margin-left: 0;
   }
 
   body:not(.collapsed) #list-header:has(.waiting) #list-usage {
     order: 4;
     margin-left: auto;
+    /* Ends under the gear itself rather than under the blank edge of its button. */
+    margin-right: 5px;
   }
 }
 
@@ -159,6 +168,8 @@
   body:not(.collapsed) #list-usage {
     order: 4;
     margin-left: auto;
+    /* Ends under the gear itself rather than under the blank edge of its button. */
+    margin-right: 5px;
   }
 }
 
@@ -828,7 +839,6 @@ body.collapsed #list {
 }
 
 body.collapsed #list-title,
-body.collapsed #list-usage,
 body.collapsed .ws .name,
 body.collapsed .ws .remove,
 body.collapsed .ws .marks,
@@ -897,6 +907,31 @@ body.collapsed #settings-open {
   height: 28px;
   padding: 0;
   margin-bottom: 4px;
+}
+
+/* The total CPU, named and set apart by a line at the foot of the rail, so it does not read as one of the buttons; the memory is in its tooltip. */
+body.collapsed #list-usage {
+  order: 2;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  margin: 0 0 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 13px;
+}
+
+body.collapsed #list-usage::before {
+  content: 'CPU';
+  color: var(--faint);
+  font-size: 9px;
+}
+
+body.collapsed #list-usage[hidden],
+body.collapsed #list-usage span:first-child {
+  display: none;
 }
 
 body.collapsed #settings-open {
