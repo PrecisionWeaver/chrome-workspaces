@@ -182,17 +182,27 @@ export function preferencesCard(ctx: SettingsContext, prefs: PrefsHandle, sounds
   );
 }
 
+/** The keys that work anywhere in the panel. They are bound in code, so nothing else on screen mentions them. */
+const PANEL_KEYS = [
+  ['⌘K', 'Command palette', 'Finds every workspace and action. Ctrl+K outside macOS.'],
+  ['⌘F', 'Find in the terminal', 'Ctrl+F outside macOS.'],
+  ['⌘I', 'Focus the terminal', 'Ctrl+I outside macOS.'],
+  ['⇧⏎', 'New line in claude', 'Types a new line without sending.'],
+] as const;
+
+/** A shortcut's row, its key drawn as a keycap at the right. */
+function keyRow(label: string, key: string, title = ''): HTMLElement {
+  const line = row(label, key ? el('kbd', key) : el('span', 'not bound', 'unbound'), title);
+  line.classList.add('kv-end');
+  return line;
+}
+
 /** The keys Chrome binds for the extension and the ones bound in the panel. `shortcuts` maps a command name to its bound key. */
 export function shortcutsCard(shortcuts: Readonly<Record<string, string>>): HTMLElement {
   // One link for all four: Chrome binds the keys on its own page, and an extension cannot set them.
   const change = plain('Change', () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }), "Chrome's shortcuts page, where the keys are bound");
-  const bound = SHORTCUTS.map(([name, label]) => row(label, shortcuts[name] || 'not bound'));
-  for (const line of bound) line.classList.add('kv-end');
-  // These keys work anywhere in the panel but are bound in code, so nothing else on screen mentions them.
-  const keys = row('Keys', '⌘K palette · ⌘F find · ⌘I terminal · ⇧⏎ new line');
-  keys.classList.add('kv-end');
-  keys.title =
-    'Ctrl instead of ⌘ outside macOS. ⌘K opens the command palette, which finds every workspace and action; ⇧⏎ types a new line in claude without sending.';
+  const bound = SHORTCUTS.map(([name, label]) => keyRow(label, shortcuts[name] ?? ''));
+  const keys = PANEL_KEYS.map(([key, label, title]) => keyRow(label, key, title));
   // The button that changes them ends the card, as Plan usage ends in its link out.
-  return card('Keyboard shortcuts', ...bound, keys, endActions(change));
+  return card('Keyboard shortcuts', ...bound, el('div', 'In the panel', 'kv-group'), ...keys, endActions(change));
 }

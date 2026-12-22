@@ -203,6 +203,44 @@ describe('readSessionStatus', () => {
     });
   });
 
+  describe('a background job, whose /clear starts a new session with nothing linking to it', () => {
+    const JOB = ID_OLD.slice(0, 8);
+    const first = { session_id: ID_OLD, cw_workspace_id: 'ws-1', status: 'ended', started_at: '2026-01-01T00:00:00Z', cwd: '/acme/app' };
+    // claude's daemon gives the job the environment of the terminal that started the daemon, here a workspace since closed.
+    const cleared = {
+      session_id: ID_NEW,
+      cw_workspace_id: 'ws-closed',
+      job_id: JOB,
+      status: 'working',
+      started_at: '2026-01-02T00:00:00Z',
+      cwd: '/acme/app',
+    };
+    const home = new Map([['ws-1', '/acme/app']]);
+
+    it('is followed to the newest session of the job', () => {
+      const older = { ...cleared, session_id: ID_GONE, status: 'ended', started_at: '2026-01-01T12:00:00Z' };
+      const result = readSessionStatus(stateDir({ 'a.json': first, 'b.json': cleared, 'c.json': older }), home);
+      expect(result.get('ws-1')).toMatchObject({ claudeSessionId: ID_NEW, status: 'working' });
+    });
+
+    it('is followed from a later session of the job too', () => {
+      const later = { ...first, session_id: ID_GONE, job_id: JOB };
+      expect(readSessionStatus(stateDir({ 'a.json': later, 'b.json': cleared }), home).get('ws-1')?.claudeSessionId).toBe(ID_NEW);
+    });
+
+    it('is followed when the terminal that started the daemon is another open workspace', () => {
+      const homes = new Map([...home, ['ws-closed', '/acme/app']]);
+      expect(readSessionStatus(stateDir({ 'a.json': first, 'b.json': cleared }), homes).get('ws-1')?.claudeSessionId).toBe(ID_NEW);
+    });
+
+    it('is left alone when the session is of another job, or older', () => {
+      const other = { ...cleared, job_id: 'ffffffff' };
+      expect(readSessionStatus(stateDir({ 'a.json': first, 'b.json': other }), home).get('ws-1')).toMatchObject({ claudeSessionId: ID_OLD, status: null });
+      const older = { ...cleared, started_at: '2025-12-31T00:00:00Z' };
+      expect(readSessionStatus(stateDir({ 'a.json': first, 'b.json': older }), home).get('ws-1')?.claudeSessionId).toBe(ID_OLD);
+    });
+  });
+
   it('does not let an ended session that never recorded a message hide the conversation before it', () => {
     const empty = join(tmpdir(), 'cw-no-such-transcript.jsonl');
     const dir = stateDir({

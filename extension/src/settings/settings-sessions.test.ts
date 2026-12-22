@@ -99,15 +99,23 @@ describe('workspacesCard', () => {
   });
 
   describe('a session row', () => {
-    it('sums its processes into the usage column, with the ports, and names the directory in its title', () => {
+    it('sums its processes into the usage column, with the ports on a line of their own, and names the directory in its title', () => {
       const { ctx } = fakeContext();
       const session = makeSession({
         cwd: '/Users/me/acme',
-        processes: [proc({ rssKb: 2048, cpu: 1 }), proc({ pid: 11, rssKb: 2048, cpu: 1.5, ports: [3000, 5173] })],
+        processes: [
+          proc({ rssKb: 2048, cpu: 1 }),
+          proc({ pid: 11, rssKb: 2048, cpu: 1.5, ports: [3000, 5173] }),
+          proc({ pid: 12, rssKb: 0, cpu: 0, ports: [3000] }),
+        ],
       });
       const node = workspacesCard(ctx, state, makeSnapshot({ sessions: [session] }));
-      expect(node.querySelector('.session-usage')!.textContent).toBe('4.0 MB · 2.5% · :3000 :5173');
+      expect(node.querySelector('.session-usage')!.textContent).toBe('4.0 MB · 2.5%');
+      // A port a server shares with its child is listed once.
+      expect(node.querySelector('.session-ports')!.textContent).toBe(':3000 :5173');
       expect(node.querySelector<HTMLElement>('.session-summary')!.title).toBe('/Users/me/acme');
+      expect(node.querySelector<HTMLElement>('.session-name')!.title).toBe('acme/app\n/Users/me/acme');
+      expect(workspacesCard(ctx, state, makeSnapshot()).querySelector('.session-ports')).toBeNull();
     });
 
     it('says not running for a stopped session, whose toggle is disabled with no caret', () => {

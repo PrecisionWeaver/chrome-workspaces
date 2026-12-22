@@ -5,6 +5,10 @@ import { CLAUDE_SESSION_ID } from '../claude/session-id';
 import { isZsh } from '../claude/shell-init';
 import type { SessionSpec } from './session';
 
+/** An awk program that reads `claude agents --json`, split at its quotes, and prints the job id of the session `cw_session`. */
+const JOB_OF_SESSION =
+  '/^ *[{]/ { id = ""; found = 0 } $2 == "id" { id = $4 } $2 == "sessionId" && $4 == cw_session { found = 1 } /^ *[}]/ && found { print id; exit }';
+
 export interface LaunchOptions {
   shell: string;
   /** Claude session to resume; by id because workspaces can share a cwd, which defeats `--continue`. */
@@ -64,8 +68,9 @@ export function launchSpec(
   if (resumeId && CLAUDE_SESSION_ID.test(resumeId)) {
     args += ` --resume ${resumeId}`;
     // A session still running in the background (claude keeps one alive when its terminal goes, as at a helper restart)
-    // cannot be resumed, so a failed resume attaches to it when claude lists it. The short id is the uuid's first eight characters.
-    attach = ` || { claude agents --json 2>/dev/null | grep -q '"sessionId": "${resumeId}"' && claude attach ${resumeId.slice(0, 8)}; }`;
+    // cannot be resumed, so a failed resume attaches to it when claude lists it. It attaches by the job's id, which is not
+    // the session's once a `/clear` has started a new session in the job.
+    attach = ` || { cw_job="$(claude agents --json 2>/dev/null | awk -F'"' '${JOB_OF_SESSION}' cw_session=${resumeId})"; [ -n "$cw_job" ] && claude attach "$cw_job"; }`;
   } else if (workspace.prompt) {
     // The shell expands the prompt from the environment, so its text is never parsed as shell syntax.
     env.CW_PROMPT = workspace.prompt;

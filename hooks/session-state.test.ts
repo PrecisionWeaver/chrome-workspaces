@@ -14,7 +14,7 @@ function fire(data: string, event: unknown, env: Record<string, string> = { CW_W
   return spawnSync(process.execPath, [HOOK_SCRIPT], {
     input: stdin,
     // The mode variables are emptied so the result does not depend on the terminal the tests run in.
-    env: { ...process.env, CW_DATA_DIR: data, CW_WORKSPACE_ID: '', CW_CODE_MODE: '', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '', ...env },
+    env: { ...process.env, CW_DATA_DIR: data, CW_WORKSPACE_ID: '', CW_CODE_MODE: '', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '', CLAUDE_JOB_DIR: '', ...env },
     encoding: 'utf8',
   });
 }
@@ -39,6 +39,14 @@ describe('hooks/session-state.ts', () => {
     });
     expect(states).toEqual(['working', 'needs_input', 'working', 'needs_input', 'working', 'working', 'idle', 'ended']);
     expect(read(data)).toMatchObject({ cwd: '/repo', started_at: expect.any(String) });
+  });
+
+  it('names the background job a session runs in, and nothing for one in a terminal', () => {
+    const data = mkdtempSync(join(tmpdir(), 'cw-hook-'));
+    fire(data, { hook_event_name: 'SessionStart', session_id: ID });
+    expect(read(data)).not.toHaveProperty('job_id');
+    fire(data, { hook_event_name: 'SessionStart', session_id: ID }, { CW_WORKSPACE_ID: 'ws-0123abcd', CLAUDE_JOB_DIR: '/Users/me/.claude/jobs/169128c8' });
+    expect(read(data).job_id).toBe('169128c8');
   });
 
   it('is read back by the helper as the status of that workspace', () => {

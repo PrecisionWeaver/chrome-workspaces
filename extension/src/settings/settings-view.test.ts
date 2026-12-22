@@ -778,7 +778,7 @@ describe('the cards', () => {
         'Busiest day': 'Mar 11 · 100 tokens · ~$10',
         Output: '64 tokens (40% of new work)',
         'Cache reads': '7.0K tokens',
-        'By model': 'claude-opus-5-5 · 160 tokens · ~$16 · 100%',
+        'By model': 'claude-opus-5-5160 tokens · ~$16 · 100%',
         'Since sessions began': '~$13',
       });
     });
@@ -792,9 +792,9 @@ describe('the cards', () => {
     it('lists the dearest models first, and folds the rest into a count', async () => {
       const models = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((model, i) => ({ model, tokens: 10, costUsd: i + 1 }));
       await open(makeSnapshot({ usage: usage({ daily: [makeUsageDay({ day: '2026-03-11', tokens: 70, costUsd: 28, models })] }) }));
-      const lines = kv(card('Usage'))['By model']!.split('\n');
-      expect(lines.map((line) => line.split(' · ')[0])).toEqual(['g', 'f', 'e', 'd', 'c', '+ 2 more']);
-      expect(lines[0]).toBe('g · 10 tokens · ~$7.00 · 25%');
+      expect(text('.usage-model .usage-split-name', card('Usage'))).toEqual(['g', 'f', 'e', 'd', 'c']);
+      expect(text('.usage-model .usage-split-figure', card('Usage'))[0]).toBe('10 tokens · ~$7.00 · 25%');
+      expect(card('Usage').querySelector('.kv-list')!.lastElementChild!.textContent).toBe('+ 2 more');
     });
 
     it('says so when a range has no usage, rather than showing a page of zeros', async () => {
@@ -970,7 +970,8 @@ describe('the cards', () => {
       expect(text('.proc .cmd', card('Workspaces'))).toEqual(['-zsh', 'node server.js']);
       expect(text('.proc .num', card('Workspaces'))).toEqual(['0.0%', '1.0 MB', '10:00', '12.3%', '50.0 MB', '09:00']);
       expect(text('.port', card('Workspaces'))).toEqual([':3000', ':3001']);
-      expect(card('Workspaces').querySelector('.session-detail')!.textContent).toBe('51.0 MB · 12.3% · :3000 :3001');
+      expect(card('Workspaces').querySelector('.session-detail')!.textContent).toBe('51.0 MB · 12.3%');
+      expect(card('Workspaces').querySelector('.session-ports')!.textContent).toBe(':3000 :3001');
       expect(card('Workspaces').querySelector('.session-count')!.textContent).toBe('2 processes');
       toggle().click();
       expect(card('Workspaces').querySelector('.procs')).toBeNull();
@@ -1131,18 +1132,18 @@ describe('the cards', () => {
         config: { ...snapshot.config, repoDirs: { app: '/Users/me/app' }, watchRepos: ['acme/app'], defaultModel: 'opus' },
       });
       const facts = kv(card('Configuration'));
-      expect(facts['Default directory']).toBe('/Users/me');
+      expect(facts['Default directory']).toBe('~');
       expect(facts['Default model']).toBe('opus');
       expect(facts.Command).toBe('claude');
-      expect(facts['Repo folders']).toBe('/Users/me/code');
-      expect(facts['Repo directories']).toBe('app → /Users/me/app');
+      expect(facts['Repo folders']).toBe('~/code');
+      expect(text('.repo-dir .mono', card('Configuration'))).toEqual(['app', '~/app']);
       expect(facts['Watched repos']).toBe('acme/app');
       expect(facts.Prices).toBe('opus: $15 in / $75 out');
-      expect(facts['Warn above']).toBe('4096 MB per workspace · servers idle 4 h');
+      expect(facts['Warn above']).toBe('4096 MB per workspace\nservers idle 4 h');
       expect(facts.Jira).toBe('none');
       expect(facts['Ignored entries']).toBeUndefined();
       expect(text('.settings-note', card('Configuration'))[0]).toBe(
-        'Read from /Users/me/.chrome-workspaces/config.json. Edit sets the default directory, model, command and prompts; for the rest, edit the file and restart the helper.',
+        'Read from ~/.chrome-workspaces/config.json. Edit sets the default directory, model, command and prompts; for the rest, edit the file and restart the helper.',
       );
     });
 

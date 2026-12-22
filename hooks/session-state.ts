@@ -3,7 +3,7 @@
 // It must always exit 0: a failing hook would disrupt the session it observes.
 import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { ACTIVITY_EVENTS, type ActivityEvent, type ActivityEventName } from '../shared/sessions/activity.ts';
 import { CODE_MODE_ENV, CW_CODE_MODE_ENV, codeModeFromEnv, notificationWaits, STATUS_BY_EVENT } from '../shared/protocol/session-file.ts';
 import type { HookStatus, SessionFile } from '../shared/protocol/session-file.ts';
@@ -130,6 +130,8 @@ try {
         state.cwd ||= input.cwd;
         state.transcript_path ||= input.transcript_path;
         state.cw_workspace_id ||= process.env.CW_WORKSPACE_ID || null;
+        // claude keeps a background job's files in a folder named after it.
+        if (process.env.CLAUDE_JOB_DIR) state.job_id ||= basename(process.env.CLAUDE_JOB_DIR);
         state.code_mode ??= codeModeFromEnv(process.env[CW_CODE_MODE_ENV] || process.env[CODE_MODE_ENV]);
         if (event === 'PostToolUse' && input.tool_name?.startsWith('mcp__claude-in-chrome__')) state.browser_at = now;
         state.status = next;

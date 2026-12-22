@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatCpu, formatDuration, formatTokens, formatUsageShort, newTokens, resourceTotal } from './format';
+import { formatBytes, formatCpu, formatDuration, formatTokens, formatUsageShort, homePath, newTokens, resourceTotal } from './format';
 import { makeSession, makeSnapshot } from '../../testing/fixtures';
+
+describe('homePath', () => {
+  it('writes the home folder as ~, and leaves every other path as it is', () => {
+    expect(['/Users/me', '/Users/me/code', '/Users/Shared/code', '/Users/Shared', '/opt/Users/me'].map(homePath)).toEqual([
+      '~',
+      '~/code',
+      '/Users/Shared/code',
+      '/Users/Shared',
+      '/opt/Users/me',
+    ]);
+  });
+});
 
 describe('settings formatters', () => {
   it('abbreviates token counts', () => {

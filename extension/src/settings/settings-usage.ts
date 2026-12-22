@@ -14,7 +14,7 @@ import {
 import { el, hoverTip } from '../ui/dom';
 import { formatTokens } from '../ui/format';
 import type { Prefs } from '../app/prefs';
-import { card, endActions, plain, row } from './settings-parts';
+import { card, endActions, plain, row, stackedRow } from './settings-parts';
 
 type UsageRangeId = Prefs['usageRange'];
 
@@ -297,10 +297,12 @@ export function usageCard(s: SystemSnapshot, usageRange: UsageRangeId, onRange: 
       const total = summary.costUsd > 0 ? summary.costUsd : summary.tokens;
       const lines = summary.models.slice(0, MODEL_ROWS).map((m) => {
         const share = total > 0 ? Math.round(((summary.costUsd > 0 ? m.costUsd : m.tokens) / total) * 100) : 0;
-        return `${m.model} · ${dayFigures(m.tokens, m.costUsd)} · ${share}%`;
+        const line = el('div', '', 'usage-model');
+        line.append(el('span', m.model, 'usage-split-name'), el('span', `${dayFigures(m.tokens, m.costUsd)} · ${share}%`, 'usage-split-figure'));
+        return line;
       });
       const more = summary.models.length - MODEL_ROWS;
-      rows.push(row('By model', [...lines, ...(more > 0 ? [`+ ${more} more`] : [])].join('\n')));
+      rows.push(stackedRow('By model', ...lines, ...(more > 0 ? [el('div', `+ ${more} more`, 'usage-split-figure')] : [])));
     }
   }
 

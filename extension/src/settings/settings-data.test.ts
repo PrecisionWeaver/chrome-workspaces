@@ -68,11 +68,11 @@ describe('configCard', () => {
       () => {},
     );
     expect(card.dataset.key).toBe('Configuration');
-    expect(card.textContent).toContain(`Read from ${snapshot.helper.configPath}`);
-    expect(card.textContent).toContain('/Users/me');
+    expect(card.textContent).toContain('Read from ~/.chrome-workspaces/config.json');
+    expect(card.querySelector<HTMLElement>('[title="/Users/me"]')!.textContent).toBe('~');
     expect(card.textContent).toContain('--verbose');
     expect(card.textContent).toContain("claude's own");
-    expect(card.textContent).toContain('acme/app → /code/app');
+    expect([...card.querySelectorAll('.repo-dir .mono')].map((n) => n.textContent)).toEqual(['acme/app', '/code/app']);
   });
 
   it('lists the entries the helper ignored, in red, only when there are some', () => {

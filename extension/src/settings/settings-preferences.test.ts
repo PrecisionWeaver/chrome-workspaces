@@ -50,6 +50,7 @@ describe('shortcutsCard', () => {
     expect(bound.dataset.key).toBe('Keyboard shortcuts');
     expect(bound.textContent).toContain('Next workspace⌘⇧Y');
     expect(bound.textContent).toContain('Focus the panel⌘⇧K');
+    expect([...bound.querySelectorAll('kbd')].map((key) => key.textContent)).toEqual(['⌘⇧K', '⌘⇧Y', '⌘K', '⌘F', '⌘I', '⇧⏎']);
     const card = shortcutsCard({});
     expect(card.textContent?.match(/not bound/g)).toHaveLength(4);
     expect(card.querySelectorAll('.kv button')).toHaveLength(0);

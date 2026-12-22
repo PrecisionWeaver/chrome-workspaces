@@ -59,9 +59,14 @@
   margin: 0 0 8px;
 }
 
+/* The card's own padding ends it, so a note at its foot adds none. */
+.settings-card > :last-child {
+  margin-bottom: 0;
+}
+
 .settings-note {
   margin: 0 0 10px;
-  color: var(--faint);
+  color: var(--muted);
   line-height: 1.5;
 }
 
@@ -96,7 +101,7 @@
 .kv-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 2px 20px;
+  gap: 0 20px;
 }
 
 .kv {
@@ -123,9 +128,71 @@
   text-align: right;
 }
 
+.kv-end .k {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .kv-end .v {
+  flex: none;
   margin-left: auto;
   text-align: right;
+}
+
+.kv-stack {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Names a second set of rows within a card. */
+.kv-group {
+  margin-top: 6px;
+  padding: 8px 0 2px;
+  border-top: 1px solid var(--border);
+  font-weight: 500;
+}
+
+.kv kbd {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  font: 11px / 16px var(--ui);
+  letter-spacing: 0.08em;
+}
+
+.kv .unbound {
+  color: var(--muted);
+}
+
+/* A repository, and under it the folder it is checked out in. */
+.repo-dir {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+}
+
+.repo-dir .mono {
+  line-height: inherit;
+}
+
+.repo-dir + .repo-dir {
+  margin-top: 4px;
+}
+
+.repo-dir > :last-child {
+  color: var(--muted);
 }
 
 .kv:has(> .settings-btn) {
@@ -164,8 +231,17 @@
   cursor: pointer;
 }
 
+/* The hint lines up under the label: the box, plus the gap after it. */
 .pref input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  align-self: center;
   accent-color: var(--accent);
+}
+
+.pref:has(input) {
+  padding: 4px 0;
 }
 
 .pref:has(select) {
@@ -188,12 +264,13 @@
 /* A sound can have a long file name, so its menu gives way rather than its label. */
 .pref:has(.settings-btn) .pref-label {
   flex: 1 0 auto;
+  /* As wide as the longer of the two, so both menus start and end on the same line. */
+  min-width: 124px;
 }
 
 .pref:has(.settings-btn) .pref-select {
-  flex: 0 1 auto;
+  flex: 0 1 180px;
   min-width: 0;
-  max-width: 180px;
   text-overflow: ellipsis;
 }
 
@@ -221,8 +298,8 @@
 
 .pref-hint {
   flex-basis: 100%;
-  margin-left: 24px;
-  color: var(--faint);
+  margin-left: 22px;
+  color: var(--muted);
   line-height: 1.45;
 }
 
@@ -589,6 +666,11 @@
   margin-top: 10px;
 }
 
+/* A second set of buttons follows as another line of the first. */
+.settings-actions + .settings-actions {
+  margin-top: 6px;
+}
+
 .settings-actions.end {
   justify-content: flex-end;
 }
@@ -649,9 +731,10 @@
 }
 
 .session-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   padding: 6px 0;
 }
 
@@ -669,39 +752,52 @@
 }
 
 .session-summary {
-  flex: 1;
   min-width: 0;
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 8px;
+  gap: 8px;
 }
 
 .session-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 500;
 }
 
 .session-tokens {
-  color: var(--accent);
+  grid-column: 2;
+  color: var(--muted);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   cursor: help;
 }
 
 .session-usage {
-  flex: none;
-  margin-left: auto;
   text-align: right;
+}
+
+.session-ports {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font: 11px / 1.5 var(--mono);
 }
 
 /* Same face as the name, without its weight, so the figures read as part of the row. */
 .session-detail {
-  color: var(--muted);
+  color: var(--text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+.session-detail.stopped {
+  color: var(--muted);
+}
+
 /* A session's status; its own name, since the Activity strip's `.chip` loads after this file. */
 .session-chip {
+  flex: none;
   padding: 0 6px;
   border-radius: 8px;
   background: var(--raised);
@@ -1001,6 +1097,12 @@
   stroke: var(--slice);
 }
 
+.usage-model {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .usage-split-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1013,8 +1115,9 @@
 }
 
 .session-trend {
-  display: inline-flex;
-  align-items: center;
+  grid-column: 3;
+  display: flex;
+  justify-self: end;
 }
 
 .resource-chart {

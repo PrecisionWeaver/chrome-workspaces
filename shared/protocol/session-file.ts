@@ -48,6 +48,11 @@ export interface SessionFile {
   /** The directory claude started in. */
   cwd?: string;
   transcript_path?: string;
+  /**
+   * The background job the session runs in, when it runs in one: the first eight characters of the id of the job's first session.
+   * It stays the same through a `/clear`, which starts a new session, and is the id `claude attach` takes.
+   */
+  job_id?: string;
   /** Whether the session was started with Code Mode on or off; null when its terminal left that to claude's own settings. */
   code_mode?: boolean | null;
 }

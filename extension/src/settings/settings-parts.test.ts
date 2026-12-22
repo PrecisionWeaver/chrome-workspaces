@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminAction, ControlToHelper } from '../../../shared/protocol/protocol';
 import { createArming, el } from '../ui/dom';
-import { actions, card, guarded, mono, plain, row, type SettingsContext, shortId } from './settings-parts';
+import { actions, card, guarded, mono, paths, plain, row, type SettingsContext, shortId, stackedRow } from './settings-parts';
 
 const ARM_MS = 4000;
 
@@ -67,6 +67,23 @@ describe('actions and mono', () => {
   it('sets text in the monospace face', () => {
     expect(mono('/Users/me').className).toBe('mono');
     expect(mono('/Users/me').textContent).toBe('/Users/me');
+  });
+});
+
+describe('paths', () => {
+  it('puts each path on its own line, short of home and breaking after a slash, with them whole in the title', () => {
+    const node = paths('/Users/me/code/app', '/team/a.md');
+    expect(node.textContent).toBe('~/code/app\n/team/a.md');
+    expect(node.title).toBe('/Users/me/code/app\n/team/a.md');
+    expect(node.innerHTML).toContain('~/<wbr>code/<wbr>app');
+  });
+});
+
+describe('stackedRow', () => {
+  it('lists its lines under the label', () => {
+    const line = stackedRow('By model', el('div', 'one'), el('div', 'two'));
+    expect(line.className).toBe('kv kv-stack');
+    expect([...line.querySelector('.kv-list')!.children].map((n) => n.textContent)).toEqual(['one', 'two']);
   });
 });
 

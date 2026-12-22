@@ -1,6 +1,7 @@
 import type { AdminAction, ControlToHelper } from '../../../shared/protocol/protocol';
 import type { Prefs } from '../app/prefs';
 import { type Arming, confirmButton, el } from '../ui/dom';
+import { homePath } from '../ui/format';
 
 /** Small builders shared by the Settings cards. */
 
@@ -36,6 +37,26 @@ export const endActions = (...buttons: Node[]): HTMLElement => {
 };
 
 export const mono = (text: string): HTMLElement => el('span', text, 'mono');
+
+/** Paths, one to a line, with home as `~`. A long one wraps after a slash rather than inside a name; the title has them whole. */
+export const paths = (...full: string[]): HTMLElement => {
+  const node = mono('');
+  node.title = full.join('\n');
+  for (const [i, path] of full.entries()) {
+    if (i > 0) node.append('\n');
+    for (const part of homePath(path).split(/(?<=\/)/)) node.append(part, el('wbr'));
+  }
+  return node;
+};
+
+/** A row whose value is a list too wide for the value column, so it goes under the label at the card's full width. */
+export const stackedRow = (label: string, ...lines: Node[]): HTMLElement => {
+  const list = el('div', '', 'kv-list');
+  list.append(...lines);
+  const line = row(label, list);
+  line.classList.add('kv-stack');
+  return line;
+};
 
 /** The saved preferences, as a card sees them: read now, and change (which saves it). */
 export interface PrefsHandle {
