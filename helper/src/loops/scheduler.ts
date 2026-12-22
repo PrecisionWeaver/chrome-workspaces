@@ -11,8 +11,23 @@ export type TriggerOutcome =
   | { outcome: 'queued'; position: number }
   | { outcome: 'skipped'; reason: string };
 
+/** A start waiting for a run to finish. */
+interface Waiting {
+  name: string;
+  by: string;
+  pr: string | null;
+  /** The pull request's ticket as it was asked for, since the review list is empty for a while after a restart. */
+  ticket: string | null;
+  parent: string | null;
+  /** When it was asked for (ISO 8601). */
+  at: string;
+}
+
 export interface LoopSchedulerOptions {
-  /** Where each scheduled loop's last start is kept, and each loop's last run, so a helper restart neither repeats one nor forgets it. */
+  /**
+   * Where each scheduled loop's last start is kept, each loop's last run, and the starts waiting for a slot, so a helper
+   * restart neither repeats one nor forgets it.
+   */
   file: string;
   loops: () => Loop[];
   engine: Pick<LoopService, 'runs' | 'start' | 'prepare'>;
@@ -35,6 +50,8 @@ export interface LoopSchedulerOptions {
   };
   /** The workspace a run for a pull request gets: named for it, in the folder its repo is checked out in; throws for a repo with no folder. */
   prWorkspace: (url: string) => { name: string; cwd: string; pr: string; url: string; ticket: string | null };
+  /** A pull request's state (`OPEN`, `MERGED`, ...), asked before one that waited through a restart gets its run. */
+  prState?: (url: string) => Promise<string>;
   /** Where a workspace made for a run starts when its loop names no folder. */
   defaultCwd: () => string;
   /** The folder a loop names, `~` expanded; null when it is not a folder. */
@@ -58,6 +75,8 @@ const TICK_MS = 30_000;
 export const BY_HAND = 'panel';
 // A time of day missed by longer than this (the machine was asleep or off) is skipped, not run late.
 const CATCH_UP_MS = 60 * 60_000;
+// A start left waiting by a helper that then stayed off longer than this is dropped; one for a pull request is not, as nothing asks for it again.
+const WAIT_KEPT_MS = 24 * 60 * 60_000;
 // What `LAST-RUN` stands for before a loop has ever run, nor been scheduled.
 const FIRST_LOOK_BACK_MS = 24 * 60 * 60_000;
 
@@ -70,7 +89,9 @@ const working = (run: LoopRun) => run.state === 'ready' || run.state === 'runnin
  * At most `maxRuns` runs work at once; a trigger past that waits its turn.
  */
 export class LoopScheduler {
-  private readonly queue: { name: string; by: string; pr: string | null; parent: string | null }[] = [];
+  private readonly queue: Waiting[];
+  /** Those kept through a restart whose pull request has yet to be found still open. */
+  private readonly unsure: Set<Waiting>;
   private readonly since: Record<string, string>;
   private readonly started: Record<string, string>;
   private readonly now: () => number;
@@ -80,9 +101,15 @@ export class LoopScheduler {
 
   constructor(private readonly options: LoopSchedulerOptions) {
     this.now = options.now ?? Date.now;
-    const { since, started } = this.load();
+    const { since, started, queue } = this.load();
     this.since = since;
     this.started = started;
+    this.queue = queue.filter((entry) => {
+      const kept = entry.pr !== null || this.now() - Date.parse(entry.at) <= WAIT_KEPT_MS;
+      if (!kept) this.log(`${entry.name} no longer waits for a slot: it was asked for more than a day ago`);
+      return kept;
+    });
+    this.unsure = new Set(options.prState ? this.queue.filter((entry) => entry.pr) : []);
   }
 
   /** When a loop last started (ISO 8601); before its first run, when its schedule was added, else a day ago. */
@@ -104,6 +131,7 @@ export class LoopScheduler {
 
   /** Looks at the schedules now and then every tick. Polled, not timed to the minute, so a machine that slept catches up on waking. */
   start(): void {
+    for (const entry of this.unsure) void this.settle(entry);
     this.tick();
     this.timer = setInterval(() => this.tick(), this.options.tickMs ?? TICK_MS);
     this.timer.unref();
@@ -124,21 +152,23 @@ export class LoopScheduler {
     // Refused rather than queued, so a spell of high usage does not build a backlog that all starts once it drops.
     const held = by === BY_HAND ? null : this.held();
     if (held) return { outcome: 'skipped', reason: held };
+    let ticket: string | null = null;
     if (pr) {
       if (loop.workspace)
         throw new Error(`"${loop.name}" runs in "${loop.workspace}", so it cannot take a pull request; a run for one gets a workspace of its own.`);
-      this.options.prWorkspace(pr);
+      ticket = this.options.prWorkspace(pr).ticket;
     }
     const busy = this.busy(loop);
     if (busy) return { outcome: 'skipped', reason: busy };
     if (this.queue.some((entry) => entry.name.toLowerCase() === loop.name.toLowerCase() && entry.pr === pr))
       return { outcome: 'skipped', reason: `"${loop.name}"${pr ? ` for ${pr}` : ''} is already waiting for a run to finish.` };
     if (this.workingCount() >= this.options.maxRuns()) {
-      this.queue.push({ name: loop.name, by, pr, parent });
+      this.queue.push({ name: loop.name, by, pr, ticket, parent, at: new Date(this.now()).toISOString() });
+      this.write();
       this.log(`${loop.name}${pr ? ` for ${pr}` : ''} waits for a free slot (${by})`);
       return { outcome: 'queued', position: this.queue.length };
     }
-    return this.run(loop, by, pr, parent);
+    return this.run(loop, by, pr, parent, ticket);
   }
 
   /** Takes a loop out of the line for a free slot; false when it was not waiting. */
@@ -146,6 +176,7 @@ export class LoopScheduler {
     const index = this.queue.findIndex((entry) => entry.name.toLowerCase() === name.trim().toLowerCase());
     if (index < 0) return false;
     this.queue.splice(index, 1);
+    this.write();
     this.log(`${name} no longer waits for a slot`);
     return true;
   }
@@ -182,14 +213,16 @@ export class LoopScheduler {
       while (this.workingCount() < this.options.maxRuns()) {
         // While usage is high only a run started by hand leaves the line; the others keep their place until it drops.
         const held = this.held() !== null;
-        const index = this.queue.findIndex((entry) => !held || entry.by === BY_HAND);
+        const index = this.queue.findIndex((entry) => (!held || entry.by === BY_HAND) && !this.unsure.has(entry));
         if (index < 0) break;
-        const [{ name, by, pr, parent }] = this.queue.splice(index, 1);
+        const [{ name, by, pr, parent, ticket }] = this.queue.splice(index, 1);
+        // Before the run starts, so a helper that dies on it does not start it twice.
+        this.write();
         try {
           const loop = this.find(name);
-          const busy = this.busy(loop);
-          if (busy) this.log(`${loop.name} did not start: ${busy}`);
-          else this.run(loop, by, pr, parent);
+          const why = loop.enabled === false && by !== BY_HAND ? 'it is turned off.' : this.busy(loop);
+          if (why) this.log(`${loop.name} did not start: ${why}`);
+          else this.run(loop, by, pr, parent, ticket);
         } catch (error) {
           this.log(`${name} did not start: ${errorMessage(error)}`);
         }
@@ -245,9 +278,23 @@ export class LoopScheduler {
     this.check();
   }
 
-  private run(loop: Loop, by: string, pr: string | null = null, parent: string | null = null): TriggerOutcome {
+  /** Drops a kept start whose pull request closed meanwhile; one that cannot be asked about goes ahead. */
+  private async settle(entry: Waiting): Promise<void> {
+    const state = (await this.options.prState?.(entry.pr as string).catch(() => null)) || 'OPEN';
+    this.unsure.delete(entry);
+    const index = this.queue.indexOf(entry);
+    if (index >= 0 && state !== 'OPEN') {
+      this.queue.splice(index, 1);
+      this.write();
+      this.log(`${entry.name} for ${entry.pr} no longer waits for a slot: it is ${state.toLowerCase()}`);
+    }
+    this.check();
+  }
+
+  private run(loop: Loop, by: string, pr: string | null, parent: string | null, ticket: string | null): TriggerOutcome {
     if (pr) {
-      const base = this.options.prWorkspace(pr);
+      const found = this.options.prWorkspace(pr);
+      const base = { ...found, ticket: found.ticket ?? ticket };
       const planned = this.options.engine.prepare(loop.name, { prUrl: base.pr, ticket: base.ticket });
       const workspace = this.options.workspaces.create({ ...base, prompt: planned.prompt, parent, loop: loop.name });
       planned.commit(workspace.id);
@@ -317,12 +364,12 @@ export class LoopScheduler {
     this.options.log?.(`loop: ${line}`);
   }
 
-  private load(): { since: Record<string, string>; started: Record<string, string> } {
+  private load(): { since: Record<string, string>; started: Record<string, string>; queue: Waiting[] } {
     const kept = (raw: unknown) => {
-      const { since, started } = raw as { since?: unknown; started?: unknown };
-      return { since: times(since), started: times(started) };
+      const { since, started, queue } = raw as { since?: unknown; started?: unknown; queue?: unknown };
+      return { since: times(since), started: times(started), queue: Array.isArray(queue) ? queue.filter(isWaiting) : [] };
     };
-    return loadJson(this.options.file, { since: {}, started: {} }, kept, (line) => this.log(line));
+    return loadJson(this.options.file, { since: {}, started: {}, queue: [] }, kept, (line) => this.log(line));
   }
 
   /** Keeps the loops still scheduled, so a removed one starts afresh if it comes back. */
@@ -333,7 +380,7 @@ export class LoopScheduler {
   }
 
   private write(): void {
-    trySaveJson(this.options.file, JSON.stringify({ since: this.since, started: this.started }, null, 2), (line) => this.log(line));
+    trySaveJson(this.options.file, JSON.stringify({ since: this.since, started: this.started, queue: this.queue }, null, 2), (line) => this.log(line));
   }
 }
 
@@ -344,6 +391,21 @@ function times(raw: unknown): Record<string, string> {
   if (typeof raw !== 'object' || raw === null) return {};
   return Object.fromEntries(
     Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && !Number.isNaN(Date.parse(entry[1]))),
+  );
+}
+
+function isWaiting(value: unknown): value is Waiting {
+  if (typeof value !== 'object' || value === null) return false;
+  const { name, by, pr, ticket, parent, at } = value as Record<string, unknown>;
+  const optional = (field: unknown) => field === null || typeof field === 'string';
+  return (
+    typeof name === 'string' &&
+    typeof by === 'string' &&
+    optional(pr) &&
+    optional(ticket) &&
+    optional(parent) &&
+    typeof at === 'string' &&
+    !Number.isNaN(Date.parse(at))
   );
 }
 

@@ -382,6 +382,7 @@ function launch(id: string): void {
 }
 /** Why scheduled and triggered loop runs wait for plan usage to drop; read each time, so a limit saved from Settings applies at once. */
 const loopHeld = () => loopHold(readPlanUsage(join(DATA_DIR, PLAN_USAGE_FILE)), config.loopUsageLimit);
+const prState = async (url: string) => (await gh('gh pr view "$CW_PR_URL" --json state --jq .state', { env: { CW_PR_URL: url } })).trim();
 const scheduler = new LoopScheduler({
   file: join(DATA_DIR, 'loop-schedule.json'),
   loops: () => readLoopsFile(config.loopsFile),
@@ -392,6 +393,7 @@ const scheduler = new LoopScheduler({
   // A getter on the config, so a save from Settings reaches the next run.
   defaultCwd: () => config.defaultCwd,
   prWorkspace: (url) => prRunWorkspace(url, { reviews: reviews.state().items, repoDirs: config.repoDirs, defaultCwd: config.defaultCwd }),
+  prState,
   folder: folderAt,
   launch,
   restart: (id, prompt) => {
@@ -456,7 +458,7 @@ const server = await startServer({
     loops,
     scheduler,
     seen,
-    prState: async (url) => (await gh('gh pr view "$CW_PR_URL" --json state --jq .state', { env: { CW_PR_URL: url } })).trim(),
+    prState,
   }),
   onUnknownSession: startTerminal,
 });

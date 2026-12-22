@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import type { WaitingOn, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { Loop, LoopRun } from '../../../shared/workspaces/loops';
 import { BY_HAND, LoopScheduler } from './scheduler';
@@ -25,6 +25,9 @@ interface World {
   max: number;
   /** Why automatic runs are held for plan usage, or null. */
   held: string | null;
+  /** What a pull request's ticket is, while the review list has it. */
+  ticket: string | null;
+  prState?: (url: string) => Promise<string>;
   /** A fresh scheduler on the same file, as after a helper restart. */
   restart(): void;
 }
@@ -43,6 +46,7 @@ function world(loops: Loop[], file = join(mkdtempSync(join(tmpdir(), 'cw-schedul
     clock: START,
     max: 3,
     held: null,
+    ticket: null,
   } as unknown as World;
   const run = (name: string, state: LoopRun['state']): LoopRun => ({ loop: name, steps: [step('x')], sent: state === 'ready' ? 0 : 1, state, sentAt: '' });
   w.restart = () => {
@@ -72,8 +76,9 @@ function world(loops: Loop[], file = join(mkdtempSync(join(tmpdir(), 'cw-schedul
         const match = /github\.com\/(\w+)\/([\w-]+)\/pull\/(\d+)$/.exec(url);
         if (match?.[1] !== 'acme') throw new Error(`${url} has no folder in repoDirs.`);
         const [, , repo, number] = match;
-        return { name: `${repo}#${number}`, cwd: `/src/${repo}`, pr: url, url, ticket: null };
+        return { name: `${repo}#${number}`, cwd: `/src/${repo}`, pr: url, url, ticket: w.ticket };
       },
+      prState: w.prState,
       folder: (path) => (path === '/gone' ? null : path),
       launch: (id) => void w.launched.push(id),
       restart: (id, prompt) => void w.restarted.push([id, prompt]),
@@ -326,6 +331,95 @@ describe('LoopScheduler: the cap', () => {
     w.scheduler.check();
     expect(w.workspaces).toHaveLength(1);
     expect(w.logs.at(-1)).toBe('loop: B did not start: No loop is called "B".');
+  });
+});
+
+describe('LoopScheduler: waiting for a slot through a restart', () => {
+  const PR = (n: number) => `https://github.com/acme/shop/pull/${n}`;
+  const loops = [
+    { name: 'A', steps: [step('a')] },
+    { name: 'B', steps: [step('b')] },
+  ];
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('keeps its place, and starts once a slot frees, only once', () => {
+    const w = world(loops);
+    w.max = 1;
+    w.scheduler.trigger('A', 'test');
+    w.scheduler.trigger('B', 'test');
+    w.restart();
+    w.scheduler.check();
+    expect(w.scheduler.queued()).toEqual(['B']);
+    expect(w.workspaces).toHaveLength(1);
+    delete w.runs['ws-00000000'];
+    w.scheduler.check();
+    expect(w.workspaces).toHaveLength(2);
+    w.restart();
+    expect(w.scheduler.queued()).toEqual([]);
+  });
+
+  it('stays out of the line once taken out of it', () => {
+    const w = world(loops);
+    w.max = 0;
+    w.scheduler.trigger('B', 'test');
+    w.scheduler.cancel('B');
+    w.restart();
+    expect(w.scheduler.queued()).toEqual([]);
+  });
+
+  it('is dropped after a day, unless it is for a pull request', () => {
+    const w = world(loops);
+    w.max = 0;
+    w.scheduler.trigger('A', 'test');
+    w.scheduler.trigger('B', 'test', PR(1));
+    w.clock += 25 * HOUR;
+    w.restart();
+    expect(w.scheduler.queued()).toEqual(['B']);
+    expect(w.logs.at(-1)).toContain('A no longer waits for a slot');
+  });
+
+  it('starts for a pull request still open, or that cannot be asked about, and not for one merged meanwhile', async () => {
+    const w = world(loops);
+    w.max = 0;
+    w.ticket = 'PROJ-1';
+    for (const n of [1, 2, 3]) w.scheduler.trigger('B', 'test', PR(n));
+    w.max = 5;
+    // The review list is empty until its first poll.
+    w.ticket = null;
+    w.prState = (url) => (url === PR(1) ? Promise.resolve('MERGED') : url === PR(2) ? Promise.resolve('OPEN') : Promise.reject(new Error('offline')));
+    w.restart();
+    onTestFinished(() => w.scheduler.stop());
+    w.scheduler.start();
+    expect(w.workspaces).toEqual([]);
+    await settled();
+    expect(w.workspaces).toMatchObject([
+      { name: 'shop#2', ticket: 'PROJ-1' },
+      { name: 'shop#3', ticket: 'PROJ-1' },
+    ]);
+    expect(w.scheduler.queued()).toEqual([]);
+    expect(w.logs).toContain(`loop: B for ${PR(1)} no longer waits for a slot: it is merged`);
+  });
+
+  it('does not start a loop turned off while it waited, unless it was started by hand', () => {
+    const w = world(loops);
+    w.max = 0;
+    w.scheduler.trigger('A', 'test');
+    w.scheduler.trigger('B', BY_HAND);
+    w.loops = loops.map((loop) => ({ ...loop, enabled: false }));
+    w.max = 5;
+    w.scheduler.check();
+    expect(w.workspaces.map((ws) => ws.name)).toEqual(['B 12/10 08:00']);
+    expect(w.logs).toContain('loop: A did not start: it is turned off.');
+  });
+
+  it('leaves out what it cannot read', () => {
+    const w = world(loops);
+    writeFileSync(
+      w.file,
+      JSON.stringify({ queue: [{ name: 'A' }, null, { name: 'B', by: 'test', pr: null, ticket: null, parent: null, at: new Date(START).toISOString() }] }),
+    );
+    w.restart();
+    expect(w.scheduler.queued()).toEqual(['B']);
   });
 });
 
