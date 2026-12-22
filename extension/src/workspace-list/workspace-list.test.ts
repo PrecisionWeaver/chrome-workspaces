@@ -101,14 +101,30 @@ describe('the rows', () => {
     expect(rows()[0]!.title).toContain('Claude needs your permission to use Bash');
   });
 
-  it('says how many are waiting in the title, the count apart from the word', async () => {
+  it('says in the title how many need you and how many finished, each count apart from its words', async () => {
     await build();
-    state([ws('a'), ws('b')], { a: 'needs_input', b: 'needs_input' });
-    expect($('list-title').textContent).toBe('2 waiting');
-    expect($('list-title').querySelector('.count')!.textContent).toBe('2');
-    expect($('list-title').title).toBe('2 waiting');
+    const idle: WaitingOn = { type: 'idle_prompt', message: 'Claude is waiting for your input' };
+    const all = [ws('a'), ws('b'), ws('c')];
+    const statuses = { a: 'needs_input', b: 'needs_input', c: 'needs_input' } as const;
+    const notices = () => [...$('list-title').querySelectorAll<HTMLElement>('.notice')].map((n) => [n.dataset.status, n.textContent]);
+    state(all, statuses, { b: idle, c: idle });
+    expect(notices()).toEqual([
+      ['needs_input', '1 needs you'],
+      ['finished', '2 finished'],
+    ]);
+    expect($('list-title').querySelector('.count')!.textContent).toBe('1');
+    expect($('list-title').title).toBe('1 needs you, 2 finished');
+    // As many in all, but one more is a question.
+    state(all, statuses, { c: idle });
+    expect(notices()).toEqual([
+      ['needs_input', '2 need you'],
+      ['finished', '1 finished'],
+    ]);
+    state(all, { c: 'needs_input' }, { c: idle });
+    expect(notices()).toEqual([['finished', '1 finished']]);
     state([ws('a')]);
     expect($('list-title').textContent).toBe('');
+    expect($('list-title').title).toBe('');
   });
 
   it('marks the current workspace, pinned ones, a windowless one, and the colour it was given', async () => {

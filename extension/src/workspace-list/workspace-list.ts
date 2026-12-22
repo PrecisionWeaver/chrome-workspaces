@@ -1,4 +1,4 @@
-import { describeWaiting, needsInputCount, shownStatus, statusLabel } from '../../../shared/workspaces/attention';
+import { attentionCounts, describeWaiting, shownStatus, statusLabel } from '../../../shared/workspaces/attention';
 import { nextIndex } from '../../../shared/lib/keynav';
 import { filterList, type ListRow } from '../../../shared/workspaces/list-filter';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
@@ -110,7 +110,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
   // Every hook event can send a state message, several a second while subagents run, and most change one row or none.
   // Each row is kept with what it was drawn from, and only a row whose inputs differ is built again.
   let drawn = new Map<string, { key: string; row: HTMLLIElement }>();
-  let drawnWaiting = -1;
+  let drawnCounts = '';
 
   /** Draws every row anew, for when a row's element was changed in place (a drag's marks, a rename's box). */
   function redrawAll(): void {
@@ -120,18 +120,29 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
 
   function renderList(): void {
     const { workspaces, statuses, waiting: wanted, history, loopRuns } = options.state();
-    const waiting = needsInputCount(
+    const counts = attentionCounts(
       statuses,
+      wanted,
       workspaces.map((ws) => ws.id),
     );
-    if (waiting !== drawnWaiting) {
-      drawnWaiting = waiting;
-      // The count and the word are apart so a narrow list can show the count alone.
+    const countsKey = `${counts.needs_input} ${counts.finished}`;
+    if (countsKey !== drawnCounts) {
+      drawnCounts = countsKey;
+      const notices = [
+        { status: 'needs_input', count: counts.needs_input, word: counts.needs_input === 1 ? 'needs you' : 'need you' },
+        { status: 'finished', count: counts.finished, word: 'finished' },
+      ].filter(({ count }) => count > 0);
       const title = $<HTMLSpanElement>('list-title');
-      const badge = el('span', '', 'waiting');
-      badge.append(el('span', String(waiting), 'count'), el('span', ' waiting', 'word'));
-      title.replaceChildren(...(waiting ? [badge] : []));
-      title.title = waiting ? `${waiting} waiting` : '';
+      title.replaceChildren(
+        ...notices.map(({ status, count, word }) => {
+          const notice = el('span', '', 'notice');
+          notice.dataset.status = status;
+          // The count and the words are apart so a narrow list can show the count alone.
+          notice.append(el('span', String(count), 'count'), el('span', ` ${word}`, 'word'));
+          return notice;
+        }),
+      );
+      title.title = notices.map(({ count, word }) => `${count} ${word}`).join(', ');
     }
     if (editing || drag.active) return;
     // A filter box earns its room once the list is long enough to need one.
