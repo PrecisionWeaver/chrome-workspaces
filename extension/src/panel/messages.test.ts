@@ -226,6 +226,19 @@ describe('a system message', () => {
     expect($('settings-open').title).toBe('Settings');
   });
 
+  it('names each figure for the widened rail, with the plan limits claude has reported and how near they are', () => {
+    const limit = (id: string, label: string, percent: number) => ({ id, label, percent, resetsAt: '2026-03-10T14:10:00.000Z' });
+    const limits = [limit('five_hour', 'Current session', 41.6), limit('seven_day', 'Current week', 72), limit('spend_limit', 'Spend limit', 10)];
+    handle({ type: 'system', snapshot: makeSnapshot({ plan: { limits, updatedAt: null } }), error: null });
+    const figures = [...$('list-usage').children].map((span) => [(span as HTMLElement).dataset.label, span.textContent, span.className]);
+    expect(figures.slice(2)).toEqual([
+      ['Session', '42%', 'plan'],
+      ['Week', '72%', 'plan warn'],
+    ]);
+    expect(figures.slice(0, 2).map(([label]) => label)).toEqual(['Memory', 'CPU']);
+    expect(($('list-usage').children[2] as HTMLElement).title).toBe("Current session: 42% of the plan's limit used\nResets in 2h 10m");
+  });
+
   it('rolls the helper and every workspace up into memory and CPU in the list header', () => {
     expect($('list-usage').hidden).toBe(true);
     const snapshot = makeSnapshot();

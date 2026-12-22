@@ -85,6 +85,12 @@ export function planUsageOf(file: unknown, now: number): PlanUsage {
   return { limits, updatedAt: limits.length && typeof saved_at === 'string' ? saved_at : null };
 }
 
+/** A limit's use as shown: a whole percent, stopped at 100 as claude's own /usage does (the status line can report a little past it), and how near the limit that is. */
+export function planUsed(percent: number): { percent: number; level: 'bad' | 'warn' | null } {
+  const used = Math.min(100, Math.round(percent));
+  return { percent: used, level: used >= 90 ? 'bad' : used >= 70 ? 'warn' : null };
+}
+
 /** "Resets in 2h 10m" within a day, otherwise "Resets Tue 3:00 PM", in the person's own time. */
 export function resetLabel(resetsAt: string, now: number): string {
   const at = Date.parse(resetsAt);

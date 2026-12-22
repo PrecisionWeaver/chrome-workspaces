@@ -93,6 +93,11 @@
   white-space: nowrap;
 }
 
+/* The plan's limits are for the widened rail; here Settings has them. */
+#list-usage .plan {
+  display: none;
+}
+
 #list-title {
   display: flex;
   min-width: max-content;
@@ -915,11 +920,9 @@ body.collapsed #settings-open {
   margin-bottom: 4px;
 }
 
-/* The total CPU, named and set apart by a line at the foot of the rail, so it does not read as one of the buttons; the memory is in its tooltip. */
+/* The total CPU, named and set apart by a line at the foot of the rail, so it does not read as one of the buttons; the rest show when it widens, and in its tooltip. */
 body.collapsed #list-usage {
   order: 2;
-  flex-direction: column;
-  align-items: center;
   gap: 0;
   margin: 0 0 10px;
   padding-top: 8px;
@@ -929,15 +932,37 @@ body.collapsed #list-usage {
   line-height: 13px;
 }
 
-body.collapsed #list-usage::before {
-  content: 'CPU';
-  color: var(--faint);
-  font-size: 9px;
+body.collapsed #list-usage[hidden],
+body.collapsed:not(.peek) #list-usage > :not(.cpu) {
+  display: none;
 }
 
-body.collapsed #list-usage[hidden],
-body.collapsed #list-usage span:first-child {
-  display: none;
+/* Each figure is a column as wide as the rail, under its label; the CPU is first, so widening the rail adds the rest beside it. */
+body.collapsed #list-usage > * {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 48px;
+}
+
+body.collapsed #list-usage > .cpu {
+  order: -1;
+}
+
+body.collapsed #list-usage > ::before {
+  content: attr(data-label);
+  color: var(--faint);
+  font-size: 9px;
+  font-weight: 400;
+}
+
+body.collapsed #list-usage .warn {
+  color: var(--wait);
+}
+
+body.collapsed #list-usage .bad {
+  color: var(--bad);
 }
 
 body.collapsed #settings-open {
@@ -958,7 +983,8 @@ body.peek #list {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 10;
-  width: max(180px, var(--list-width, 200px));
+  /* Room for four figures at its foot, whatever width the open list is. */
+  width: max(192px, var(--list-width, 200px));
   box-shadow: 4px 0 16px var(--shadow);
   /* The width itself moves, so the edge, its shadow and the row highlights go together; everything in it hangs from the left and stays put. */
   overflow: hidden;
@@ -983,7 +1009,7 @@ body.peek #workspaces {
 /* What the rail has no room for fades with the slide rather than being squeezed by it. */
 body.peek .ws > :not(.badge),
 body.peek #new .label,
-body.peek #list-usage span:first-child,
+body.peek #list-usage > :not(.cpu),
 body.peek #collapse::before,
 body.peek #list-actions .icon-btn::before {
   white-space: nowrap;
@@ -992,7 +1018,7 @@ body.peek #list-actions .icon-btn::before {
 
 body.peek-closing .ws > :not(.badge),
 body.peek-closing #new .label,
-body.peek-closing #list-usage span:first-child,
+body.peek-closing #list-usage > :not(.cpu),
 body.peek-closing #collapse::before,
 body.peek-closing #list-actions .icon-btn::before {
   opacity: 0;
@@ -1001,7 +1027,7 @@ body.peek-closing #list-actions .icon-btn::before {
 @starting-style {
   body.peek .ws > :not(.badge),
   body.peek #new .label,
-  body.peek #list-usage span:first-child,
+  body.peek #list-usage > :not(.cpu),
   body.peek #collapse::before,
   body.peek #list-actions .icon-btn::before {
     opacity: 0;
@@ -1069,25 +1095,6 @@ body.peek #collapse .icon {
 body.peek #settings-open.has-warning::after {
   right: auto;
   left: 19px;
-}
-
-/* The CPU stays centred in the rail's width, with the memory the rail has no room for beside it. */
-body.peek #list-usage {
-  position: relative;
-  padding-right: calc(100% - 48px);
-}
-
-body.peek #list-usage span:first-child {
-  display: block;
-  position: absolute;
-  top: 8px;
-  left: 41px;
-  font-size: 11px;
-  line-height: 26px;
-}
-
-body.peek #list-usage span:first-child::after {
-  content: ' memory';
 }
 
 /* List resizing */

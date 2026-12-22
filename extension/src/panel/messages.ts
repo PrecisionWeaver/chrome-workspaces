@@ -8,6 +8,7 @@ import type { FileTree } from '../source-control/file-tree-view';
 import type { GitView } from '../source-control/git-view';
 import { $, el } from '../ui/dom';
 import { formatCpu, formatKb, formatUsageShort, resourceTitle, resourceTotal } from '../ui/format';
+import { planUsed, resetLabel } from '../../../shared/usage/plan-usage';
 import type { Tiling } from '../tiling/tiling';
 import type { WorkspaceList } from '../workspace-list/workspace-list';
 import type { SessionAttachment } from './attach';
@@ -130,12 +131,31 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
   };
 }
 
-/** The helper's and every workspace's memory and CPU, rolled up in the list header; the same total as Settings. */
+/** What the widened rail calls each plan limit, in the width of the rail; the others are left to Settings. */
+const PLAN_LABELS: Record<string, string> = { five_hour: 'Session', seven_day: 'Week' };
+
+/**
+ * The helper's and every workspace's memory and CPU, rolled up in the list header; the same total as Settings. The rail
+ * shows the CPU alone, and widened adds the memory and how much of the plan's limits is used, each under its label.
+ */
 function showUsage(snapshot: SystemSnapshot | null): void {
   const usage = $<HTMLSpanElement>('list-usage');
   usage.hidden = !snapshot;
   if (!snapshot) return;
+  const figure = (label: string, value: string, className: string): HTMLElement => {
+    const span = el('span', value, className);
+    span.dataset.label = label;
+    return span;
+  };
   const { kb, cpu } = resourceTotal(snapshot);
-  usage.replaceChildren(...formatUsageShort(kb, cpu).map((text) => el('span', text)));
+  const [memory, percent] = formatUsageShort(kb, cpu);
+  const plan = snapshot.plan.limits.flatMap((limit) => {
+    if (!(limit.id in PLAN_LABELS)) return [];
+    const used = planUsed(limit.percent);
+    const span = figure(PLAN_LABELS[limit.id], `${used.percent}%`, `plan${used.level ? ` ${used.level}` : ''}`);
+    span.title = `${limit.label}: ${used.percent}% of the plan's limit used\n${resetLabel(limit.resetsAt, Date.parse(snapshot.takenAt))}`;
+    return [span];
+  });
+  usage.replaceChildren(figure('Memory', memory, 'memory'), figure('CPU', percent, 'cpu'), ...plan);
   usage.title = `${formatKb(kb)} · ${formatCpu(cpu)}\n${resourceTitle(snapshot)}`;
 }
