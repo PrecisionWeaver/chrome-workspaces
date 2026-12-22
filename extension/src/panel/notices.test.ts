@@ -5,10 +5,12 @@ import { createNotices, INSTALL_COMMAND, type Notices } from './notices';
 import { flush } from '../../testing/flush';
 
 const startHelper = vi.fn(async () => {});
+const helperFailure = vi.fn(async (): Promise<{ reason: string; at: string } | null> => null);
 const getHelper = vi.fn(async (): Promise<unknown> => ({ token: 't', port: 1 }));
 vi.mock('../app/helper-client', () => ({
   startHelper: () => startHelper(),
   getHelper: () => getHelper(),
+  helperFailure: () => helperFailure(),
   isHostMissing: (error: unknown) => /native messaging host not found/i.test(String(error)),
 }));
 
@@ -21,6 +23,8 @@ beforeEach(() => {
   loadPanelHtml();
   startHelper.mockReset();
   startHelper.mockResolvedValue(undefined);
+  helperFailure.mockReset();
+  helperFailure.mockResolvedValue(null);
   getHelper.mockReset();
   getHelper.mockResolvedValue({ token: 't', port: 1 });
   notices = createNotices();
@@ -59,6 +63,54 @@ describe('the helper offline', () => {
     notices.clear();
     notices.showOffline();
     expect(notice().textContent).toContain('Helper not running.');
+  });
+
+  it('says at once what error the helper stopped on', async () => {
+    helperFailure.mockResolvedValue({ reason: 'bad config', at: new Date().toISOString() });
+    notices.showOffline();
+    await flush();
+    expect(notice().textContent).toContain('The helper stopped on an error: bad config');
+  });
+
+  it('says what error the helper stopped on, also when that is only known at a later look', async () => {
+    notices.showOffline();
+    await flush();
+    expect(notice().textContent).toContain('Helper not running.');
+    helperFailure.mockResolvedValue({ reason: 'bad config', at: new Date().toISOString() });
+    notices.showOffline();
+    await flush();
+    expect(notice().textContent).toContain('The helper stopped on an error: bad config');
+    expect(action().disabled).toBe(false);
+  });
+
+  describe('once told to start', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it('says why it could not, going by an error from after it was asked, and lets it be tried again', async () => {
+      helperFailure.mockResolvedValue({ reason: 'old', at: new Date(Date.now() - 60_000).toISOString() });
+      notices.showOffline();
+      action().click();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(notice().textContent).toContain('Starting the helper…');
+      helperFailure.mockResolvedValue({ reason: 'new', at: new Date().toISOString() });
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(notice().textContent).toContain('The helper could not start: new');
+      expect(action().disabled).toBe(false);
+    });
+
+    it('says so when it is still not up after a while, and nothing once it is', async () => {
+      notices.showOffline();
+      action().click();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(notice().textContent).toContain('The helper has not started.');
+      action().click();
+      await vi.advanceTimersByTimeAsync(1000);
+      notices.clear();
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(notice().hidden).toBe(true);
+      expect(notice().textContent).toBe('');
+    });
   });
 
   it('says why starting failed and lets it be tried again', async () => {

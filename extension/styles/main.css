@@ -12,6 +12,8 @@
   background: var(--notice-bg);
   color: var(--notice-text);
   border-bottom: 1px solid var(--border);
+  /* An error can hold a long path. */
+  overflow-wrap: anywhere;
 }
 
 #notice .notice-action {

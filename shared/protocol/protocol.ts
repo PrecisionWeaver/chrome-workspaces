@@ -82,7 +82,10 @@ export type ServerMessage =
   /** Where a `file` was saved, or why it was not. */
   | { type: 'uploaded'; name: string; path: string | null; error: string | null };
 
-export type NativeHostRequest = { type: 'hello' } | { type: 'start' };
+export type NativeHostRequest = { type: 'hello' } | { type: 'start' } | { type: 'failure' };
+
+/** The reply to `failure`: the error the helper last ended on and when (ISO 8601), or null when it was stopped, or is up. */
+export type NativeFailureReply = { ok: true; failure: { reason: string; at: string } | null };
 
 export type NativeHostReply = { ok: true; token: string; port: number } | { ok: false; error: string };
 

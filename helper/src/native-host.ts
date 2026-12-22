@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { NativeHostReply, NativeHostRequest, NativeStartReply } from '../../shared/protocol/protocol';
+import type { NativeFailureReply, NativeHostReply, NativeHostRequest, NativeStartReply } from '../../shared/protocol/protocol';
 import { DATA_DIR, PORT } from './platform/config';
+import { readStartFailure } from './platform/start-failure';
 import { startHelper } from './platform/start-helper';
 import { errorMessage } from '../../shared/protocol/errors';
 
 let input = Buffer.alloc(0);
 let answered = false;
 
-function reply(message: NativeHostReply | NativeStartReply): void {
+function reply(message: NativeHostReply | NativeStartReply | NativeFailureReply): void {
   const body = Buffer.from(JSON.stringify(message));
   const header = Buffer.alloc(4);
   header.writeUInt32LE(body.length);
@@ -32,6 +33,11 @@ process.stdin.on('data', (chunk: Buffer) => {
       () => reply({ ok: true }),
       (error) => reply({ ok: false, error: errorMessage(error) }),
     );
+    return;
+  }
+
+  if (request.type === 'failure') {
+    reply({ ok: true, failure: readStartFailure(join(DATA_DIR, 'helper.log')) });
     return;
   }
 

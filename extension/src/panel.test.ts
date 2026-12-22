@@ -115,6 +115,7 @@ vi.mock('./app/helper-client', () => ({
   getHelper: vi.fn(() => (helperUp ? Promise.resolve({ token: 't', port: 1 }) : Promise.reject(new Error('down')))),
   openSocket: vi.fn((_helper: unknown, path: string) => new FakeSocket(path)),
   startHelper: () => startHelper(),
+  helperFailure: async () => null,
   isHostMissing: (error: unknown) => /native messaging host not found/i.test(String(error)),
 }));
 

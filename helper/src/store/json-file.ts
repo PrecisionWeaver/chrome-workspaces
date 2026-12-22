@@ -26,7 +26,7 @@ export function trySaveJson(file: string, text: string, log: Log): void {
 
 /** Moves a damaged file aside, in case it can be mended, so the next save does not overwrite it. */
 export function setDamagedAside(file: string, what: string, error: unknown): void {
-  console.error(`${what}: ${file} is damaged (${errorMessage(error)}); starting again, the old file is kept as ${file}.damaged`);
+  console.error(`${what}: ${file} is damaged (${errorMessage(error)}); carrying on without it, kept as ${file}.damaged`);
   try {
     renameSync(file, `${file}.damaged`);
   } catch {

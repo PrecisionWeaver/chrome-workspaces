@@ -4,6 +4,7 @@ import {
   TOKEN_PROTOCOL_PREFIX,
   type ControlToClient,
   type ControlToHelper,
+  type NativeFailureReply,
   type NativeHostReply,
   type NativeStartReply,
 } from '../../../shared/protocol/protocol';
@@ -29,6 +30,16 @@ export function isHostMissing(error: unknown): boolean {
 export async function startHelper(): Promise<void> {
   const reply = (await chrome.runtime.sendNativeMessage(NATIVE_HOST_NAME, { type: 'start' })) as NativeStartReply;
   if (!reply.ok) throw new Error(reply.error);
+}
+
+/** The error the helper last ended on, or null when it was stopped, is up, or there is no telling. */
+export async function helperFailure(): Promise<NativeFailureReply['failure']> {
+  try {
+    const reply = (await chrome.runtime.sendNativeMessage(NATIVE_HOST_NAME, { type: 'failure' })) as Partial<NativeFailureReply>;
+    return reply.failure ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function openSocket({ token, port }: HelperAddress, path: string): WebSocket {
