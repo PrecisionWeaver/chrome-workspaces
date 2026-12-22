@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { cpus, totalmem } from 'node:os';
 import type { SystemSnapshot, UsageWorkspace } from '../../../shared/protocol/system';
 import type { ReviewsState } from '../../../shared/protocol/pull-requests';
 import { findWarnings, type GuardrailWarning } from '../../../shared/usage/guardrails';
@@ -6,6 +7,7 @@ import { costOf, isRealModel, rateFor } from '../../../shared/usage/pricing';
 import { localDay } from '../../../shared/usage/usage';
 import type { TranscriptTokens, UsageBucket } from '../claude/tokens';
 import type { UsageLedger } from '../claude/usage-ledger';
+import type { CoreLoad } from '../platform/core-load';
 import { pathBytes, type Proc, readListening, subtree, toSystemProcess } from '../platform/system';
 import type { ResourceHistory } from '../store/resource-history';
 import type { AdminOptions } from './admin';
@@ -20,6 +22,7 @@ export interface SnapshotContext {
   tokens: TranscriptTokens;
   ledger: UsageLedger;
   history: ResourceHistory;
+  coreLoad: CoreLoad;
   sync: LedgerSync;
   /** The last snapshot's warnings, so one already raised is held while its reading hovers at the threshold. */
   warnings: GuardrailWarning[];
@@ -153,6 +156,7 @@ export async function buildSnapshot(context: SnapshotContext, extra: { reviews: 
       configPath: paths.configFile,
       extensionId: config.extensionId,
     },
+    machine: { cores: cpus().length, memoryKb: Math.round(totalmem() / 1024), coreLoad: context.coreLoad.percents() ?? undefined },
     sessions: sessionRows,
     usage: { ...trend, hourly: usageByHour(hourTotals), workspaces },
     plan: options.planUsage?.() ?? { limits: [], updatedAt: null },

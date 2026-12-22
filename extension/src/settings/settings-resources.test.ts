@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SystemSession } from '../../../shared/protocol/system';
 import { makeSession, makeSnapshot } from '../../testing/fixtures';
-import { resourcesChart } from './settings-resources';
+import { coresChart, resourcesChart } from './settings-resources';
 
 const sample = (i: number, rssKb: number, cpu: number) => ({ t: 1_000_000 + i * 60_000, rssKb, cpu });
 const running = (id: string, name: string, history: ReturnType<typeof sample>[], rssKb = 100_000, cpu = 2): SystemSession =>
@@ -109,5 +109,21 @@ describe('resourcesChart', () => {
       expect([...legend.querySelectorAll('i')].map((n) => n.className)).toEqual(['resources-swatch mem', 'resources-swatch cpu']);
       expect(legend.title).toContain('scaled to its own peak');
     });
+  });
+});
+
+describe('coresChart', () => {
+  it('draws nothing until the helper has measured the cores', () => {
+    expect(coresChart(makeSnapshot())).toEqual([]);
+  });
+
+  it('draws a bar to each core, with the whole Mac’s use beside the workspaces’ part of it', () => {
+    const [head, bars] = coresChart(makeSnapshot({ machine: { cores: 2, memoryKb: 16 * 1024 ** 2, coreLoad: [20, 60] } }));
+    expect(head!.textContent).toBe("This Mac's cores40.0% in use, 0.8% by workspaces");
+    expect([...bars!.querySelectorAll<HTMLElement>('.core')].map((core) => [core.dataset.tip, core.querySelector('span')!.style.height])).toEqual([
+      ['Core 1: 20%', '20%'],
+      ['Core 2: 60%', '60%'],
+    ]);
+    expect(bars!.getAttribute('aria-label')).toBe('2 cores, 40.0% in use');
   });
 });

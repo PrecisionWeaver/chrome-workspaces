@@ -1215,6 +1215,47 @@
   background: var(--good);
 }
 
+/* Each of the Mac's cores as a bar, in the CPU's colour above. */
+.cores-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-bottom: 4px;
+  color: var(--muted);
+}
+
+.cores-figure {
+  font-variant-numeric: tabular-nums;
+}
+
+.cores {
+  display: flex;
+  gap: 3px;
+  height: 32px;
+  margin-bottom: 12px;
+}
+
+.core {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--raised);
+  border-radius: 2px;
+}
+
+.core:hover {
+  background: var(--border-strong);
+}
+
+.core span {
+  width: 100%;
+  background: var(--good);
+  opacity: 0.85;
+}
+
 /* The config editor, a card that replaces the others while it is open; it scrolls inside when taller than the view. */
 
 .config-editor {

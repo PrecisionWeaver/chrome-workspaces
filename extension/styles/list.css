@@ -79,25 +79,6 @@
   margin-left: auto;
 }
 
-/* Memory and CPU of the helper and every workspace, before the waiting count. */
-#list-usage {
-  flex: none;
-  display: flex;
-  gap: 6px;
-  margin-left: 2px;
-  font-size: 12.5px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* The plan's limits are for the widened rail; here Settings has them. */
-#list-usage .plan {
-  display: none;
-}
-
 #list-title {
   display: flex;
   min-width: max-content;
@@ -117,69 +98,8 @@
   white-space: nowrap;
 }
 
-/* A little short of room for "2 waiting" beside the buttons: the count alone keeps the header on one line. */
-@container list (min-width: 273px) and (max-width: 317px) {
-  #list-title .word {
-    display: none;
-  }
-}
-
-/*
- * Too narrow for one line: a full-width spacer splits the header in two, the arrow and the buttons above, any
- * waiting badge and the usage (pushed right) below. The rail is left alone, since its header's parts sit in the
- * rail itself and the spacer would too.
- */
-@container list (max-width: 272px) {
-  body:not(.collapsed) #list-header:has(.waiting)::before {
-    content: '';
-    order: 2;
-    flex-basis: 100%;
-  }
-
-  body:not(.collapsed) #list-header:has(.waiting) #list-actions {
-    order: 1;
-  }
-
-  /* First on its line, so it starts where the workspace badges below do. */
-  body:not(.collapsed) #list-header:has(.waiting) #list-title {
-    order: 3;
-    margin-left: 0;
-  }
-
-  body:not(.collapsed) #list-header:has(.waiting) #list-usage {
-    order: 4;
-    margin-left: auto;
-    /* Ends under the gear itself rather than under the blank edge of its button. */
-    margin-right: 5px;
-  }
-}
-
-/* With nothing waiting the one line is shorter, so it holds out longer. */
-@container list (max-width: 252px) {
-  body:not(.collapsed) #list-header::before {
-    content: '';
-    order: 2;
-    flex-basis: 100%;
-  }
-
-  body:not(.collapsed) #list-actions {
-    order: 1;
-  }
-
-  body:not(.collapsed) #list-title {
-    order: 3;
-  }
-
-  body:not(.collapsed) #list-usage {
-    order: 4;
-    margin-left: auto;
-    /* Ends under the gear itself rather than under the blank edge of its button. */
-    margin-right: 5px;
-  }
-}
-
-/* Too narrow even for "2 waiting" beside the usage on the second line: the count alone. */
-@container list (max-width: 179px) {
+/* Short of room for "2 waiting" beside the buttons: the count alone keeps the header on one line. */
+@container list (max-width: 231px) {
   #list-title .word {
     display: none;
   }
@@ -837,6 +757,145 @@ body.collapsed:not(.peek) #new .label {
   font-size: 11px;
 }
 
+/*
+ * CPU, memory and the plan's limits, from whichever was clicked to the front, named and set apart by a line at the foot of the list, whatever order its sections
+ * are in and below the rail's buttons. Spread over its width, each column as wide as the rail, so collapsing the list leaves
+ * the first, the only one the rail shows, where it was.
+ */
+#list-usage {
+  order: 2;
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 36px;
+  padding: var(--header-pad-y) 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Room at the sides of the open list. Not of the rail, wide or narrow, whose one figure is centred in it and stays put. */
+@container list (min-width: 180px) {
+  body:not(.collapsed) #list-usage {
+    padding-inline: 8px;
+  }
+}
+
+#list-usage[hidden],
+body.collapsed:not(.peek) #list-usage > :not(:first-child) {
+  display: none;
+}
+
+/* A list narrower than the four of them squeezes them evenly; the rail widening does not. */
+#list-usage > * {
+  position: relative;
+  padding: 0;
+  background: none;
+  border: 0;
+  flex: 0 1 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+body.collapsed #list-usage > * {
+  flex-shrink: 0;
+}
+
+#list-usage > :hover {
+  color: var(--text);
+}
+
+#list-usage > ::before {
+  content: attr(data-label);
+  color: var(--faint);
+  font-size: 8px;
+  font-weight: 400;
+  line-height: 10px;
+}
+
+/* Round the label and the figure of each of the plan's limits. */
+.mini-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+}
+
+.mini-ring circle {
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.mini-ring-track {
+  stroke: var(--border-strong);
+}
+
+.mini-ring-fill {
+  stroke: var(--accent);
+}
+
+.warn .mini-ring-fill,
+.bad .mini-ring-fill {
+  stroke: currentColor;
+}
+
+/* No room for rings side by side. Not the rail, which passes through these widths as it slides. */
+@container list (max-width: 179px) {
+  body:not(.collapsed) .mini-ring {
+    display: none;
+  }
+}
+
+/* Under the CPU and the memory: how each has moved. In the flow, so the three together are centred against the rings. */
+.trend {
+  width: 28px;
+  height: 8px;
+  margin-top: 1px;
+}
+
+.trend-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.trend.pending .trend-line {
+  stroke: var(--border-strong);
+}
+
+/* The busiest core, behind the average. */
+.busiest-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.45;
+}
+
+.trend-area {
+  fill: var(--accent-soft);
+}
+
+#list-usage .warn {
+  color: var(--wait);
+}
+
+#list-usage .bad {
+  color: var(--bad);
+}
+
 /* Collapsed rail */
 
 body.collapsed #list {
@@ -920,51 +979,6 @@ body.collapsed #settings-open {
   margin-bottom: 4px;
 }
 
-/* The total CPU, named and set apart by a line at the foot of the rail, so it does not read as one of the buttons; the rest show when it widens, and in its tooltip. */
-body.collapsed #list-usage {
-  order: 2;
-  gap: 0;
-  margin: 0 0 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 13px;
-}
-
-body.collapsed #list-usage[hidden],
-body.collapsed:not(.peek) #list-usage > :not(.cpu) {
-  display: none;
-}
-
-/* Each figure is a column as wide as the rail, under its label; the CPU is first, so widening the rail adds the rest beside it. */
-body.collapsed #list-usage > * {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 48px;
-}
-
-body.collapsed #list-usage > .cpu {
-  order: -1;
-}
-
-body.collapsed #list-usage > ::before {
-  content: attr(data-label);
-  color: var(--faint);
-  font-size: 9px;
-  font-weight: 400;
-}
-
-body.collapsed #list-usage .warn {
-  color: var(--wait);
-}
-
-body.collapsed #list-usage .bad {
-  color: var(--bad);
-}
-
 body.collapsed #settings-open {
   margin-bottom: 10px;
 }
@@ -1009,7 +1023,7 @@ body.peek #workspaces {
 /* What the rail has no room for fades with the slide rather than being squeezed by it. */
 body.peek .ws > :not(.badge),
 body.peek #new .label,
-body.peek #list-usage > :not(.cpu),
+body.peek #list-usage > :not(:first-child),
 body.peek #collapse::before,
 body.peek #list-actions .icon-btn::before {
   white-space: nowrap;
@@ -1018,7 +1032,7 @@ body.peek #list-actions .icon-btn::before {
 
 body.peek-closing .ws > :not(.badge),
 body.peek-closing #new .label,
-body.peek-closing #list-usage > :not(.cpu),
+body.peek-closing #list-usage > :not(:first-child),
 body.peek-closing #collapse::before,
 body.peek-closing #list-actions .icon-btn::before {
   opacity: 0;
@@ -1027,7 +1041,7 @@ body.peek-closing #list-actions .icon-btn::before {
 @starting-style {
   body.peek .ws > :not(.badge),
   body.peek #new .label,
-  body.peek #list-usage > :not(.cpu),
+  body.peek #list-usage > :not(:first-child),
   body.peek #collapse::before,
   body.peek #list-actions .icon-btn::before {
     opacity: 0;

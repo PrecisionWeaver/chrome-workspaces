@@ -158,6 +158,8 @@ export function makeSnapshot(overrides: Partial<SystemSnapshot> = {}): SystemSna
       configPath: '/Users/me/.chrome-workspaces/config.json',
       extensionId: 'ext-id',
     },
+    // One core, so a total's share of the Mac reads the same as its share of a core; tests of the difference set more.
+    machine: { cores: 1, memoryKb: 16 * 1024 ** 2 },
     sessions: [makeSession()],
     storage: { uploadsBytes: 0, logBytes: 2048, dataBytes: 4096 },
     config: {

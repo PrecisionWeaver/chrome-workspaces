@@ -1,7 +1,7 @@
 import type { SystemSnapshot } from '../../../shared/protocol/system';
 import { combineHistory, topConsumers } from '../../../shared/usage/resources';
 import { el, hoverTip } from '../ui/dom';
-import { formatCpu, formatKb, resourceTotal } from '../ui/format';
+import { cpuShare, formatCpu, formatKb, macLoad, resourceTitle, resourceTotal } from '../ui/format';
 import { row } from './settings-parts';
 import { MIN_POINTS } from '../ui/sparkline';
 
@@ -38,9 +38,10 @@ export function resourcesChart(s: SystemSnapshot): HTMLElement[] {
   const headline = el('div', '', 'usage-headline');
   headline.append(
     el('span', formatKb(kb), 'usage-cost'),
-    el('span', `${formatCpu(totalCpu)} CPU`, 'usage-tokens'),
+    el('span', `${formatCpu(cpuShare(s, totalCpu))} CPU`, 'usage-tokens'),
     el('span', `across ${running} running workspace${running === 1 ? '' : 's'} and the helper`, 'usage-change'),
   );
+  headline.title = resourceTitle(s);
   const top = el('div', '', 'resources-top');
   for (const c of topConsumers(s.sessions, CONSUMER_ROWS)) {
     const line = row(c.name, `${formatKb(c.rssKb)} · ${formatCpu(c.cpu)}`, c.name);
@@ -65,7 +66,7 @@ export function resourcesChart(s: SystemSnapshot): HTMLElement[] {
   const columns = el('div', '', 'resources-columns');
   for (const p of samples) {
     const column = el('div', '', 'resources-column');
-    hoverTip(column, `${clock(p.t)}\nMemory ${formatKb(p.rssKb)}\nCPU ${formatCpu(p.cpu)}\n${p.sessions} workspace${p.sessions === 1 ? '' : 's'}`);
+    hoverTip(column, `${clock(p.t)}\nMemory ${formatKb(p.rssKb)}\nCPU ${formatCpu(cpuShare(s, p.cpu))}\n${p.sessions} workspace${p.sessions === 1 ? '' : 's'}`);
     columns.append(column);
   }
   chart.append(columns);
@@ -76,7 +77,7 @@ export function resourcesChart(s: SystemSnapshot): HTMLElement[] {
     const minutes = Math.max(1, Math.round((samples[samples.length - 1].t - samples[0].t) / 60_000));
     from = `${minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`} ago`;
   }
-  axis.append(el('span', from), el('span', `peak ${formatKb(peakMemory)} · ${formatCpu(peakCpu)}`), el('span', 'now'));
+  axis.append(el('span', from), el('span', `peak ${formatKb(peakMemory)} · ${formatCpu(cpuShare(s, peakCpu))}`), el('span', 'now'));
 
   const legend = el('div', '', 'resources-legend');
   const key = (className: string, text: string) => {
@@ -89,4 +90,31 @@ export function resourcesChart(s: SystemSnapshot): HTMLElement[] {
   legend.title = 'The running workspaces added up, one sample a minute for up to two hours; each line is scaled to its own peak.';
 
   return [headline, chart, axis, legend, ...(running > CONSUMER_ROWS ? [top] : [])];
+}
+
+/** Every core of the Mac as a bar, with whatever is running counted, to read the workspaces' share against. Nothing until the helper has measured them. */
+export function coresChart(s: SystemSnapshot): HTMLElement[] {
+  const load = macLoad(s);
+  if (load === undefined) return [];
+  const loads = s.machine?.coreLoad ?? [];
+  const head = el('div', '', 'cores-head');
+  head.append(
+    el('span', "This Mac's cores"),
+    el('span', `${formatCpu(load)} in use, ${formatCpu(cpuShare(s, resourceTotal(s).cpu))} by workspaces`, 'cores-figure'),
+  );
+  head.title = 'Everything running on the Mac, not only the workspaces: macOS does not say which core a process is on.';
+  const bars = el('div', '', 'cores');
+  bars.setAttribute('role', 'img');
+  bars.setAttribute('aria-label', `${loads.length} cores, ${formatCpu(load)} in use`);
+  bars.append(
+    ...loads.map((percent, i) => {
+      const core = el('div', '', 'core');
+      const fill = el('span');
+      fill.style.height = `${percent}%`;
+      core.append(fill);
+      hoverTip(core, `Core ${i + 1}: ${percent}%`);
+      return core;
+    }),
+  );
+  return [head, bars];
 }

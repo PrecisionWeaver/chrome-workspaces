@@ -14,6 +14,7 @@ import {
   soundLabel,
 } from '../../../shared/workspaces/notification-sounds';
 import { showNotification } from '../app/notify';
+import { FIGURES, type FigureId } from '../app/prefs';
 import { el } from '../ui/dom';
 import { readBase64 } from '../ui/read-base64';
 import { card, endActions, guarded, plain, type PrefsHandle, row, type SettingsContext } from './settings-parts';
@@ -29,10 +30,16 @@ function checkbox(label: string, checked: boolean, onChange: (value: boolean) =>
   return wrapper;
 }
 
-function choice<T extends string>(label: string, values: readonly T[], current: T, onChange: (value: T) => void): HTMLElement {
+function choice<T extends string>(
+  label: string,
+  values: readonly T[],
+  current: T,
+  onChange: (value: T) => void,
+  name = (value: T): string => value[0].toUpperCase() + value.slice(1),
+): HTMLElement {
   const wrapper = el('label', '', 'pref');
   const select = el('select', '', 'pref-select');
-  select.append(...values.map((value) => Object.assign(el('option', value[0].toUpperCase() + value.slice(1)), { value, selected: value === current })));
+  select.append(...values.map((value) => Object.assign(el('option', name(value)), { value, selected: value === current })));
   select.addEventListener('change', () => onChange(select.value as T));
   wrapper.append(el('span', label, 'pref-label'), select);
   return wrapper;
@@ -156,7 +163,7 @@ export const SHORTCUTS = [
   ['prev-workspace', 'Previous workspace'],
 ] as const;
 
-/** Theme, density and notifications; each change is saved as it is made. */
+/** Theme, density, the collapsed list's figure and notifications; each change is saved as it is made. */
 export function preferencesCard(ctx: SettingsContext, prefs: PrefsHandle, sounds?: readonly PlayableSound[]): HTMLElement {
   return card(
     'Preferences',
@@ -166,6 +173,15 @@ export function preferencesCard(ctx: SettingsContext, prefs: PrefsHandle, sounds
     choice('Density', DENSITIES, prefs.get().density, (density) => {
       prefs.set({ density });
     }),
+    choice(
+      'Collapsed list shows',
+      Object.keys(FIGURES) as FigureId[],
+      prefs.get().figure,
+      (figure) => {
+        prefs.set({ figure });
+      },
+      (figure) => FIGURES[figure],
+    ),
     checkbox(
       'Desktop notifications',
       prefs.get().notify,

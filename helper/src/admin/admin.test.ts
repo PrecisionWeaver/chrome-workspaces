@@ -1,4 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpus, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ControlToClient } from '../../../shared/protocol/protocol';
@@ -57,6 +58,7 @@ describe('system snapshot', () => {
     if (reply.type !== 'system' || !reply.snapshot) throw new Error('no snapshot');
     const { snapshot } = reply;
     expect(snapshot.helper).toMatchObject({ pid: process.pid, port: 4178, commit: 'abc1234', managed: true });
+    expect(snapshot.machine).toMatchObject({ cores: cpus().length, memoryKb: Math.round(totalmem() / 1024) });
     expect(snapshot.config.defaultCwd).toBe(h.defaultCwd);
     expect(snapshot.config).toMatchObject({
       promptsFiles: ['/team/prompts.md'],

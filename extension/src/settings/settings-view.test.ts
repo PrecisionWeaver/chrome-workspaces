@@ -4,6 +4,7 @@ import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { SystemSnapshot, UpdateStatus, UsageDay, UsageHour } from '../../../shared/protocol/system';
 import type { TimelineEvent } from '../../../shared/sessions/timeline';
 import { formatBytes, formatDuration, formatKb, formatTokens, newTokens } from '../ui/format';
+import { savePrefs } from '../app/prefs';
 import { createSettingsView, type SettingsView } from './settings-view';
 import { installChrome } from '../../testing/chrome-mock';
 import { isolateDocumentListeners, loadPanelHtml, makeSession, makeSnapshot, makeUsageDay, makeUsageHours, lastToast } from '../../testing/fixtures';
@@ -420,13 +421,13 @@ describe('the cards', () => {
   describe('Preferences', () => {
     it('shows the saved theme, density and notification choice', async () => {
       // happy-dom picks the wrong option when `selected` is set before appending, so the choices tested sit second in their lists.
-      fake.storage.local.prefs = { theme: 'dark', density: 'compact', notify: true };
+      fake.storage.local.prefs = { theme: 'dark', density: 'compact', figure: 'memory', notify: true };
       loadPanelHtml();
       view = createSettingsView({ send: () => true, onToggle: () => {} });
       await flush();
       await open();
       const selects = [...card('Preferences').querySelectorAll<HTMLSelectElement>('select')];
-      expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'default', 'default']);
+      expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'memory', 'default', 'default']);
       expect(card('Preferences').querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
     });
 
@@ -442,12 +443,20 @@ describe('the cards', () => {
       expect(kv(card('Keyboard shortcuts'))['Next workspace']).toBe('not bound');
     });
 
+    it('follows the figure picked at the foot of the list while it is open', async () => {
+      await open();
+      await savePrefs({ figure: 'memory' });
+      await flush();
+      expect(card('Preferences').querySelectorAll('select')[2]!.value).toBe('memory');
+    });
+
     it('offers each theme and density, capitalised', async () => {
       await open();
       const selects = [...card('Preferences').querySelectorAll<HTMLSelectElement>('select')];
       expect(selects.map((select) => [...select.options].map((option) => option.textContent))).toEqual([
         ['System', 'Dark', 'Light'],
         ['Comfortable', 'Compact'],
+        ['CPU', 'Memory', '5-hour limit', 'Weekly limit'],
         expect.arrayContaining(['macOS default', 'None', 'Glass']),
         expect.arrayContaining(['macOS default', 'None', 'Glass']),
       ]);
@@ -470,6 +479,7 @@ describe('the cards', () => {
       expect(fake.storage.local.prefs).toEqual({
         theme: 'dark',
         density: 'compact',
+        figure: 'cpu',
         notify: true,
         notifyGates: false,
         soundWaiting: 'default',

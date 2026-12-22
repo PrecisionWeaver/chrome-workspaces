@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { MIN_POINTS, resourceChart } from './sparkline';
+import { coreLines, MIN_POINTS, resourceChart, trend } from './sparkline';
 
 const points = (chart: SVGSVGElement, name: string) => chart.querySelector(`polyline.${name}`)!.getAttribute('points')!.split(' ');
 
@@ -44,5 +44,53 @@ describe('resourceChart', () => {
     expect(chart.getAttribute('viewBox')).toBe('0 0 60 16');
     expect(chart.getAttribute('class')).toBe('resource-chart in-list');
     expect(resourceChart([1, 2, 3], [1, 2, 3])!.getAttribute('class')).toBe('resource-chart');
+  });
+});
+
+describe('trend', () => {
+  const heights = (values: number[]) =>
+    trend(values)!
+      .querySelector('.trend-line')!
+      .getAttribute('points')!
+      .split(' ')
+      .map((p) => Number(p.split(',')[1]));
+
+  it('draws nothing until there are enough samples to show a trend', () => {
+    expect(trend([1, 2])).toBeNull();
+    expect(trend([1, 2, 3])).not.toBeNull();
+  });
+
+  it('runs from the lowest to the highest, over a fill down to the floor', () => {
+    expect(heights([100, 150, 200])).toEqual([9, 5, 1]);
+    expect(trend([100, 150, 200])!.querySelector('.trend-area')!.getAttribute('points')).toBe('0,10 0.0,9.0 18.0,5.0 36.0,1.0 36,10');
+  });
+
+  it('keeps a small jitter near flat, and a flat or empty series mid-height', () => {
+    expect(heights([1000, 1010, 1000])).toEqual([5.4, 4.6, 5.4]);
+    expect(heights([5, 5, 5])).toEqual([5, 5, 5]);
+    expect(heights([0, 0, 0])).toEqual([5, 5, 5]);
+  });
+});
+
+describe('coreLines', () => {
+  const lines = (readings: number[][], name: string) => [...coreLines(readings)!.querySelectorAll(`.${name}`)].map((line) => line.getAttribute('points'));
+
+  it('draws nothing until there are enough readings to show a trend', () => {
+    expect(coreLines([[1], [2]])).toBeNull();
+  });
+
+  it('draws the busiest core under the average, both against the most any has reached', () => {
+    const readings = [
+      [0, 0],
+      [100, 0],
+      [100, 100],
+    ];
+    expect(lines(readings, 'busiest-line')).toEqual(['0.0,9.0 18.0,1.0 36.0,1.0']);
+    expect(lines(readings, 'trend-line')).toEqual(['0.0,9.0 18.0,5.0 36.0,1.0']);
+    expect(coreLines(readings)!.lastElementChild!.getAttribute('class')).toBe('trend-line');
+  });
+
+  it('keeps an idle Mac near the floor', () => {
+    expect(lines([[5], [5], [5]], 'trend-line')).toEqual(['0.0,8.2 18.0,8.2 36.0,8.2']);
   });
 });
