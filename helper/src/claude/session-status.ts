@@ -13,6 +13,8 @@ export interface WorkspaceSession {
   /** What claude waits on while `status` is `needs_input`. */
   waiting: WaitingOn | null;
   claudeSessionId: string;
+  /** When claude last started in it (ISO 8601). */
+  startedAt: string | null;
   /** Last Claude in Chrome tool call (epoch ms). */
   browserAt: number | null;
   /** The directory claude started in. It does not follow claude into a worktree; see `lastTranscriptCwd`. */
@@ -182,6 +184,7 @@ export function readSessionStatus(dir: string, workspaceCwds: ReadonlyMap<string
           ? { type: waiting.type, message: waiting.message }
           : null,
       claudeSessionId: session.session_id!,
+      startedAt: session.started_at ?? null,
       browserAt: Number.isNaN(browserAt) ? null : browserAt,
       cwd: session.cwd ?? null,
       transcriptPath: locateTranscript(session) ?? session.transcript_path ?? null,
@@ -295,7 +298,7 @@ const interruptions = new StatCache<boolean>();
 const INTERRUPT_MARK = '[Request interrupted by user';
 
 /** Whether the transcript's newest message is claude being interrupted after `since` (an ISO time), with nothing said or done since. */
-function interruptedSince(path: string | null, since: string): boolean {
+export function interruptedSince(path: string | null, since: string): boolean {
   if (!path) return false;
   return interruptions.get(
     path,

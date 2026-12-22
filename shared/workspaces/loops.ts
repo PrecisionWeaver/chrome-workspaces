@@ -164,7 +164,7 @@ export const findLoop = (loops: readonly Loop[], name: string): Loop | undefined
  * - `ready`: the next step goes to the terminal as soon as claude is idle;
  * - `running`: the last step was sent, and claude has yet to finish answering it;
  * - `gate`: the last step was pasted, and waits for the person to send it;
- * - `paused`: the person sent a message of their own, so nothing more is sent until they resume;
+ * - `paused`: the person sent a message of their own, or the step was cut off, so nothing more is sent until they resume;
  * - `checking`: a repeating step's turn is over, and the helper is seeing whether its check passes.
  */
 export type LoopRunState = 'ready' | 'running' | 'gate' | 'paused' | 'checking';
@@ -186,6 +186,8 @@ export interface LoopRun {
   sentPrompt?: string;
   /** The step in hand has used its rounds without passing; it waits at a gate for the person. */
   limited?: true;
+  /** Claude was started again before it finished the step in hand, which is handed over again when the run goes on. */
+  cutOff?: true;
 }
 
 /** Fills a standalone `LAST-RUN` with when the loop last started (ISO 8601), so a step can ask only about what is new since. */
@@ -228,7 +230,8 @@ export function isLoopRun(value: unknown): value is LoopRun {
     (run.sent !== 0 || run.state === 'ready' || run.state === 'paused') &&
     (run.round === undefined || (Number.isInteger(run.round) && (run.round as number) >= 1)) &&
     (run.sentPrompt === undefined || typeof run.sentPrompt === 'string') &&
-    (run.limited === undefined || run.limited === true)
+    (run.limited === undefined || run.limited === true) &&
+    (run.cutOff === undefined || run.cutOff === true)
   );
 }
 
@@ -238,6 +241,12 @@ export function isLoopRun(value: unknown): value is LoopRun {
  */
 export function turnPrompts(items: readonly ActivityItem[], since: string): string[] {
   return items.flatMap((item) => (item.kind === 'turn' && item.startedAt >= since && !SYSTEM_PROMPT_LABELS.has(item.prompt) ? [item.prompt] : []));
+}
+
+/** Whether claude never finished the newest turn started since `since`, leaving out the same plumbing. */
+export function lastTurnUnfinished(items: readonly ActivityItem[], since: string): boolean {
+  const turns = items.flatMap((item) => (item.kind === 'turn' && item.startedAt >= since && !SYSTEM_PROMPT_LABELS.has(item.prompt) ? [item] : []));
+  return turns.at(-1)?.unfinished === true;
 }
 
 export type LoopAction = 'none' | 'deliver' | 'pause' | 'finish';
@@ -296,6 +305,16 @@ export function retried(run: LoopRun, failure: string, now: string): LoopRun {
   };
 }
 
+const CARRY_ON = '\n\n(This was cut off before you finished. Carry on from where you got to, and do not repeat what is already done.)';
+
+/** The run once the step it was cut off in is handed over again, on the same round, with a note that some of it may be done. */
+export function carriedOn(run: LoopRun, now: string): LoopRun {
+  const { cutOff: _cutOff, limited: _limited, ...rest } = run;
+  const text = run.sentPrompt ?? run.steps[run.sent - 1].prompt;
+  // Cut off twice, it still says so once.
+  return { ...rest, state: 'running', sentPrompt: text.endsWith(CARRY_ON) ? text : text + CARRY_ON, sentAt: now };
+}
+
 /** What a run that waits on the person is waiting for, in a sentence; null for one that is not waiting on them. */
 export function describeRunWait(run: LoopRun): string | null {
   const place = `step ${run.sent} of ${run.steps.length}`;
@@ -303,6 +322,8 @@ export function describeRunWait(run: LoopRun): string | null {
     return `Loop "${run.loop}": ${place} has not passed its check in ${run.round} rounds. Press Enter in the terminal for one more, or stop the loop.`;
   if (run.state === 'gate')
     return `Loop "${run.loop}" is at a gate, ${place}: press Enter in the terminal to send "${oneLine(run.steps[run.sent - 1].prompt)}".`;
+  if (run.state === 'paused' && run.cutOff)
+    return `Loop "${run.loop}" paused at ${place}, because Claude did not finish it. Resume to send it again, or stop the loop.`;
   if (run.state === 'paused') return `Loop "${run.loop}" paused after ${place}, because you sent a message of your own. Resume or stop it.`;
   return null;
 }
@@ -330,6 +351,7 @@ export function describeRun(run: LoopRun): string {
     case 'checking':
       return `Checking step ${run.sent} of ${total}: ${describeCheck(run.steps[run.sent - 1].until)}`;
     case 'paused':
+      if (run.cutOff) return `Paused at step ${run.sent} of ${total}: Claude did not finish it`;
       return `Paused after step ${run.sent} of ${total}: you sent a message of your own`;
   }
 }
@@ -347,6 +369,6 @@ export function runStep(run: LoopRun): number {
 
 /** Each step's place in a run: behind it, the one in hand, or still to come. */
 export function stepPlaces(run: LoopRun): ('done' | 'current' | 'pending')[] {
-  const inHand = run.state === 'running' || run.state === 'gate' || run.state === 'checking' ? run.sent - 1 : -1;
+  const inHand = run.state === 'running' || run.state === 'gate' || run.state === 'checking' || run.cutOff ? run.sent - 1 : -1;
   return run.steps.map((_, index) => (index === inHand ? 'current' : index < run.sent ? 'done' : 'pending'));
 }

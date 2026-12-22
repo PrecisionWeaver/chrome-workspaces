@@ -57,11 +57,14 @@ export function createLoopStrip({ send, run }: LoopStripOptions): LoopStrip {
       stop.type = 'button';
       stop.title = 'Send no more steps; what Claude is doing carries on';
       stop.addEventListener('click', () => send({ type: 'stopLoop', id }));
-      const nodes: Node[] = [el('span', current.loop, 'loop-name'), steps, el('span', describeRun(current), `loop-state ${current.state}`)];
+      const where = el('span', describeRun(current), `loop-state ${current.state}`);
+      // A narrow panel cuts it short.
+      where.title = describeRun(current);
+      const nodes: Node[] = [el('span', current.loop, 'loop-name'), steps, where];
       if (current.state === 'paused') {
         const resume = el('button', 'Resume', 'settings-btn');
         resume.type = 'button';
-        resume.title = `Carry on from step ${current.sent + 1}`;
+        resume.title = current.cutOff ? `Send step ${current.sent} again` : `Carry on from step ${current.sent + 1}`;
         resume.addEventListener('click', () => send({ type: 'resumeLoop', id }));
         nodes.push(resume);
       }

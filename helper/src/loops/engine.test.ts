@@ -257,6 +257,81 @@ describe('LoopEngine', () => {
   });
 });
 
+describe('LoopEngine: a step that was cut off', () => {
+  const NOTE = '\n\n(This was cut off before you finished. Carry on from where you got to, and do not repeat what is already done.)';
+  const cut = (w: World) => Object.assign(w.turns.at(-1) as ActivityTurn, { unfinished: true });
+
+  /** A run with claude on its first step, and the engine that reads it after a helper restart. */
+  async function restarted(extra: Partial<LoopEngineOptions> = {}) {
+    const before = world();
+    before.engine.start(WS, 'Review PR');
+    before.settle();
+    await waitFor(() => before.written.length === 2);
+    before.answer(`/code-review ${PR}`);
+    const w = world([REVIEW], before.file, extra);
+    w.turns = before.turns;
+    w.clock = before.clock;
+    return w;
+  }
+
+  it('sends the step again after a helper restart, then goes on to the next', async () => {
+    const w = await restarted();
+    cut(w);
+    w.settle();
+    await waitFor(() => w.written.length === 2);
+    expect(w.written).toEqual([PASTE(`/code-review ${PR}${NOTE}`), '\r']);
+    expect(w.engine.get(WS)).toMatchObject({ sent: 1, state: 'running' });
+    w.answer(`/code-review ${PR} (This was cut off before you finished. Carry on from where you got to, and do not repeat what is already done.)`);
+    w.settle();
+    await waitFor(() => w.written.length === 4);
+    expect(w.written[2]).toBe(PASTE('draft the review'));
+  });
+
+  it('goes straight to the next step when the one before the restart was finished', async () => {
+    const w = await restarted();
+    w.settle();
+    expect(w.written[0]).toBe(PASTE('draft the review'));
+  });
+
+  it('pauses instead when the person stopped it, or only claude was started again, and sends it again on Resume', async () => {
+    const stopped = await restarted({ stoppedByHand: () => true });
+    cut(stopped);
+    stopped.settle();
+    expect(stopped.written).toEqual([]);
+    expect(stopped.engine.get(WS)).toMatchObject({ state: 'paused', cutOff: true });
+
+    const w = world();
+    w.engine.start(WS, 'Review PR');
+    w.settle();
+    await waitFor(() => w.written.length === 2);
+    w.answer(`/code-review ${PR}`);
+    cut(w);
+    w.settle();
+    expect(w.engine.get(WS)).toMatchObject({ sent: 1, state: 'paused', cutOff: true });
+    expect(w.engine.resume(WS)).toBe(true);
+    w.settle();
+    await waitFor(() => w.written.length === 4);
+    expect(w.written[2]).toBe(PASTE(`/code-review ${PR}${NOTE}`));
+    expect(w.engine.get(WS)?.cutOff).toBeUndefined();
+  });
+
+  it('pastes a gate again once claude has started since, and only once', () => {
+    let startedAt = '2025-12-31T00:00:00.000Z';
+    const w = world([{ name: 'Gated', steps: [{ prompt: 'post it', gate: true }] }], undefined, { claudeStartedAt: () => startedAt });
+    w.engine.start(WS, 'Gated');
+    w.settle();
+    w.settle();
+    expect(w.written).toEqual([PASTE('post it')]);
+    w.clock += 1000;
+    startedAt = new Date(w.clock).toISOString();
+    w.clock += 1000;
+    w.settle();
+    w.settle();
+    expect(w.written).toEqual([PASTE('post it'), PASTE('post it')]);
+    expect(w.engine.get(WS)?.state).toBe('gate');
+  });
+});
+
 describe('LoopEngine: for a person who is elsewhere', () => {
   it('presses Enter on the gate a run waits at, and on nothing else', () => {
     const w = world([{ name: 'Gated', steps: [{ prompt: 'post it', gate: true }] }]);

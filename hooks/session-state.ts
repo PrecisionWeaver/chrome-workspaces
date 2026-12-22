@@ -11,6 +11,8 @@ import { describeTool, oneLine } from '../shared/sessions/timeline.ts';
 
 interface HookInput {
   hook_event_name?: string;
+  /** On a SessionStart: `startup`, `resume`, `clear` or `compact`. */
+  source?: string;
   session_id?: string;
   prompt_id?: string;
   agent_id?: string;
@@ -96,7 +98,8 @@ function activityLine(input: HookInput, now: string): ActivityEvent {
 
 try {
   const input = JSON.parse(readFileSync(0, 'utf8')) as HookInput;
-  const event = input.hook_event_name;
+  // claude also reports a session start once it has compacted the conversation, often in the middle of a turn, which goes on.
+  const event = input.hook_event_name === 'SessionStart' && input.source === 'compact' ? undefined : input.hook_event_name;
   // A notification that only reports something changes nothing: claude is still doing what it was.
   // Nor does a subagent's own tool call: it can arrive after claude's Stop, and would leave an idle session working for good.
   // The one exception is the subagent that raised the notification the session is waiting on: its next tool call means the prompt was answered.

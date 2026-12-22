@@ -3,9 +3,11 @@ import type { Workspace, WorkspaceStatus } from '../../../shared/protocol/worksp
 import type { ActivityItem } from '../../../shared/sessions/activity';
 import type { LoopRunOutcome } from '../../../shared/workspaces/loop-history';
 import {
+  carriedOn,
   delivered,
   findLoop,
   isLoopRun,
+  lastTurnUnfinished,
   type Loop,
   type LoopAction,
   type LoopRun,
@@ -56,6 +58,10 @@ export interface LoopEngineOptions {
   status: (id: string) => WorkspaceStatus;
   /** The recent turns of the workspace's claude; null when it has no session. */
   activity: (id: string) => ActivityItem[] | null;
+  /** When the workspace's claude last started (ISO 8601): what was pasted before it, and not sent, is gone. */
+  claudeStartedAt?: (id: string) => string | null;
+  /** Whether the person stopped claude themselves (Esc) after `since` (ISO 8601), with nothing done since. */
+  stoppedByHand?: (id: string, since: string) => boolean;
   terminal: (id: string) => { write(data: string): void; readonly exited: boolean } | undefined;
   /** Called after a run starts, moves on or ends. */
   onChange: () => void;
@@ -91,6 +97,8 @@ export class LoopEngine implements LoopService {
   private readonly active = new Map<string, LoopRun>();
   private readonly idleSince = new Map<string, number>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
+  /** Runs that had a step with claude when the helper last stopped, which ended their terminals; each is dropped once it moves on. */
+  private readonly restarted = new Set<string>();
   private readonly settleMs: number;
   private readonly submitDelayMs: number;
   private readonly now: () => number;
@@ -99,7 +107,10 @@ export class LoopEngine implements LoopService {
     this.settleMs = options.settleMs ?? SETTLE_MS;
     this.submitDelayMs = options.submitDelayMs ?? SUBMIT_DELAY_MS;
     this.now = options.now ?? Date.now;
-    for (const [id, run] of Object.entries(this.load())) this.active.set(id, run);
+    for (const [id, run] of Object.entries(this.load())) {
+      this.active.set(id, run);
+      if (run.state === 'running') this.restarted.add(id);
+    }
   }
 
   list(): Loop[] {
@@ -153,7 +164,8 @@ export class LoopEngine implements LoopService {
   resume(id: string): boolean {
     const run = this.active.get(id);
     if (run?.state !== 'paused') return false;
-    this.set(id, { ...run, state: 'ready', sentAt: this.stamp() });
+    // A step that was cut off goes again before the next one does.
+    this.set(id, { ...run, state: run.cutOff ? 'running' : 'ready', sentAt: this.stamp() });
     this.look(id);
     return true;
   }
@@ -217,7 +229,22 @@ export class LoopEngine implements LoopService {
       if (!this.timers.has(id)) this.lookIn(id, this.settleMs - (now - since));
       return;
     }
+    if (run.state === 'running' && run.cutOff) {
+      this.carryOn(id, run);
+      return;
+    }
     const action = this.nextFor(id, run);
+    if (action === 'none' && run.state === 'gate') this.pasteAgain(id, run);
+    // An idle claude has not always done the step: it reads the same once started again in the middle of one.
+    if ((action === 'deliver' || action === 'finish') && run.state !== 'ready' && lastTurnUnfinished(this.options.activity(id) ?? [], run.sentAt)) {
+      // The helper's own restart did it, so the run goes on by itself; a claude restarted by hand may have been stopped on purpose.
+      if (run.state === 'running' && this.restarted.has(id) && !this.options.stoppedByHand?.(id, run.sentAt)) this.carryOn(id, run);
+      else {
+        this.log(`${run.loop} paused in ${id}: step ${run.sent} was cut off`);
+        this.set(id, { ...run, state: 'paused', cutOff: true });
+      }
+      return;
+    }
     // A repeating step's turn is over: it moves on only once its check passes.
     if ((action === 'deliver' || action === 'finish') && wantsCheck(run)) {
       this.verify(id, run);
@@ -259,6 +286,27 @@ export class LoopEngine implements LoopService {
     // The next step waits for claude to be idle afresh.
     this.unsettle(id);
     this.set(id, delivered(run, at));
+  }
+
+  /** Hands over the step claude was cut off in again. */
+  private carryOn(id: string, run: LoopRun): void {
+    const terminal = this.options.terminal(id);
+    if (!terminal || terminal.exited) return;
+    const next = carriedOn(run, this.stamp());
+    this.type(terminal, next.sentPrompt as string, true);
+    this.log(`${run.loop} step ${run.sent} of ${run.steps.length} was cut off in ${id}, and sent again`);
+    this.unsettle(id);
+    this.set(id, next);
+  }
+
+  /** Pastes a gate's step again when claude has started since, which emptied its input. */
+  private pasteAgain(id: string, run: LoopRun): void {
+    const started = this.options.claudeStartedAt?.(id);
+    const terminal = this.options.terminal(id);
+    if (!started || started <= run.sentAt || !terminal || terminal.exited) return;
+    this.type(terminal, run.sentPrompt ?? run.steps[run.sent - 1].prompt, false);
+    this.log(`${run.loop} step ${run.sent} of ${run.steps.length} pasted into ${id} again`);
+    this.set(id, { ...run, sentAt: this.stamp() });
   }
 
   /** Checks the step in hand; the run waits as `checking` until the answer, which is dropped if the run changed meanwhile. */
@@ -347,6 +395,7 @@ export class LoopEngine implements LoopService {
   }
 
   private set(id: string, run: LoopRun): void {
+    this.restarted.delete(id);
     this.active.set(id, run);
     this.changed();
   }
@@ -363,6 +412,7 @@ export class LoopEngine implements LoopService {
 
   private drop(id: string): void {
     this.unsettle(id);
+    this.restarted.delete(id);
     this.active.delete(id);
     this.changed();
   }
