@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NotificationSound } from '../../../shared/workspaces/notification-sounds';
+import type { SoundChoice } from '../../../shared/workspaces/notification-sounds';
 import { installChrome } from '../../testing/chrome-mock';
 import { showNotification } from './notify';
 
@@ -9,7 +9,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const show = (sound: NotificationSound, connected = true) => {
+const show = (sound: SoundChoice, connected = true) => {
   const send = vi.fn(() => connected);
   showNotification('ws-a', { title: 'acme/app finished', message: 'Claude is idle again.', sound }, send);
   return send;
@@ -28,12 +28,18 @@ describe('showNotification', () => {
   });
 
   it('has the helper play a chosen sound beside a silent notification', () => {
-    expect(show('Glass')).toHaveBeenCalledWith({ type: 'playSound', sound: 'Glass' });
+    expect(show(['Glass'])).toHaveBeenCalledWith({ type: 'playSound', sound: 'Glass' });
     expect(silent()).toBe(true);
   });
 
   it('falls back to the default sound when the helper is not there to play one', () => {
-    show('Glass', false);
+    show(['Glass'], false);
     expect(silent()).toBe(false);
+  });
+
+  it('plays one of several at random, never the same twice running', () => {
+    const played = Array.from({ length: 30 }, () => (show(['Glass', 'Ping', 'Bamboo']).mock.calls as unknown as [{ sound: string }][])[0]![0].sound);
+    expect(new Set(played)).toEqual(new Set(['Glass', 'Ping', 'Bamboo']));
+    expect(played.some((sound, i) => sound === played[i - 1])).toBe(false);
   });
 });

@@ -261,17 +261,74 @@
   flex: 1;
 }
 
-/* A sound can have a long file name, so its menu gives way rather than its label. */
-.pref:has(.settings-btn) .pref-label {
-  flex: 1 0 auto;
-  /* As wide as the longer of the two, so both menus start and end on the same line. */
-  min-width: 124px;
+/* A kind of notification: its switch, then its sounds in line with the switch's label. */
+.notice-sound,
+.sound-chips {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 6px 22px;
 }
 
-.pref:has(.settings-btn) .pref-select {
-  flex: 0 1 180px;
+/* The label wraps beside its box, not under it. */
+.notice .pref-label {
+  flex: 1;
+}
+
+.notice-sound {
+  flex-wrap: wrap;
+}
+
+.notice-sound .pref-select {
+  flex: 1 1 130px;
   min-width: 0;
   text-overflow: ellipsis;
+}
+
+.sound-chips {
+  flex-wrap: wrap;
+}
+
+/* A sound on the list: its name plays it, the × takes it off. */
+.sound-chip {
+  box-sizing: border-box;
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.sound-chip button {
+  min-height: var(--chip-h);
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sound-chip button:hover {
+  color: var(--text);
+}
+
+.sound-chip .sound-play {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sound-chip .sound-remove {
+  display: flex;
+  align-items: center;
+  padding: 0 5px 0 1px;
+}
+
+.sound-chip .icon {
+  width: 12px;
+  height: 12px;
 }
 
 .sound-hint {

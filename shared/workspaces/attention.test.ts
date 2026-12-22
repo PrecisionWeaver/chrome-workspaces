@@ -14,8 +14,27 @@ describe('attentionEvents', () => {
   it('reports a workspace that started waiting, and one that finished working', () => {
     const events = attentionEvents({ a: 'working', b: 'working', c: 'idle' }, { a: 'needs_input', b: 'idle', c: 'idle' });
     expect(events).toEqual([
-      { id: 'a', kind: 'needs_input' },
+      { id: 'a', kind: 'question' },
       { id: 'b', kind: 'finished' },
+    ]);
+  });
+
+  it('tells a question, a permission and a loop gate apart, and claude’s nudge from a turn whose end was not seen', () => {
+    const next = { a: 'needs_input', b: 'needs_input', c: 'needs_input', d: 'needs_input', e: 'needs_input' } as const;
+    const nudge = { type: 'idle_prompt', message: '' };
+    const waiting = {
+      a: { type: 'elicitation_dialog', message: '' },
+      b: { type: 'permission_prompt', message: '' },
+      c: { type: 'loop_gate', message: '' },
+      d: nudge,
+      e: nudge,
+    };
+    expect(attentionEvents({ a: 'working', b: 'working', c: 'idle', d: 'idle', e: 'working' }, next, waiting).map(({ kind }) => kind)).toEqual([
+      'question',
+      'permission',
+      'gate',
+      'reminder',
+      'finished',
     ]);
   });
 

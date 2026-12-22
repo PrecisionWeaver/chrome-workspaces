@@ -53,6 +53,7 @@ function handle(message: ControlToClient): void {
     case 'state': {
       workspaces = message.workspaces;
       void attention.announce(message.statuses, message.waiting);
+      void attention.announceReviews(message.reviews);
       void sendMenu.rebuild();
       orderSync.noteState(message.workspaces);
       void clearStalePairings();

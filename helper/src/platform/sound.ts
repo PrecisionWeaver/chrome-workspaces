@@ -104,7 +104,7 @@ export function createSounds({ dir, run: runCommand = run, exists = existsSync }
       } finally {
         rmSync(checked, { force: true });
       }
-      return { ok: true, message: `Added ${file}. Pick it under Sound when waiting or Sound when finished.` };
+      return { ok: true, message: `Added ${file}. Pick it for a notification under Settings → Notifications.` };
     },
 
     remove(sound) {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { Workspace } from '../../../shared/protocol/workspace';
 import { installChrome } from '../../testing/chrome-mock';
-import { makeWorkspace } from '../../testing/fixtures';
+import { makeReview, makeWorkspace } from '../../testing/fixtures';
 import { installAttention } from './attention';
 
 let fake: ReturnType<typeof installChrome>;
@@ -97,6 +97,15 @@ describe('notifications', () => {
     );
   });
 
+  it('tell a turn that ended from one still unanswered a minute later', async () => {
+    fake.storage.local.prefs = { notify: true };
+    const nudge = { type: 'idle_prompt', message: 'Claude is waiting for your input' };
+    await attention.announce({ 'ws-a': 'working' }, {});
+    await attention.announce({ 'ws-a': 'idle' }, {});
+    await attention.announce({ 'ws-a': 'needs_input' }, { 'ws-a': nudge });
+    expect(titles()).toEqual(['acme/app finished', 'acme/app is still waiting for you']);
+  });
+
   it('skip a workspace that is no longer listed', async () => {
     fake.storage.local.prefs = { notify: true };
     await attention.announce({ 'ws-a': 'working' }, {});
@@ -112,6 +121,38 @@ describe('notifications', () => {
     fake.events.notifications.onClicked.emit('ws-gone');
     expect(opened).toHaveLength(1);
     expect(fake.mock.notifications.clear).toHaveBeenCalledWith('ws-gone');
+  });
+});
+
+describe('announceReviews', () => {
+  const url = 'https://github.com/acme/app/pull/42';
+  const reviews = (...items: ReturnType<typeof makeReview>[]) => ({ items, error: null, fetchedAt: '2026-01-01T00:00:00Z', refreshing: false });
+  const own = makeReview({ repo: 'acme/app', number: 42, url, title: 'Round the total', found: ['own'], ci: 'pending', merge: 'review' });
+
+  it('notifies of each kind that is on, with its sound', async () => {
+    const on = { on: true, sound: 'none' };
+    fake.storage.local.prefs = { notices: { review: on, checks: { on: true, sound: ['Glass'] }, mergeable: on } };
+    await attention.announceReviews(reviews(own));
+    expect(fake.mock.notifications.create).not.toHaveBeenCalled();
+    const asked = makeReview({ repo: 'acme/api', number: 7, url: 'https://github.com/acme/api/pull/7', author: 'octocat', found: ['requested'] });
+    await attention.announceReviews(reviews({ ...own, ci: 'failing' }, asked));
+    await attention.announceReviews(reviews({ ...own, ci: 'passing', merge: 'ready' }, asked));
+    expect(titles()).toEqual(['Checks failed on app#42', 'octocat wants your review on api#7', 'app#42 can merge']);
+    expect(sent).toEqual([{ type: 'playSound', sound: 'Glass' }]);
+  });
+
+  it('stays quiet for a kind that is off', async () => {
+    fake.storage.local.prefs = { notify: true };
+    await attention.announceReviews(reviews(own));
+    await attention.announceReviews(reviews({ ...own, ci: 'failing' }));
+    expect(fake.mock.notifications.create).not.toHaveBeenCalled();
+  });
+
+  it('opens the pull request when clicked, and brings its window forward', async () => {
+    fake.events.notifications.onClicked.emit(`pr-checks-${url}`);
+    await vi.waitFor(() => expect(fake.mock.windows.update).toHaveBeenCalledWith(expect.any(Number), { focused: true }));
+    expect(fake.mock.tabs.create).toHaveBeenCalledWith({ url });
+    expect(opened).toEqual([]);
   });
 });
 
