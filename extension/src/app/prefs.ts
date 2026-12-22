@@ -1,20 +1,28 @@
 import { DENSITIES, THEMES, type Density, type Theme } from '../../../shared/lib/keynav';
-import { isNotificationSound, type NotificationSound } from '../../../shared/workspaces/notification-sounds';
+import type { WorkspaceNotice } from '../../../shared/workspaces/attention';
+import { type SoundChoice, soundChoice } from '../../../shared/workspaces/notification-sounds';
+import type { ReviewNotice } from '../../../shared/workspaces/review-events';
 import { DEFAULT_USAGE_RANGE, USAGE_RANGES, type UsageRangeId } from '../../../shared/usage/usage';
 
 /** The figures at the foot of the list, in the order they are cycled through, and what Settings calls each. */
 export const FIGURES = { cpu: 'CPU', memory: 'Memory', session: '5-hour limit', week: 'Weekly limit' } as const;
 export type FigureId = keyof typeof FIGURES;
 
+/** What there can be a desktop notification for, in the order Settings lists them. */
+export const NOTICE_KINDS = ['question', 'permission', 'gate', 'finished', 'reminder', 'review', 'checks', 'mergeable'] as const satisfies readonly (
+  | WorkspaceNotice
+  | ReviewNotice
+)[];
+export type NoticeKind = (typeof NOTICE_KINDS)[number];
+
+/** Whether a kind of notification is shown, and what it sounds like. */
+export interface NoticePref {
+  on: boolean;
+  sound: SoundChoice;
+}
+
 export interface Prefs {
-  /** Desktop notification when a workspace starts waiting for input or finishes. */
-  notify: boolean;
-  /** Desktop notification when a loop stops at a gate for you, even with `notify` off. */
-  notifyGates: boolean;
-  /** The sound of a notification that a workspace waits for you, a loop gate included. */
-  soundWaiting: NotificationSound;
-  /** The sound of a notification that a workspace finished. */
-  soundFinished: NotificationSound;
+  notices: Readonly<Record<NoticeKind, NoticePref>>;
   theme: Theme;
   density: Density;
   /** The figure that comes first at the foot of the list, and so the one the collapsed rail shows. */
@@ -27,11 +35,7 @@ export interface Prefs {
   dismissedWarnings: string[];
 }
 
-const DEFAULTS: Prefs = {
-  notify: false,
-  notifyGates: false,
-  soundWaiting: 'default',
-  soundFinished: 'default',
+const DEFAULTS: Omit<Prefs, 'notices'> = {
   theme: 'system',
   density: 'comfortable',
   figure: 'cpu',
@@ -40,14 +44,35 @@ const DEFAULTS: Prefs = {
   dismissedWarnings: [],
 };
 
+const record = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
+
+/**
+ * Each kind's stored choice. Preferences from before there were kinds had one switch for every workspace notification, one
+ * for loop gates alone, and a sound each for waiting and finished; the kinds they covered start as those were set.
+ */
+function noticePrefs(stored: Record<string, unknown>): Record<NoticeKind, NoticePref> {
+  const all = stored.notify === true;
+  const waiting = { on: all, sound: stored.soundWaiting };
+  const before: Partial<Record<NoticeKind, { on: boolean; sound: unknown }>> = {
+    question: waiting,
+    permission: waiting,
+    gate: { on: all || stored.notifyGates === true, sound: stored.soundWaiting },
+    finished: { on: all, sound: stored.soundFinished },
+    reminder: waiting,
+  };
+  const kept = record(stored.notices);
+  const read = (kind: NoticeKind): NoticePref => {
+    const { on, sound } = record('notices' in stored ? kept[kind] : before[kind]);
+    return { on: on === true, sound: soundChoice(sound) };
+  };
+  return Object.fromEntries(NOTICE_KINDS.map((kind) => [kind, read(kind)])) as Record<NoticeKind, NoticePref>;
+}
+
 /** Stored preferences with anything missing or invalid replaced by its default, since storage can hold anything. */
 export function normalizePrefs(stored: unknown): Prefs {
-  const p = (typeof stored === 'object' && stored !== null ? stored : {}) as Partial<Record<keyof Prefs, unknown>>;
+  const p = record(stored);
   return {
-    notify: p.notify === true,
-    notifyGates: p.notifyGates === true,
-    soundWaiting: isNotificationSound(p.soundWaiting) ? p.soundWaiting : DEFAULTS.soundWaiting,
-    soundFinished: isNotificationSound(p.soundFinished) ? p.soundFinished : DEFAULTS.soundFinished,
+    notices: noticePrefs(p),
     theme: THEMES.includes(p.theme as Theme) ? (p.theme as Theme) : DEFAULTS.theme,
     density: DENSITIES.includes(p.density as Density) ? (p.density as Density) : DEFAULTS.density,
     figure: typeof p.figure === 'string' && Object.hasOwn(FIGURES, p.figure) ? (p.figure as FigureId) : DEFAULTS.figure,

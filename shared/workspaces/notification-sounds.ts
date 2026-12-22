@@ -68,6 +68,8 @@ export type CustomSound = `custom:${string}`;
 export type PlayableSound = SystemSound | AlertTone | CustomSound;
 /** `default` leaves the sound to macOS and `none` is silent; the rest the helper plays, since Chrome cannot choose a notification's sound. */
 export type NotificationSound = 'default' | 'none' | PlayableSound;
+/** What a kind of notification sounds like: the default, nothing, or one of a list picked at random each time. The list is never empty. */
+export type SoundChoice = 'default' | 'none' | readonly PlayableSound[];
 
 export const isSystemSound = (value: unknown): value is SystemSound => (SYSTEM_SOUNDS as readonly unknown[]).includes(value);
 
@@ -88,7 +90,20 @@ export const isCustomSound = (value: unknown): value is CustomSound =>
 
 export const isPlayableSound = (value: unknown): value is PlayableSound => isSystemSound(value) || isAlertTone(value) || isCustomSound(value);
 
-export const isNotificationSound = (value: unknown): value is NotificationSound => value === 'default' || value === 'none' || isPlayableSound(value);
+/** A stored choice with anything that cannot be played left out; with nothing left it is the default. A single sound, as once stored, is a list of one. */
+export function soundChoice(value: unknown): SoundChoice {
+  if (value === 'none') return 'none';
+  const sounds = [...new Set([value].flat())].filter(isPlayableSound);
+  return sounds.length > 0 ? sounds : 'default';
+}
+
+/** The sound to play this time: any of the list but the last one played, so a list of two or more never repeats itself. */
+export function pickSound(choice: SoundChoice, last: PlayableSound | null, random: () => number = Math.random): NotificationSound {
+  if (typeof choice === 'string') return choice;
+  const fresh = choice.filter((sound) => sound !== last);
+  const from = fresh.length > 0 ? fresh : choice;
+  return from[Math.floor(random() * from.length)] ?? 'default';
+}
 
 /** What a sound is called in a menu: a custom one goes by its file name, without the extension. */
 export const soundLabel = (sound: PlayableSound): string => (isCustomSound(sound) ? customFile(sound).replace(/\.[^.]+$/, '') : sound);

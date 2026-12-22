@@ -4,7 +4,7 @@ import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import type { SystemSnapshot, UpdateStatus, UsageDay, UsageHour } from '../../../shared/protocol/system';
 import type { TimelineEvent } from '../../../shared/sessions/timeline';
 import { formatBytes, formatDuration, formatKb, formatTokens, newTokens } from '../ui/format';
-import { savePrefs } from '../app/prefs';
+import { normalizePrefs, savePrefs } from '../app/prefs';
 import { createSettingsView, type SettingsView } from './settings-view';
 import { installChrome } from '../../testing/chrome-mock';
 import { isolateDocumentListeners, loadPanelHtml, makeSession, makeSnapshot, makeUsageDay, makeUsageHours, lastToast } from '../../testing/fixtures';
@@ -293,6 +293,7 @@ describe('the cards', () => {
       'Plan usage',
       'Workspaces',
       'Preferences',
+      'Notifications',
       'Keyboard shortcuts',
       'Helper',
       'Data',
@@ -427,8 +428,8 @@ describe('the cards', () => {
       await flush();
       await open();
       const selects = [...card('Preferences').querySelectorAll<HTMLSelectElement>('select')];
-      expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'memory', 'default', 'default']);
-      expect(card('Preferences').querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
+      expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'memory']);
+      expect(card('Notifications').querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
     });
 
     it('shows the shortcuts, and opens Chrome’s shortcuts page to change it', async () => {
@@ -457,8 +458,6 @@ describe('the cards', () => {
         ['System', 'Dark', 'Light'],
         ['Comfortable', 'Compact'],
         ['CPU', 'Memory', '5-hour limit', 'Weekly limit'],
-        expect.arrayContaining(['macOS default', 'None', 'Glass']),
-        expect.arrayContaining(['macOS default', 'None', 'Glass']),
       ]);
     });
 
@@ -472,7 +471,7 @@ describe('the cards', () => {
       density.value = 'compact';
       density.dispatchEvent(new Event('change'));
       await flush();
-      const box = card('Preferences').querySelector<HTMLInputElement>('input[type=checkbox]')!;
+      const box = card('Notifications').querySelector<HTMLInputElement>('input[type=checkbox]')!;
       box.checked = true;
       box.dispatchEvent(new Event('change'));
       await flush();
@@ -480,10 +479,7 @@ describe('the cards', () => {
         theme: 'dark',
         density: 'compact',
         figure: 'cpu',
-        notify: true,
-        notifyGates: false,
-        soundWaiting: 'default',
-        soundFinished: 'default',
+        notices: { ...normalizePrefs(undefined).notices, question: { on: true, sound: 'default' } },
         setupDismissed: false,
         usageRange: '14d',
         dismissedWarnings: [],

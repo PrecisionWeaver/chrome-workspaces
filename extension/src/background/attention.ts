@@ -1,4 +1,6 @@
-import { attentionCounts, attentionEvents, describeWaiting } from '../../../shared/workspaces/attention';
+import { type AttentionEvent, attentionCounts, attentionEvents, describeWaiting } from '../../../shared/workspaces/attention';
+import { type ReviewEvent, reviewEvents, type SeenReviews } from '../../../shared/workspaces/review-events';
+import type { ReviewsState } from '../../../shared/protocol/pull-requests';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
 import type { WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import { showNotification } from '../app/notify';
@@ -16,19 +18,47 @@ export interface AttentionDeps {
 const NEEDS_INPUT = '#f26d6d';
 const FINISHED = '#6fa3ff';
 
-/** The toolbar badge, and the optional notifications for a workspace that starts waiting or finishes. */
+/** A pull request's notification is named by its kind and link, so a click still finds it after the worker has restarted. */
+const PR_NOTICE = /^pr-[a-z]+-(https:\/\/.+)$/;
+
+function describeWorkspace({ kind }: AttentionEvent, name: string, waiting: WaitingOn | undefined): { title: string; message: string } {
+  if (kind === 'finished') return { title: `${name} finished`, message: 'Claude is idle again.' };
+  if (kind === 'reminder') return { title: `${name} is still waiting for you`, message: 'Claude finished a minute ago.' };
+  const { title, message } = describeWaiting(name, waiting);
+  return { title, message };
+}
+
+function describeReview({ kind, item }: ReviewEvent): { title: string; message: string } {
+  const pr = `${item.repo.split('/').at(-1)}#${item.number}`;
+  if (kind === 'checks') return { title: `Checks failed on ${pr}`, message: item.title };
+  if (kind === 'mergeable') return { title: `${pr} can merge`, message: item.title };
+  return { title: `${item.author} wants your review on ${pr}`, message: item.title };
+}
+
+async function openPr(url: string): Promise<void> {
+  const tab = await chrome.tabs.create({ url });
+  await chrome.windows.update(tab.windowId, { focused: true });
+}
+
+/** The toolbar badge, and the optional notifications: for a workspace that starts waiting or finishes, and for pull requests. */
 export function installAttention({ workspaces, open, send }: AttentionDeps) {
   let previous: Record<string, WorkspaceStatus> | null = null;
+  let seen: SeenReviews | null = null;
   const find = (id: string) => workspaces().find((ws) => ws.id === id);
 
   chrome.notifications.onClicked.addListener((notificationId) => {
-    const workspace = find(notificationId.replace(/^ws-/, ''));
     chrome.notifications.clear(notificationId);
+    const url = PR_NOTICE.exec(notificationId)?.[1];
+    if (url) {
+      void openPr(url);
+      return;
+    }
+    const workspace = find(notificationId.replace(/^ws-/, ''));
     if (workspace) open(workspace);
   });
 
   return {
-    /** Shows how many workspaces need the user (red), or when none do, how many finished (blue), and notifies when one starts waiting or finishes, or only when a loop reaches a gate. */
+    /** Shows how many workspaces need the user (red), or when none do, how many finished (blue), and notifies of what changed, for the kinds that are on. */
     async announce(statuses: Record<string, WorkspaceStatus>, wantedBy: Record<string, WaitingOn>): Promise<void> {
       const counts = attentionCounts(
         statuses,
@@ -40,20 +70,26 @@ export function installAttention({ workspaces, open, send }: AttentionDeps) {
       await chrome.action.setBadgeText({ text: count ? String(count) : '' });
       await chrome.action.setBadgeBackgroundColor({ color: counts.needs_input ? NEEDS_INPUT : FINISHED });
       // The first state only sets the baseline, so reopening Chrome with sessions already waiting is quiet.
-      const events = previous ? attentionEvents(previous, statuses) : [];
+      const events = previous ? attentionEvents(previous, statuses, wantedBy) : [];
       previous = statuses;
       if (events.length === 0) return;
-      const prefs = await loadPrefs();
-      if (!prefs.notify && !prefs.notifyGates) return;
+      const { notices } = await loadPrefs();
       for (const event of events) {
         const workspace = find(event.id);
-        const atGate = event.kind === 'needs_input' && wantedBy[event.id]?.type === 'loop_gate';
-        if (!workspace || !(prefs.notify || (prefs.notifyGates && atGate))) continue;
-        const notice =
-          event.kind === 'needs_input'
-            ? { ...describeWaiting(workspace.name, wantedBy[event.id]), sound: prefs.soundWaiting }
-            : { title: `${workspace.name} finished`, message: 'Claude is idle again.', sound: prefs.soundFinished };
-        showNotification(`ws-${event.id}`, notice, send);
+        const { on, sound } = notices[event.kind];
+        if (workspace && on) showNotification(`ws-${event.id}`, { ...describeWorkspace(event, workspace.name, wantedBy[event.id]), sound }, send);
+      }
+    },
+
+    /** Notifies of a review asked of you, and of checks that failed or a merge that opened up on your own pull requests, for the kinds that are on. */
+    async announceReviews(reviews: ReviewsState): Promise<void> {
+      const changed = reviewEvents(seen, reviews);
+      seen = changed.seen;
+      if (changed.events.length === 0) return;
+      const { notices } = await loadPrefs();
+      for (const event of changed.events) {
+        const { on, sound } = notices[event.kind];
+        if (on) showNotification(`pr-${event.kind}-${event.item.url}`, { ...describeReview(event), sound }, send);
       }
     },
 

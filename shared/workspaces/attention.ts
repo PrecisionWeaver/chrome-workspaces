@@ -2,9 +2,19 @@ import type { WaitingOn, WorkspaceStatus } from '../protocol/workspace';
 
 export type AttentionKind = 'needs_input' | 'finished';
 
+/** What about a workspace is worth a notification; `reminder` is Claude's idle nudge, a minute after a turn nobody answered. */
+export type WorkspaceNotice = 'question' | 'permission' | 'gate' | 'finished' | 'reminder';
+
 export interface AttentionEvent {
   id: string;
-  kind: AttentionKind;
+  kind: WorkspaceNotice;
+}
+
+/** What a workspace that just started needing input is told as. A nudge straight after work, its idle never seen, is the turn finishing. */
+function waitingNotice(before: WorkspaceStatus, waiting: WaitingOn | undefined): WorkspaceNotice {
+  if (waiting?.type === 'idle_prompt') return before === 'working' ? 'finished' : 'reminder';
+  if (waiting?.type === 'loop_gate') return 'gate';
+  return waitingKind(waiting);
 }
 
 /** How many workspaces hold for an answer or a permission (red dots), and how many have only finished their turn (blue ones). */
@@ -26,12 +36,16 @@ export function attentionCounts(
  * waiting for input, or that went from working to idle (finished). A workspace seen for the first time
  * is never an event, so opening Chrome with sessions already waiting does not notify.
  */
-export function attentionEvents(previous: Readonly<Record<string, WorkspaceStatus>>, next: Readonly<Record<string, WorkspaceStatus>>): AttentionEvent[] {
+export function attentionEvents(
+  previous: Readonly<Record<string, WorkspaceStatus>>,
+  next: Readonly<Record<string, WorkspaceStatus>>,
+  waiting: Readonly<Record<string, WaitingOn>> = {},
+): AttentionEvent[] {
   const events: AttentionEvent[] = [];
   for (const [id, status] of Object.entries(next)) {
     if (!(id in previous)) continue;
     const before = previous[id];
-    if (status === 'needs_input' && before !== 'needs_input') events.push({ id, kind: 'needs_input' });
+    if (status === 'needs_input' && before !== 'needs_input') events.push({ id, kind: waitingNotice(before, waiting[id]) });
     else if (status === 'idle' && before === 'working') events.push({ id, kind: 'finished' });
   }
   return events;
