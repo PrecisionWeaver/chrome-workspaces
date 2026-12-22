@@ -160,8 +160,10 @@ describe('notificationsCard', () => {
 });
 
 describe('soundsCard', () => {
+  let find: { query: string };
+  beforeEach(() => (find = { query: '' }));
   const mountSounds = (sounds: PlayableSound[] = SOUNDS): HTMLElement => {
-    const card = soundsCard(ctx, handle, sounds);
+    const card = soundsCard(ctx, handle, sounds, find);
     document.body.replaceChildren(card);
     return card;
   };
@@ -172,6 +174,35 @@ describe('soundsCard', () => {
     expect([...card.querySelectorAll('.own-sound-play')].map((play) => play.textContent)).toEqual(['chime', 'horn']);
     card.querySelector<HTMLButtonElement>('[aria-label="Play horn"]')!.click();
     expect(sent).toEqual([{ type: 'playSound', sound: 'custom:horn.wav' }]);
+  });
+
+  it('has a search once the list is long, kept through a redraw and cleared by Escape', () => {
+    expect(at(mountSounds(), 'sound-search')).toBeNull();
+    const many = Array.from({ length: 9 }, (_, n): PlayableSound => `custom:bell ${n}.mp3`).concat('custom:Door horn.wav');
+    let card = mountSounds(many);
+    const box = () => at<HTMLInputElement>(card, 'sound-search');
+    const shown = () =>
+      [...card.querySelectorAll<HTMLElement>('.own-sounds li')].filter((line) => !line.hidden).map((line) => line.querySelector('span')!.textContent);
+    const search = (value: string) => {
+      box().value = value;
+      box().dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    search('horn DOOR');
+    expect(shown()).toEqual(['Door horn']);
+    card = mountSounds(many);
+    expect(box().value).toBe('horn DOOR');
+    expect(shown()).toEqual(['Door horn']);
+    search('quack');
+    expect(card.querySelector<HTMLElement>('.own-sounds')!.hidden).toBe(true);
+    expect([...card.querySelectorAll<HTMLElement>('.settings-note')].filter((note) => !note.hidden).map((note) => note.textContent)).toEqual([
+      'No sounds match.',
+    ]);
+    const left = vi.fn();
+    document.addEventListener('keydown', left, { once: true });
+    box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(left).not.toHaveBeenCalled();
+    document.removeEventListener('keydown', left);
+    expect(shown()).toHaveLength(10);
   });
 
   it('says what it is for while there are none', () => {

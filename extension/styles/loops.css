@@ -155,7 +155,9 @@
   gap: 6px;
 }
 
-.loops-search {
+.loops-search,
+.sound-search,
+#settings-search {
   box-sizing: border-box;
   width: 100%;
   padding: 4px 8px;
@@ -166,7 +168,9 @@
   font-size: 12.5px;
 }
 
-.loops-search:focus {
+.loops-search:focus,
+.sound-search:focus,
+#settings-search:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }

@@ -76,6 +76,27 @@ describe('layoutCards', () => {
     ).toContain('Keyboard shortcuts');
   });
 
+  it('spreads the settings over three columns, with the notifications and their sounds together', () => {
+    const heights: Record<string, number> = {
+      Usage: 616,
+      'Plan usage': 324,
+      Workspaces: 516,
+      Preferences: 170,
+      Notifications: 645,
+      'Your sounds': 318,
+      'Keyboard shortcuts': 304,
+      Helper: 411,
+      Data: 196,
+      Configuration: 521,
+    };
+    const { columns } = layoutCards(Object.keys(heights).map(card), 3, (c) => heights[c.dataset.key!]);
+    const totals = columns.map((c) => c.reduce((sum, n) => sum + heights[n.dataset.key!], 0));
+    expect(Math.max(...totals) - Math.min(...totals)).toBeLessThan(200);
+    const sounds = columns.map(keys).find((c) => c.includes('Your sounds'))!;
+    expect(sounds[sounds.indexOf('Notifications') + 1]).toBe('Your sounds');
+    expect(sounds).not.toContain('Preferences');
+  });
+
   it('copes with cards being absent', () => {
     const { top, columns } = layoutCards(['Plan usage', 'Preferences'].map(card), 3);
     expect(top).toEqual([]);

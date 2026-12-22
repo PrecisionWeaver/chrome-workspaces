@@ -22,6 +22,20 @@
   overflow-y: auto;
 }
 
+/* Stays in reach over a long page of cards; the gap under it is its own, so no card shows through between the two. */
+#settings-find {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-bottom: var(--gap);
+  background: var(--bg);
+}
+
+#settings-search {
+  display: block;
+  max-width: 420px;
+}
+
 #settings-cards {
   display: flex;
   flex-wrap: wrap;
@@ -348,6 +362,10 @@
   background: var(--bg);
 }
 
+.sound-search {
+  margin-bottom: 8px;
+}
+
 .own-sounds li {
   display: flex;
   align-items: center;
@@ -355,7 +373,7 @@
   padding: 3px 4px 3px 0;
 }
 
-.own-sounds li + li {
+.own-sounds li:not([hidden]) ~ li {
   border-top: 1px solid var(--border);
 }
 

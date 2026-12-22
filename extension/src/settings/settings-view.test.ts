@@ -195,7 +195,7 @@ describe('opening, closing and polling', () => {
   it('shows a loading note, asks the helper straight away, and tells the panel', () => {
     view.show();
     expect($('settings').hidden).toBe(false);
-    expect($('settings-body').textContent).toBe('Loading…');
+    expect($('settings-cards').textContent).toBe('Loading…');
     expect(sent).toEqual([{ type: 'system' }]);
     expect(view.isOpen).toBe(true);
     expect(toggled).toBe(1);
@@ -255,7 +255,7 @@ describe('opening, closing and polling', () => {
   it('says why the system could not be read, until a snapshot arrives', () => {
     view.show();
     view.setSystem({ type: 'system', snapshot: null, error: 'helper is busy' });
-    expect($('settings-body').textContent).toBe('Could not read the system: helper is busy');
+    expect($('settings-cards').textContent).toBe('Could not read the system: helper is busy');
     expect($('settings-updated').textContent).toBe('');
   });
 
@@ -293,8 +293,8 @@ describe('the cards', () => {
       'Plan usage',
       'Workspaces',
       'Preferences',
-      'Notifications',
       'Keyboard shortcuts',
+      'Notifications',
       'Helper',
       'Data',
       'Configuration',
@@ -1349,6 +1349,49 @@ describe('the cards', () => {
       await open(incomplete());
       expect(card('Getting started')).toBeUndefined();
     });
+  });
+});
+
+describe('searching', () => {
+  const search = () => $<HTMLInputElement>('settings-search');
+  const type = (value: string) => {
+    search().value = value;
+    search().dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const press = (key: string, init: KeyboardEventInit = {}, on: EventTarget = search()) =>
+    on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+
+  it('leaves only the cards that match, through a refresh too, and says when none do', async () => {
+    await open();
+    type('density');
+    expect(cards().map((node) => node.dataset.key)).toEqual(['Preferences']);
+    view.setSystem({ type: 'system', snapshot: makeSnapshot(), error: null });
+    expect(cards().map((node) => node.dataset.key)).toEqual(['Preferences']);
+    type('nothing like it');
+    expect($('settings-cards').textContent).toBe('No settings match.');
+  });
+
+  it('clears on Escape first and leaves on the next, and starts empty when opened again', async () => {
+    await open();
+    type('density');
+    press('Escape');
+    expect(view.isOpen).toBe(true);
+    expect(search().value).toBe('');
+    expect(cards().length).toBeGreaterThan(1);
+    type('density');
+    view.close();
+    await open();
+    expect(search().value).toBe('');
+    press('Escape');
+    expect(view.isOpen).toBe(false);
+  });
+
+  it('is where the find shortcut goes while Settings is open', async () => {
+    press('f', { metaKey: true }, document);
+    expect(document.activeElement).not.toBe(search());
+    await open();
+    press('f', { metaKey: true }, document);
+    expect(document.activeElement).toBe(search());
   });
 });
 

@@ -239,8 +239,8 @@ body.collapsed:not(.peek) #new .label {
   margin: 0;
   padding: 0 6px;
   flex: 1;
-  /* A few rows always show, however many sections are open below. */
-  min-height: 96px;
+  /* A few rows always show, however many sections are open below, unless the panel is too short for them and the figures at its foot. */
+  min-height: clamp(0px, 100vh - 400px, 96px);
   overflow-y: auto;
 }
 
@@ -783,22 +783,24 @@ body.collapsed:not(.peek) #new .label {
 
 /*
  * CPU, memory and the plan's limits, from whichever was clicked to the front, named and set apart by a line at the foot of the list, whatever order its sections
- * are in and below the rail's buttons. Spread over its width, each column as wide as the rail, so collapsing the list leaves
- * the first, the only one the rail shows, where it was.
+ * are in and below the rail's buttons. Spread over its width, each growing with it from
+ * the width of the rail, which shows the first alone, to a size that still reads as a footer.
  */
 #list-usage {
+  /* One figure's width, which everything in it is sized from. */
+  --figure: 48px;
   order: 2;
   flex: none;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 36px;
+  min-height: calc(var(--figure) * 0.75);
   padding: var(--header-pad-y) 0;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: calc(var(--figure) * 0.198);
   font-weight: 500;
-  line-height: 11px;
+  line-height: 1.16;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -806,6 +808,8 @@ body.collapsed:not(.peek) #new .label {
 /* Room at the sides of the open list. Not of the rail, wide or narrow, whose one figure is centred in it and stays put. */
 @container list (min-width: 180px) {
   body:not(.collapsed) #list-usage {
+    /* A share of the open list's width: no smaller than the rail's, and no bigger than reads at a glance. */
+    --figure: clamp(48px, 30px + 9cqi, 66px);
     padding-inline: 8px;
   }
 }
@@ -821,7 +825,7 @@ body.collapsed:not(.peek) #list-usage > :not(:first-child) {
   padding: 0;
   background: none;
   border: 0;
-  flex: 0 1 48px;
+  flex: 0 1 var(--figure);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -839,9 +843,9 @@ body.collapsed #list-usage > * {
 #list-usage > ::before {
   content: attr(data-label);
   color: var(--faint);
-  font-size: 8px;
+  font-size: calc(var(--figure) * 0.167);
   font-weight: 400;
-  line-height: 10px;
+  line-height: 1.25;
 }
 
 /* Round the label and the figure of each of the plan's limits. */
@@ -849,8 +853,8 @@ body.collapsed #list-usage > * {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 36px;
-  height: 36px;
+  width: calc(var(--figure) * 0.75);
+  height: calc(var(--figure) * 0.75);
   transform: translate(-50%, -50%);
 }
 
@@ -881,9 +885,9 @@ body.collapsed #list-usage > * {
 
 /* Under the CPU and the memory: how each has moved. In the flow, so the three together are centred against the rings. */
 .trend {
-  width: 28px;
-  height: 8px;
-  margin-top: 1px;
+  width: calc(var(--figure) * 0.583);
+  height: calc(var(--figure) * 0.167);
+  margin-top: calc(var(--figure) * 0.02);
 }
 
 .trend-line {
