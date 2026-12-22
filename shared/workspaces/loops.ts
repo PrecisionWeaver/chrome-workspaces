@@ -188,7 +188,17 @@ export interface LoopRun {
   limited?: true;
   /** Claude was started again before it finished the step in hand, which is handed over again when the run goes on. */
   cutOff?: true;
+  /** How many times the step in hand was sent again after a passing error. */
+  errorRetries?: number;
+  /** When it goes again (ISO 8601), while the run waits out a passing error; kept until claude takes the step, so past `sentAt` it has yet to go. */
+  retryAt?: string;
 }
+
+/** How long to wait before each time a step is sent again after a passing error; after the last, the run waits for the person. */
+export const ERROR_RETRY_MS: readonly number[] = [60_000, 5 * 60_000, 15 * 60_000];
+
+/** Whether an error can clear by itself: a server's, a lost connection's, or a Mac's going to sleep. A limit, a sign-in or a bad request does not. */
+export const isPassingError = (error: string | null | undefined): boolean => error === 'server_error';
 
 /** Fills a standalone `LAST-RUN` with when the loop last started (ISO 8601), so a step can ask only about what is new since. */
 export function fillLastRun(text: string, lastRun: string | null): string {
@@ -231,7 +241,9 @@ export function isLoopRun(value: unknown): value is LoopRun {
     (run.round === undefined || (Number.isInteger(run.round) && (run.round as number) >= 1)) &&
     (run.sentPrompt === undefined || typeof run.sentPrompt === 'string') &&
     (run.limited === undefined || run.limited === true) &&
-    (run.cutOff === undefined || run.cutOff === true)
+    (run.cutOff === undefined || run.cutOff === true) &&
+    (run.errorRetries === undefined || (Number.isInteger(run.errorRetries) && (run.errorRetries as number) >= 1)) &&
+    (run.retryAt === undefined || (typeof run.retryAt === 'string' && !Number.isNaN(Date.parse(run.retryAt))))
   );
 }
 
@@ -271,7 +283,7 @@ export function nextAction(run: LoopRun, idle: boolean, prompts: readonly string
 
 /** The run once its next step has been handed to the terminal; that step's rounds start afresh. */
 export function delivered(run: LoopRun, now: string): LoopRun {
-  const { round: _round, sentPrompt: _sent, limited: _limited, ...rest } = run;
+  const { round: _round, sentPrompt: _sent, limited: _limited, errorRetries: _errors, retryAt: _at, ...rest } = run;
   return { ...rest, sent: run.sent + 1, state: run.steps[run.sent].gate ? 'gate' : 'running', sentAt: now };
 }
 
@@ -283,7 +295,7 @@ export function wantsCheck(run: LoopRun): boolean {
 /** The run once its step's check has passed: ready for the next step, or null when that was the last. */
 export function passed(run: LoopRun, now: string): LoopRun | null {
   if (run.sent >= run.steps.length) return null;
-  const { round: _round, sentPrompt: _sent, limited: _limited, ...rest } = run;
+  const { round: _round, sentPrompt: _sent, limited: _limited, errorRetries: _errors, retryAt: _at, ...rest } = run;
   return { ...rest, state: 'ready', sentAt: now };
 }
 
@@ -295,8 +307,10 @@ export function retried(run: LoopRun, failure: string, now: string): LoopRun {
   const step = run.steps[run.sent - 1];
   const round = (run.round ?? 1) + 1;
   const last = round >= (step.rounds ?? DEFAULT_ROUNDS);
+  // The round before was answered, so an error in this one starts its count afresh.
+  const { errorRetries: _errors, retryAt: _at, ...rest } = run;
   return {
-    ...run,
+    ...rest,
     state: last ? 'gate' : 'running',
     round,
     sentPrompt: `${step.prompt}\n\nThe check did not pass. ${failure}`,
@@ -313,6 +327,18 @@ export function carriedOn(run: LoopRun, now: string): LoopRun {
   const text = run.sentPrompt ?? run.steps[run.sent - 1].prompt;
   // Cut off twice, it still says so once.
   return { ...rest, state: 'running', sentPrompt: text.endsWith(CARRY_ON) ? text : text + CARRY_ON, sentAt: now };
+}
+
+/** The run once it has stopped waiting out an error: claude took the step again, the person took over, or no try is left. */
+export function noLongerWaiting(run: LoopRun): LoopRun {
+  const { retryAt: _at, ...rest } = run;
+  return rest;
+}
+
+/** The run waiting to send its step again after a passing error; null once it has used every try. */
+export function retryLater(run: LoopRun, now: number): LoopRun | null {
+  const wait = ERROR_RETRY_MS[run.errorRetries ?? 0];
+  return wait === undefined ? null : { ...run, errorRetries: (run.errorRetries ?? 0) + 1, retryAt: new Date(now + wait).toISOString() };
 }
 
 /** What a run that waits on the person is waiting for, in a sentence; null for one that is not waiting on them. */
@@ -343,6 +369,8 @@ export function describeRun(run: LoopRun): string {
     case 'ready':
       return `Step ${run.sent + 1} of ${total} goes when Claude is idle`;
     case 'running':
+      if (run.retryAt && run.retryAt > run.sentAt)
+        return `Step ${run.sent} of ${total} hit an error: goes again at ${new Date(run.retryAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
       return `Step ${run.sent} of ${total} is with Claude${run.round ? `, round ${run.round} of ${run.steps[run.sent - 1].rounds ?? DEFAULT_ROUNDS}` : ''}`;
     case 'gate':
       return run.limited

@@ -291,6 +291,9 @@ describe('describing a loop and a run', () => {
     expect(stepPlaces({ ...base, sent: 2, state: 'running' })).toEqual(['done', 'current', 'pending']);
     expect(describeRun({ ...base, sent: 3, state: 'gate' })).toBe('Step 3 of 3 is yours to send: press Enter');
     expect(describeRun({ ...base, sent: 1, state: 'paused' })).toBe('Paused after step 1 of 3: you sent a message of your own');
+    const again = { ...base, sent: 1, state: 'running', sentAt: '2026-01-01T00:00:00.000Z' } as const;
+    expect(describeRun({ ...again, retryAt: '2026-01-01T00:01:00.000Z' })).toMatch(/^Step 1 of 3 hit an error: goes again at \d/);
+    expect(describeRun({ ...again, sentAt: '2026-01-01T00:01:01.000Z', retryAt: '2026-01-01T00:01:00.000Z' })).toBe('Step 1 of 3 is with Claude');
     expect(describeRun({ ...base, sent: 1, state: 'paused', cutOff: true })).toBe('Paused at step 1 of 3: Claude did not finish it');
     expect(stepPlaces({ ...base, sent: 1, state: 'paused' })).toEqual(['done', 'pending', 'pending']);
   });

@@ -117,6 +117,7 @@ const loops = new LoopEngine({
   workspace: (id) => store.get(id),
   status: (id) => runStatus.hookStatus(id),
   activity: activityOf,
+  error: (id) => sessionState.get(id)?.error ?? null,
   claudeStartedAt: (id) => sessionState.get(id)?.startedAt ?? null,
   stoppedByHand: (id, since) => interruptedSince(sessionState.get(id)?.transcriptPath ?? null, since),
   terminal: (id) => sessions.get(id),
@@ -334,11 +335,11 @@ reviews.start(config.reviewPollMinutes * 60_000);
 const stopWatching = watchSessionStatus(SESSIONS_DIR, () => {
   const previous = sessionState;
   sessionState = readSessions();
+  // A turn ending is what moves a loop on. Before the state goes out, so an error a loop will wait out is not told as one for the person.
+  loops.check();
   // Every tool call touches the folder, but `state` only carries each status and what it waits on.
   if (!sameStatuses(previous, sessionState)) control.broadcastState();
   control.pushActivity();
-  // A turn ending is what moves a loop on.
-  loops.check();
   for (const [id, { browserAt }] of sessionState) {
     if (browserAt !== null && browserAt !== previous.get(id)?.browserAt) control.send({ type: 'browser', id, at: browserAt });
   }

@@ -1,3 +1,4 @@
+import { API_ERROR } from '../../../shared/protocol/session-file';
 import type { WaitingOn, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import { describeRunWait, type LoopRun } from '../../../shared/workspaces/loops';
 import type { WorkspaceSession } from '../claude/session-status';
@@ -23,7 +24,7 @@ export interface RunStatus {
   hookStatus(id: string): WorkspaceStatus;
   /** What an idle workspace's loop waits on the person for: a gate to send, or a paused run to resume. */
   loopWait(id: string): WaitingOn | null;
-  /** Each workspace's status, a loop waiting on the person reading as needing input. */
+  /** Each workspace's status, a loop waiting on the person reading as needing input, and one waiting out an error as working. */
   statuses(): Record<string, WorkspaceStatus>;
   /** What each workspace waiting on the person waits for: claude's own question first, else its loop. */
   waiting(): Record<string, WaitingOn>;
@@ -38,6 +39,9 @@ export function createRunStatus({ session, run, workspaceIds, now = Date.now }: 
   const restarting = new Map<string, string | null>();
   // Workspaces whose claude is starting again on the same conversation, with when it had last started.
   const resuming = new Map<string, { startedAt: string | null; until: number }>();
+
+  /** Whether the workspace's loop is waiting out a passing error, which asks nothing of the person yet. */
+  const waitingOutError = (id: string): boolean => session(id)?.waiting?.type === API_ERROR && run(id)?.retryAt !== undefined;
 
   function loopWait(id: string): WaitingOn | null {
     const current = session(id)?.status === 'idle' ? run(id) : undefined;
@@ -72,11 +76,12 @@ export function createRunStatus({ session, run, workspaceIds, now = Date.now }: 
       return current?.status ?? null;
     },
     loopWait,
-    statuses: () => Object.fromEntries(workspaceIds().map((id) => [id, loopWait(id) ? 'needs_input' : (session(id)?.status ?? null)])),
+    statuses: () =>
+      Object.fromEntries(workspaceIds().map((id) => [id, waitingOutError(id) ? 'working' : loopWait(id) ? 'needs_input' : (session(id)?.status ?? null)])),
     waiting: () =>
       Object.fromEntries(
         workspaceIds().flatMap((id) => {
-          const on = session(id)?.waiting ?? loopWait(id);
+          const on = waitingOutError(id) ? null : (session(id)?.waiting ?? loopWait(id));
           return on ? [[id, on]] : [];
         }),
       ),

@@ -12,6 +12,8 @@ export interface WorkspaceSession {
   status: WorkspaceStatus;
   /** What claude waits on while `status` is `needs_input`. */
   waiting: WaitingOn | null;
+  /** The kind of API error that ended claude's turn (`server_error`, ...), until it goes on. */
+  error: string | null;
   claudeSessionId: string;
   /** When claude last started in it (ISO 8601). */
   startedAt: string | null;
@@ -183,6 +185,7 @@ export function readSessionStatus(dir: string, workspaceCwds: ReadonlyMap<string
         status === 'needs_input' && waiting && typeof waiting.type === 'string' && typeof waiting.message === 'string'
           ? { type: waiting.type, message: waiting.message }
           : null,
+      error: status === 'needs_input' ? (session.error ?? null) : null,
       claudeSessionId: session.session_id!,
       startedAt: session.started_at ?? null,
       browserAt: Number.isNaN(browserAt) ? null : browserAt,

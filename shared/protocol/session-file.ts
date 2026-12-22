@@ -43,6 +43,8 @@ export interface SessionFile {
   status?: HookStatus;
   /** Set while `status` is `needs_input`: what the Notification said claude waits on, or the error that ended its turn. */
   waiting?: WaitingOn;
+  /** The kind of error that ended the turn (`server_error`, `rate_limit`, ...), while `waiting` is for one. */
+  error?: string;
   /** The subagent that raised the notification `waiting` came from; its next tool call means the prompt was answered. */
   waiting_agent_id?: string;
   status_since?: string;

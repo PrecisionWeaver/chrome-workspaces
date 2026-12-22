@@ -75,6 +75,7 @@ describe('readSessionStatus', () => {
     expect(readSessionStatus(dir).get('ws-1')).toEqual({
       status: 'needs_input',
       waiting: null,
+      error: null,
       claudeSessionId: ID_NEW,
       startedAt: '2026-01-02T00:00:00Z',
       browserAt: null,
@@ -88,6 +89,7 @@ describe('readSessionStatus', () => {
     expect(readSessionStatus(dir).get('ws-1')).toEqual({
       status: null,
       waiting: null,
+      error: null,
       claudeSessionId: ID_OLD,
       startedAt: '2026-01-01T00:00:00Z',
       browserAt: null,
@@ -399,6 +401,7 @@ describe('sameStatuses', () => {
   const session = (over: Partial<WorkspaceSession> = {}): WorkspaceSession => ({
     status: 'working',
     waiting: null,
+    error: null,
     claudeSessionId: ID_OLD,
     startedAt: null,
     browserAt: null,

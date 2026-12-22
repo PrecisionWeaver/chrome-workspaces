@@ -7,14 +7,17 @@ import {
   delivered,
   findLoop,
   isLoopRun,
+  isPassingError,
   lastTurnUnfinished,
   type Loop,
   type LoopAction,
   type LoopRun,
   newRun,
+  noLongerWaiting,
   nextAction,
   passed,
   retried,
+  retryLater,
   type StepCheck,
   turnPrompts,
   wantsCheck,
@@ -58,6 +61,8 @@ export interface LoopEngineOptions {
   status: (id: string) => WorkspaceStatus;
   /** The recent turns of the workspace's claude; null when it has no session. */
   activity: (id: string) => ActivityItem[] | null;
+  /** The kind of API error that ended claude's turn there, until it goes on; null without one. */
+  error?: (id: string) => string | null;
   /** When the workspace's claude last started (ISO 8601): what was pasted before it, and not sent, is gone. */
   claudeStartedAt?: (id: string) => string | null;
   /** Whether the person stopped claude themselves (Esc) after `since` (ISO 8601), with nothing done since. */
@@ -215,6 +220,7 @@ export class LoopEngine implements LoopService {
     }
     if (this.options.status(id) !== 'idle') {
       this.unsettle(id);
+      this.waitOutError(id, run);
       return;
     }
     const now = this.now();
@@ -271,7 +277,7 @@ export class LoopEngine implements LoopService {
 
   private pause(id: string, run: LoopRun): void {
     this.log(`${run.loop} paused in ${id}: a message that is not the loop's was sent`);
-    this.set(id, { ...run, state: 'paused' });
+    this.set(id, { ...noLongerWaiting(run), state: 'paused' });
   }
 
   private deliver(id: string, run: LoopRun): void {
@@ -286,6 +292,40 @@ export class LoopEngine implements LoopService {
     // The next step waits for claude to be idle afresh.
     this.unsettle(id);
     this.set(id, delivered(run, at));
+  }
+
+  /** Sends a step that a passing error ended again after a while, a few times over; then the error is left for the person. */
+  private waitOutError(id: string, run: LoopRun): void {
+    // Only an error of the claude that is up now: one from before a restart would have the step typed into a claude still starting.
+    const error = this.options.status(id) === 'needs_input' ? (this.options.error?.(id) ?? null) : null;
+    if (run.state !== 'running' || !isPassingError(error)) {
+      if (run.retryAt) this.set(id, noLongerWaiting(run));
+      return;
+    }
+    const sent = turnPrompts(this.options.activity(id) ?? [], run.sentAt);
+    // The step has just gone again, and claude has yet to take it.
+    if (run.retryAt && run.retryAt <= run.sentAt && sent.length === 0) return;
+    if (this.nextFor(id, run) === 'pause') {
+      this.pause(id, run);
+      return;
+    }
+    const now = this.now();
+    if (run.retryAt && run.retryAt > run.sentAt) {
+      const left = Date.parse(run.retryAt) - now;
+      if (left > 0) this.lookIn(id, left);
+      else this.carryOn(id, run);
+      return;
+    }
+    const next = retryLater(run, now);
+    if (!next) {
+      // Every try is used: the error is the person's now.
+      if (run.retryAt) this.set(id, noLongerWaiting(run));
+      return;
+    }
+    const at = Date.parse(next.retryAt as string);
+    this.log(`${run.loop} step ${run.sent} of ${run.steps.length} hit an error in ${id}; it goes again at ${new Date(at).toLocaleTimeString()}`);
+    this.lookIn(id, at - now);
+    this.set(id, next);
   }
 
   /** Hands over the step claude was cut off in again. */
