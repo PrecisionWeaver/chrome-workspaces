@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installChrome } from '../../testing/chrome-mock';
 import { loadPanelHtml } from '../../testing/fixtures';
 import { collapsible } from '../ui/collapsible';
-import { installRailPeek, PEEK_CLOSE_MS, PEEK_OPEN_MS } from './rail-peek';
+import { installRailPeek, PEEK_CLOSE_MS, PEEK_OPEN_MS, PEEK_SLIDE_MS } from './rail-peek';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
-const state = () => ['collapsed', 'peek'].filter((name) => document.body.classList.contains(name)).join(' ');
+const state = () => ['collapsed', 'peek', 'peek-closing'].filter((name) => document.body.classList.contains(name)).join(' ');
 const enter = (pointerType = 'mouse') => $('list').dispatchEvent(new PointerEvent('pointerenter', { pointerType }));
 const leave = () => $('list').dispatchEvent(new PointerEvent('pointerleave'));
 
@@ -40,7 +40,19 @@ describe('the collapsed rail under the pointer', () => {
     leave();
     expect(state()).toBe('collapsed peek');
     vi.advanceTimersByTime(PEEK_CLOSE_MS);
+    expect(state()).toBe('collapsed peek peek-closing');
+    vi.advanceTimersByTime(PEEK_SLIDE_MS);
     expect(state()).toBe('collapsed');
+  });
+
+  it('turns round when the pointer comes back while it slides shut', () => {
+    peek();
+    leave();
+    vi.advanceTimersByTime(PEEK_CLOSE_MS + PEEK_SLIDE_MS / 2);
+    enter();
+    expect(state()).toBe('collapsed peek');
+    vi.advanceTimersByTime(PEEK_CLOSE_MS + PEEK_OPEN_MS);
+    expect(state()).toBe('collapsed peek');
   });
 
   it('stays narrow when the pointer only crosses it, or for a touch', () => {
@@ -74,7 +86,7 @@ describe('the collapsed rail under the pointer', () => {
     vi.advanceTimersByTime(PEEK_CLOSE_MS * 3);
     expect(state()).toBe('collapsed peek');
     rename.blur();
-    vi.advanceTimersByTime(PEEK_CLOSE_MS);
+    vi.advanceTimersByTime(PEEK_CLOSE_MS + PEEK_SLIDE_MS);
     expect(state()).toBe('collapsed');
   });
 

@@ -2,11 +2,14 @@
 export const PEEK_OPEN_MS = 200;
 /** How long after the pointer leaves it narrows again, so slipping off its edge is forgiven. */
 export const PEEK_CLOSE_MS = 250;
+/** How long it takes to slide shut; the transition on `body.peek #list` takes as long. */
+export const PEEK_SLIDE_MS = 160;
 
 /**
  * Widens the collapsed rail while the pointer is on it, as Chrome does its collapsed vertical tabs: `body` gets the class
  * `peek` beside `collapsed`, and the styles add each icon's name to its right, over the terminal, which keeps its size.
- * `toggle` still opens the list for good.
+ * It slides shut with `peek-closing` added, still wide underneath, so a pointer that comes back meanwhile turns it round
+ * where it is. `toggle` still opens the list for good.
  */
 export function installRailPeek(list: HTMLElement, toggle: HTMLElement): void {
   const { classList } = document.body;
@@ -21,13 +24,19 @@ export function installRailPeek(list: HTMLElement, toggle: HTMLElement): void {
     const focused = document.activeElement;
     return document.querySelector('.ctx-menu') !== null || (list.contains(focused) && focused!.matches('input, textarea, select'));
   };
+  const end = (): void => classList.remove('peek', 'peek-closing');
+  const slideShut = (): void => {
+    classList.add('peek-closing');
+    timer = setTimeout(end, PEEK_SLIDE_MS);
+  };
   const closeSoon = (): void => {
     stop();
-    timer = setTimeout(() => (inUse() ? closeSoon() : classList.remove('peek')), PEEK_CLOSE_MS);
+    timer = setTimeout(() => (inUse() ? closeSoon() : slideShut()), PEEK_CLOSE_MS);
   };
 
   list.addEventListener('pointerenter', (event) => {
     stop();
+    classList.remove('peek-closing');
     if (event.pointerType === 'touch') return;
     timer = setTimeout(() => classList.toggle('peek', classList.contains('collapsed')), PEEK_OPEN_MS);
   });
@@ -35,6 +44,6 @@ export function installRailPeek(list: HTMLElement, toggle: HTMLElement): void {
   // Opened for good, or just collapsed: either way it is not widened until the pointer comes back.
   toggle.addEventListener('click', () => {
     stop();
-    classList.remove('peek');
+    end();
   });
 }

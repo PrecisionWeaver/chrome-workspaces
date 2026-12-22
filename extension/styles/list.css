@@ -836,6 +836,8 @@ body.collapsed:not(.peek) #new .label {
 
 body.collapsed #list {
   width: 48px;
+  /* Nothing to cut at this width; it is where the slide to and from the widened rail starts and ends. */
+  clip-path: inset(0 calc(100% - 49px) 0 0);
 }
 
 body.collapsed #list-title,
@@ -960,7 +962,13 @@ body.peek #list {
   z-index: 10;
   width: max(180px, var(--list-width, 200px));
   box-shadow: 4px 0 16px var(--shadow);
-  animation: peek 0.12s ease-out;
+  /* Uncovered from the rail outwards and covered again on the way back, always at its full width, so no name rewraps; the negative inset leaves room for the shadow. */
+  clip-path: inset(0 -24px 0 0);
+  transition: clip-path 0.16s ease-out;
+}
+
+body.peek-closing #list {
+  clip-path: inset(0 calc(100% - 49px) 0 0);
 }
 
 /* The rail's width and its border. */
@@ -1043,22 +1051,6 @@ body.peek #list-usage span:first-child {
 
 body.peek #list-usage span:first-child::after {
   content: ' memory';
-}
-
-/* Uncovered from the rail outwards at its full width, so nothing in it rewraps on the way; the negative inset leaves room for the shadow. */
-@keyframes peek {
-  from {
-    clip-path: inset(0 calc(100% - 49px) 0 0);
-  }
-  to {
-    clip-path: inset(0 -24px 0 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body.peek #list {
-    animation: none;
-  }
 }
 
 /* List resizing */
