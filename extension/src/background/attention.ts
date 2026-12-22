@@ -1,4 +1,4 @@
-import { attentionEvents, describeWaiting, needsInputCount } from '../../../shared/workspaces/attention';
+import { attentionCounts, attentionEvents, describeWaiting } from '../../../shared/workspaces/attention';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
 import type { WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import { showNotification } from '../app/notify';
@@ -12,6 +12,10 @@ export interface AttentionDeps {
   send(message: ControlToHelper): boolean;
 }
 
+/** The badge's colors, those of the panel's dots in the dark palette. */
+const NEEDS_INPUT = '#f26d6d';
+const FINISHED = '#6fa3ff';
+
 /** The toolbar badge, and the optional notifications for a workspace that starts waiting or finishes. */
 export function installAttention({ workspaces, open, send }: AttentionDeps) {
   let previous: Record<string, WorkspaceStatus> | null = null;
@@ -24,14 +28,17 @@ export function installAttention({ workspaces, open, send }: AttentionDeps) {
   });
 
   return {
-    /** Shows how many workspaces wait on the user, and notifies when one starts waiting or finishes, or only when a loop reaches a gate. */
+    /** Shows how many workspaces need the user (red), or when none do, how many finished (blue), and notifies when one starts waiting or finishes, or only when a loop reaches a gate. */
     async announce(statuses: Record<string, WorkspaceStatus>, wantedBy: Record<string, WaitingOn>): Promise<void> {
-      const waiting = needsInputCount(
+      const counts = attentionCounts(
         statuses,
+        wantedBy,
         workspaces().map((ws) => ws.id),
       );
-      await chrome.action.setBadgeText({ text: waiting ? String(waiting) : '' });
-      await chrome.action.setBadgeBackgroundColor({ color: '#f26d6d' });
+      // The icon has room for one count, so what Claude is held on comes first.
+      const count = counts.needs_input || counts.finished;
+      await chrome.action.setBadgeText({ text: count ? String(count) : '' });
+      await chrome.action.setBadgeBackgroundColor({ color: counts.needs_input ? NEEDS_INPUT : FINISHED });
       // The first state only sets the baseline, so reopening Chrome with sessions already waiting is quiet.
       const events = previous ? attentionEvents(previous, statuses) : [];
       previous = statuses;

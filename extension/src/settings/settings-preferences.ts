@@ -186,7 +186,7 @@ export function preferencesCard(ctx: SettingsContext, prefs: PrefsHandle, sounds
       'Desktop notifications',
       prefs.get().notify,
       (notify) => prefs.set({ notify }),
-      'When a workspace starts waiting for input or finishes. The toolbar icon always shows how many are waiting.',
+      'When a workspace starts waiting for input or finishes. The toolbar icon always counts those that need you, or those that finished when none do.',
     ),
     checkbox(
       'Notify at loop gates',

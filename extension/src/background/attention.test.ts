@@ -29,6 +29,18 @@ describe('the badge', () => {
     await attention.announce({ 'ws-a': 'working', 'ws-b': 'idle' }, {});
     expect(fake.mock.action.setBadgeText).toHaveBeenLastCalledWith({ text: '' });
   });
+
+  it('counts those that need you in red, and those that finished in blue once none do', async () => {
+    const idle = { type: 'idle_prompt', message: 'Claude is waiting for your input' };
+    list.push(makeWorkspace({ id: 'ws-c', name: 'acme/web' }));
+    const statuses = { 'ws-a': 'needs_input', 'ws-b': 'needs_input', 'ws-c': 'needs_input' } as const;
+    await attention.announce(statuses, { 'ws-b': idle, 'ws-c': idle });
+    expect(fake.mock.action.setBadgeText).toHaveBeenLastCalledWith({ text: '1' });
+    expect(fake.mock.action.setBadgeBackgroundColor).toHaveBeenLastCalledWith({ color: '#f26d6d' });
+    await attention.announce({ ...statuses, 'ws-a': 'working' }, { 'ws-b': idle, 'ws-c': idle });
+    expect(fake.mock.action.setBadgeText).toHaveBeenLastCalledWith({ text: '2' });
+    expect(fake.mock.action.setBadgeBackgroundColor).toHaveBeenLastCalledWith({ color: '#6fa3ff' });
+  });
 });
 
 describe('notifications', () => {

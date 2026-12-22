@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { attentionEvents, describeWaiting, needsInputCount, shownStatus, shownStatuses, statusLabel } from './attention';
+import { attentionCounts, attentionEvents, describeWaiting, shownStatus, shownStatuses, statusLabel } from './attention';
 
-describe('needsInputCount', () => {
-  it('counts only the workspaces asked about that are waiting', () => {
-    const statuses = { a: 'needs_input', b: 'working', c: 'needs_input', gone: 'needs_input' } as const;
-    expect(needsInputCount(statuses, ['a', 'b', 'c'])).toBe(2);
-    expect(needsInputCount({}, ['a'])).toBe(0);
+describe('attentionCounts', () => {
+  it('counts only the workspaces asked about, those that need you apart from those that finished', () => {
+    const statuses = { a: 'needs_input', b: 'working', c: 'needs_input', d: 'needs_input', gone: 'needs_input' } as const;
+    const waiting = { c: { type: 'idle_prompt', message: '' }, d: { type: 'loop_gate', message: '' } };
+    expect(attentionCounts(statuses, waiting, ['a', 'b', 'c', 'd'])).toEqual({ needs_input: 2, finished: 1 });
+    expect(attentionCounts({}, {}, ['a'])).toEqual({ needs_input: 0, finished: 0 });
   });
 });
 

@@ -7,12 +7,19 @@ export interface AttentionEvent {
   kind: AttentionKind;
 }
 
-/** Workspaces whose claude is waiting on the user. */
-export const needsInputCount = (statuses: Readonly<Record<string, WorkspaceStatus>>, ids: Iterable<string>): number => {
-  let count = 0;
-  for (const id of ids) if (statuses[id] === 'needs_input') count++;
-  return count;
-};
+/** How many workspaces hold for an answer or a permission (red dots), and how many have only finished their turn (blue ones). */
+export function attentionCounts(
+  statuses: Readonly<Record<string, WorkspaceStatus>>,
+  waiting: Readonly<Record<string, WaitingOn>>,
+  ids: Iterable<string>,
+): Record<AttentionKind, number> {
+  const counts = { needs_input: 0, finished: 0 };
+  for (const id of ids) {
+    const shown = shownStatus(statuses[id], waiting[id]);
+    if (shown === 'needs_input' || shown === 'finished') counts[shown]++;
+  }
+  return counts;
+}
 
 /**
  * What changed between two status snapshots that is worth telling the user: a workspace that started

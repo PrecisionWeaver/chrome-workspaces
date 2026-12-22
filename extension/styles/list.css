@@ -81,12 +81,13 @@
 
 #list-title {
   display: flex;
+  gap: 4px;
   min-width: max-content;
   margin-left: 4px;
 }
 
-/* The waiting count, tinted like the review requests' badges. */
-#list-title .waiting {
+/* How many need you and how many finished, in the colors of their dots, tinted like the review requests' badges. */
+#list-title .notice {
   padding: 1px 6px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--needs-input) 16%, transparent);
@@ -98,8 +99,27 @@
   white-space: nowrap;
 }
 
-/* Short of room for "2 waiting" beside the buttons: the count alone keeps the header on one line. */
-@container list (max-width: 231px) {
+#list-title .notice[data-status='finished'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Short of room for the words beside the buttons, for both counts and then for one: the numbers alone keep the header on one line. */
+@container list (max-width: 315px) {
+  #list-title:has(.notice + .notice) .word {
+    display: none;
+  }
+}
+
+@container list (max-width: 241px) {
+  #list-title {
+    gap: 2px;
+  }
+
+  #list-title .notice {
+    padding: 1px 4px;
+  }
+
   #list-title .word {
     display: none;
   }
