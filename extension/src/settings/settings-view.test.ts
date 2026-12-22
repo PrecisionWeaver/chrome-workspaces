@@ -607,7 +607,7 @@ describe('the cards', () => {
       expect(resources.querySelector('.resources-lines .mem')!.getAttribute('points')).toBe('16.67,50.00 50.00,26.00 83.33,2.00');
       expect(resources.querySelectorAll('.resources-column')).toHaveLength(3);
       expect(resources.querySelector<HTMLElement>('.resources-column')!.dataset.tip).toContain('Memory 195.3 MB\nCPU 20.0%\n2 workspaces');
-      expect(text('.usage-axis span', resources)).toEqual(['2m ago', 'peak 390.6 MB · 40.0%', 'now']);
+      expect(text('.usage-axis span', resources)).toEqual(['2m ago', "workspaces' peak 390.6 MB · 40.0%", 'now']);
     });
 
     it('lists the three workspaces using the most memory', async () => {

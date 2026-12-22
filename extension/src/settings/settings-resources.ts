@@ -1,7 +1,7 @@
 import type { SystemSnapshot } from '../../../shared/protocol/system';
 import { combineHistory, topConsumers } from '../../../shared/usage/resources';
 import { el, hoverTip } from '../ui/dom';
-import { cpuShare, formatCpu, formatKb, macLoad, resourceTitle, resourceTotal } from '../ui/format';
+import { cpuShare, formatCpu, formatKb, formatLoad, macLoad, resourceTitle, resourceTotal } from '../ui/format';
 import { row } from './settings-parts';
 import { MIN_POINTS } from '../ui/sparkline';
 
@@ -35,13 +35,18 @@ export function resourcesChart(s: SystemSnapshot): HTMLElement[] {
   // The same total as the Total line below: the helper's own use plus every workspace's.
   const { kb, cpu: totalCpu } = resourceTotal(s);
 
+  // The Mac's CPU leads, as at the foot of the list, and the workspaces' part of it is named as theirs.
+  const load = macLoad(s);
+  const share = formatCpu(cpuShare(s, totalCpu));
+  const by = `${running} running workspace${running === 1 ? '' : 's'} and the helper`;
   const headline = el('div', '', 'usage-headline');
   headline.append(
     el('span', formatKb(kb), 'usage-cost'),
-    el('span', `${formatCpu(cpuShare(s, totalCpu))} CPU`, 'usage-tokens'),
-    el('span', `across ${running} running workspace${running === 1 ? '' : 's'} and the helper`, 'usage-change'),
+    el('span', `${load === undefined ? share : formatLoad(load)} CPU`, 'usage-tokens'),
+    el('span', load === undefined ? `across ${by}` : `${share} by ${by}`, 'usage-change'),
   );
-  headline.title = resourceTitle(s);
+  headline.title =
+    load === undefined ? resourceTitle(s) : `The CPU is everything on this Mac; the memory is the workspaces' and the helper's\n${resourceTitle(s)}`;
   const top = el('div', '', 'resources-top');
   for (const c of topConsumers(s.sessions, CONSUMER_ROWS)) {
     const line = row(c.name, `${formatKb(c.rssKb)} · ${formatCpu(c.cpu)}`, c.name);
@@ -77,7 +82,7 @@ export function resourcesChart(s: SystemSnapshot): HTMLElement[] {
     const minutes = Math.max(1, Math.round((samples[samples.length - 1].t - samples[0].t) / 60_000));
     from = `${minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`} ago`;
   }
-  axis.append(el('span', from), el('span', `peak ${formatKb(peakMemory)} · ${formatCpu(cpuShare(s, peakCpu))}`), el('span', 'now'));
+  axis.append(el('span', from), el('span', `workspaces' peak ${formatKb(peakMemory)} · ${formatCpu(cpuShare(s, peakCpu))}`), el('span', 'now'));
 
   const legend = el('div', '', 'resources-legend');
   const key = (className: string, text: string) => {
@@ -85,7 +90,7 @@ export function resourcesChart(s: SystemSnapshot): HTMLElement[] {
     item.append(el('i', '', `resources-swatch ${className}`), text);
     return item;
   };
-  legend.append(key('mem', 'Memory'), key('cpu', 'CPU'));
+  legend.append(key('mem', "Workspaces' memory"), key('cpu', "Workspaces' CPU"));
 
   legend.title = 'The running workspaces added up, one sample a minute for up to two hours; each line is scaled to its own peak.';
 
@@ -100,12 +105,12 @@ export function coresChart(s: SystemSnapshot): HTMLElement[] {
   const head = el('div', '', 'cores-head');
   head.append(
     el('span', "This Mac's cores"),
-    el('span', `${formatCpu(load)} in use, ${formatCpu(cpuShare(s, resourceTotal(s).cpu))} by workspaces`, 'cores-figure'),
+    el('span', `${formatLoad(load)} in use, ${formatCpu(cpuShare(s, resourceTotal(s).cpu))} by workspaces`, 'cores-figure'),
   );
   head.title = 'Everything running on the Mac, not only the workspaces: macOS does not say which core a process is on.';
   const bars = el('div', '', 'cores');
   bars.setAttribute('role', 'img');
-  bars.setAttribute('aria-label', `${loads.length} cores, ${formatCpu(load)} in use`);
+  bars.setAttribute('aria-label', `${loads.length} cores, ${formatLoad(load)} in use`);
   bars.append(
     ...loads.map((percent, i) => {
       const core = el('div', '', 'core');

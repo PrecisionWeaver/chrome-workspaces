@@ -58,7 +58,7 @@ describe('the figures', () => {
     read(3);
     expect(lines()).toHaveLength(2);
     expect(lines()[0]!.getAttribute('points')!.split(' ')).toHaveLength(3);
-    expect(cpuTitle()).toContain('Everything on this Mac: 40.0% of its 2 cores');
+    expect(cpuTitle()).toContain('Everything on this Mac: 40% of its 2 cores');
     expect(cpuTitle()).toContain('Workspaces and the helper: 52.0 MB · 0.8%');
   });
 

@@ -22,6 +22,12 @@ describe('resourcesChart', () => {
     expect(two[0]!.querySelectorAll('span')[2]!.textContent).toBe('across 2 running workspaces and the helper');
   });
 
+  it('leads with the whole Mac’s CPU once its cores are measured, as the foot of the list does, and names the workspaces’ part', () => {
+    const machine = { cores: 2, memoryKb: 16 * 1024 ** 2, coreLoad: [20, 61] };
+    const [headline] = resourcesChart(makeSnapshot({ machine, sessions: [running('ws-a', 'acme/app', [])] }));
+    expect([...headline!.querySelectorAll('span')].map((n) => n.textContent)).toEqual(['147.7 MB', '41% CPU', '1.8% by 1 running workspace and the helper']);
+  });
+
   it('draws the chart before there are enough samples, its axis saying it is still collecting', () => {
     const nodes = resourcesChart(makeSnapshot({ sessions: [running('ws-a', 'acme/app', [sample(0, 1000, 1), sample(1, 1000, 1)])] }));
     expect(classes(nodes)).toEqual(['usage-headline', 'resources-chart', 'usage-axis', 'resources-legend']);
@@ -33,7 +39,7 @@ describe('resourcesChart', () => {
     const nodes = resourcesChart(makeSnapshot({ sessions: [running('ws-a', 'acme/app', [])] }));
     expect(nodes[1]!.className).toBe('resources-chart');
     expect(nodes[1]!.querySelectorAll('.resources-column')).toHaveLength(0);
-    expect([...nodes[2]!.querySelectorAll('span')].map((n) => n.textContent)).toEqual(['collecting samples…', 'peak 0 B · 0.0%', 'now']);
+    expect([...nodes[2]!.querySelectorAll('span')].map((n) => n.textContent)).toEqual(['collecting samples…', "workspaces' peak 0 B · 0.0%", 'now']);
   });
 
   it('lists the three workspaces using the most memory, biggest first, once more than three run', () => {
@@ -87,7 +93,7 @@ describe('resourcesChart', () => {
     it('labels the axis with how far back the samples go, and the peaks', () => {
       expect([...resourcesChart(makeSnapshot({ sessions }))[2]!.querySelectorAll('span')].map((n) => n.textContent)).toEqual([
         '2m ago',
-        'peak 390.6 MB · 40.0%',
+        "workspaces' peak 390.6 MB · 40.0%",
         'now',
       ]);
     });
@@ -105,7 +111,7 @@ describe('resourcesChart', () => {
 
     it('keys the legend to the two lines, and explains the chart in its title', () => {
       const legend = resourcesChart(makeSnapshot({ sessions }))[3]!;
-      expect([...legend.querySelectorAll('span')].map((n) => n.textContent)).toEqual(['Memory', 'CPU']);
+      expect([...legend.querySelectorAll('span')].map((n) => n.textContent)).toEqual(["Workspaces' memory", "Workspaces' CPU"]);
       expect([...legend.querySelectorAll('i')].map((n) => n.className)).toEqual(['resources-swatch mem', 'resources-swatch cpu']);
       expect(legend.title).toContain('scaled to its own peak');
     });
@@ -119,11 +125,11 @@ describe('coresChart', () => {
 
   it('draws a bar to each core, with the whole Mac’s use beside the workspaces’ part of it', () => {
     const [head, bars] = coresChart(makeSnapshot({ machine: { cores: 2, memoryKb: 16 * 1024 ** 2, coreLoad: [20, 60] } }));
-    expect(head!.textContent).toBe("This Mac's cores40.0% in use, 0.8% by workspaces");
+    expect(head!.textContent).toBe("This Mac's cores40% in use, 0.8% by workspaces");
     expect([...bars!.querySelectorAll<HTMLElement>('.core')].map((core) => [core.dataset.tip, core.querySelector('span')!.style.height])).toEqual([
       ['Core 1: 20%', '20%'],
       ['Core 2: 60%', '60%'],
     ]);
-    expect(bars!.getAttribute('aria-label')).toBe('2 cores, 40.0% in use');
+    expect(bars!.getAttribute('aria-label')).toBe('2 cores, 40% in use');
   });
 });

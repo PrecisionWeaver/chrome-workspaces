@@ -117,8 +117,9 @@ function noticeRow(kind: NoticeKind, ctx: SettingsContext, prefs: PrefsHandle, s
   function soundChip(sound: PlayableSound, list: readonly PlayableSound[]): HTMLElement {
     const chip = el('span', '', 'sound-chip');
     const name = soundLabel(sound);
-    const play = el('button', sounds.includes(sound) ? name : `${name} (missing)`, 'sound-play');
+    const play = el('button', '', 'sound-play');
     play.type = 'button';
+    play.append(icon('play'), el('span', sounds.includes(sound) ? name : `${name} (missing)`));
     play.title = `Play ${name}`;
     play.dataset.focus = `play-${kind}-${sound}`;
     play.addEventListener('click', () => hear(sound));

@@ -3,7 +3,7 @@ import { planUsed, resetLabel } from '../../../shared/usage/plan-usage';
 import { combineHistory } from '../../../shared/usage/resources';
 import { FIGURES, type FigureId, loadPrefs, onPrefsChange, savePrefs } from '../app/prefs';
 import { el } from '../ui/dom';
-import { cpuShare, formatCpu, formatKb, formatUsageShort, macLoad, resourceTitle, resourceTotal } from '../ui/format';
+import { cpuShare, formatCpu, formatKb, formatLoad, formatUsageShort, macLoad, resourceTitle, resourceTotal } from '../ui/format';
 import { miniRing } from '../ui/ring';
 import { coreLines, trend, trendPending } from '../ui/sparkline';
 
@@ -33,7 +33,7 @@ function figuresOf(snapshot: SystemSnapshot, coreReadings: readonly number[][]):
   const cpuTitle =
     load === undefined
       ? title
-      : `Everything on this Mac: ${formatCpu(load)} of its ${snapshot.machine?.cores} cores, the bold line; the faint one is the busiest core\nWorkspaces and the helper: ${title}`;
+      : `Everything on this Mac: ${formatLoad(load)} of its ${snapshot.machine?.cores} cores, the bold line; the faint one is the busiest core\nWorkspaces and the helper: ${title}`;
   const memoryLine = trend(combineHistory(snapshot.sessions).map((sample) => sample.rssKb));
   const plan = snapshot.plan.limits.flatMap((limit): Figure[] => {
     const shown = PLAN_FIGURES[limit.id];
