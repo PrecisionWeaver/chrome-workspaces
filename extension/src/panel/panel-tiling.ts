@@ -6,7 +6,7 @@ import { select } from '../background/selection';
 import { switchTo } from '../background/windows';
 import { openGrid } from '../grid/grid-window';
 import { WORKSPACE_DRAG } from '../tiling/drag-types';
-import { windowLayoutKey } from '../tiling/layout-store';
+import { claimLayouts, windowLayoutKey } from '../tiling/layout-store';
 import { createTiling, type Tiling } from '../tiling/tiling';
 import type { PanelState } from './state';
 
@@ -52,6 +52,10 @@ export function createPanelTiling({ container, main, state, send, notice, render
     container,
     copyEdge: 'bottom',
     storageKey: () => (state.windowId === undefined ? null : windowLayoutKey(state.windowId)),
+    home: {
+      ids: () => state.workspaces.flatMap((ws) => (ws.windowId === state.windowId ? [ws.id] : [])),
+      claim: async () => (state.windowId === undefined ? [] : claimLayouts(state.windowId, state.workspaces)),
+    },
     workspaces: () => state.workspaces,
     statuses: () => shownStatuses(state.statuses, state.waiting),
     send,

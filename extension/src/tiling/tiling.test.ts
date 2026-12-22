@@ -93,7 +93,7 @@ async function make(overrides: Record<string, unknown> = {}) {
     view: views[views.length - 1],
     handlers,
     setWorkspaces: (next: Workspace[]) => (workspaces = next),
-    stored: () => chromeMock.mock.storage.session.get('layout:test').then((got: Record<string, unknown>) => got['layout:test']),
+    stored: () => chromeMock.mock.storage.local.get('layout:test').then((got: Record<string, unknown>) => got['layout:test']),
   };
 }
 
@@ -230,7 +230,7 @@ describe('showing', () => {
 
 describe('loading', () => {
   it('reads the stored layout and shows it', async () => {
-    await chromeMock.mock.storage.session.set({ 'layout:test': pair() });
+    await chromeMock.mock.storage.local.set({ 'layout:test': pair() });
     const { tiling, view, handlers } = await make();
     tiling.render(true);
     await tiling.load();
@@ -246,7 +246,7 @@ describe('loading', () => {
   });
 
   it('drops stored panes for workspaces that are gone, once the helper’s list is known', async () => {
-    await chromeMock.mock.storage.session.set({ 'layout:test': split(pair(), B.id, 'ws-gone0000', 'right') });
+    await chromeMock.mock.storage.local.set({ 'layout:test': split(pair(), B.id, 'ws-gone0000', 'right') });
     const { tiling } = await make();
     tiling.workspacesChanged();
     await tiling.load();
@@ -255,7 +255,7 @@ describe('loading', () => {
 
   it('keeps the shell of a workspace that is there, and drops one whose workspace is gone', async () => {
     const withShells = split(split(pair(), B.id, `shell-${A.id}`, 'bottom'), B.id, 'shell-ws-gone0000', 'bottom');
-    await chromeMock.mock.storage.session.set({ 'layout:test': withShells });
+    await chromeMock.mock.storage.local.set({ 'layout:test': withShells });
     const { tiling } = await make();
     tiling.workspacesChanged();
     await tiling.load();
@@ -263,11 +263,55 @@ describe('loading', () => {
   });
 
   it('keeps stored panes until the helper has listed its workspaces, since an empty list is not yet the answer', async () => {
-    await chromeMock.mock.storage.session.set({ 'layout:test': pair() });
+    await chromeMock.mock.storage.local.set({ 'layout:test': pair() });
     const { tiling, setWorkspaces } = await make();
     setWorkspaces([]);
     await tiling.load();
     expect(tiling.layout).toEqual(pair());
+  });
+});
+
+describe('layouts that follow their workspaces to this window', () => {
+  async function withHome(found: Layout[]) {
+    let ids: string[] = [];
+    const claim = vi.fn(async () => found);
+    const made = await make({ home: { ids: () => ids, claim } });
+    return { ...made, claim, setHere: (next: string[]) => (ids = next) };
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  it('are asked for once what is stored is read and a workspace is here, and again only when those change', async () => {
+    const { tiling, claim, setHere, stored } = await withHome([pair()]);
+    tiling.workspacesChanged();
+    await tiling.load();
+    expect(claim).not.toHaveBeenCalled();
+    setHere([A.id]);
+    tiling.workspacesChanged();
+    await settle();
+    expect(tiling.layouts).toEqual([pair()]);
+    expect(await stored()).toEqual({ layouts: [pair()], home: [A.id] });
+    tiling.workspacesChanged();
+    await settle();
+    expect(claim).toHaveBeenCalledTimes(1);
+  });
+
+  it('wait for the stored layouts, which reading would otherwise put in their place', async () => {
+    const { tiling, claim, setHere } = await withHome([pair()]);
+    setHere([A.id, B.id]);
+    tiling.workspacesChanged();
+    expect(claim).not.toHaveBeenCalled();
+    await tiling.load();
+    expect(tiling.layouts).toEqual([pair()]);
+  });
+
+  it('give way to a pane already open here, and are dropped when that leaves one', async () => {
+    const own = split(singleLayout(A.id), A.id, C.id, 'right');
+    const { tiling, setHere } = await withHome([pair()]);
+    await chromeMock.mock.storage.local.set({ 'layout:test': [own] });
+    setHere([A.id]);
+    tiling.workspacesChanged();
+    await tiling.load();
+    expect(tiling.layouts).toEqual([own]);
   });
 });
 

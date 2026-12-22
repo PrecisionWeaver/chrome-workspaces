@@ -7,6 +7,7 @@ import { makeWorkspace } from '../../testing/fixtures';
 type TilingOptions = {
   copyEdge: string;
   storageKey(): string | null;
+  home: { ids(): string[]; claim(): Promise<Layout[]> };
   workspaces(): Workspace[];
   statuses(): Record<string, string>;
   send: unknown;
@@ -35,6 +36,8 @@ const select = vi.fn();
 vi.mock('../background/selection', () => ({ select: (ws: Workspace) => select(ws) }));
 const switchTo = vi.fn();
 vi.mock('../background/windows', () => ({ switchTo: (...args: unknown[]) => switchTo(...args) }));
+const claimLayouts = vi.fn(async () => [] as Layout[]);
+vi.mock('../tiling/layout-store', async (original) => ({ ...(await original<object>()), claimLayouts: (...args: []) => claimLayouts(...args) }));
 const openGrid = vi.fn();
 vi.mock('../grid/grid-window', () => ({ openGrid: (layout?: Layout) => openGrid(layout) }));
 
@@ -76,6 +79,17 @@ describe('what the tiling is given', () => {
     // What each dot shows: claude's idle nudge is finished, not a wait for you.
     Object.assign(state, { statuses: { a: 'needs_input', b: 'needs_input' }, waiting: { a: { type: 'idle_prompt', message: '' } } });
     expect(options.statuses()).toEqual({ a: 'finished', b: 'needs_input' });
+  });
+
+  it('stores the workspaces of this window with its layouts, and claims those that belong to it', async () => {
+    await make();
+    expect(options.home.ids()).toEqual([A.id, B.id]);
+    claimLayouts.mockResolvedValueOnce([pair()]);
+    expect(await options.home.claim()).toEqual([pair()]);
+    expect(claimLayouts).toHaveBeenCalledWith(7, state.workspaces);
+    state.windowId = undefined;
+    expect(await options.home.claim()).toEqual([]);
+    expect(claimLayouts).toHaveBeenCalledTimes(1);
   });
 
   it('lets another pane in while each would keep a usable height, or a usable width', async () => {

@@ -18,6 +18,11 @@ export interface TilingOptions {
   copyEdge: Edge;
   /** Where this host keeps its layout, or null until that is known (the side panel's key names its window). */
   storageKey(): string | null;
+  /**
+   * For a host tied to a Chrome window: the workspaces in that window, stored with its layouts, and the layouts that belong
+   * here because the window they were made in is gone and their workspaces have come to this one.
+   */
+  home?: { ids(): string[]; claim(): Promise<Layout[]> };
   workspaces(): readonly Workspace[];
   /** What each workspace's dot shows (`shownStatuses`). */
   statuses(): Record<string, ShownStatus>;
@@ -84,6 +89,10 @@ export function createTiling(options: TilingOptions): Tiling {
   let shown = false;
   // Whether the helper has listed its workspaces yet; before that a stored layout cannot be told from one that went stale.
   let listed = false;
+  // Whether what is stored has been read; claimed layouts are added to it, so they wait for it.
+  let loaded = false;
+  // The workspaces in the window when layouts were last claimed; only a change in them can bring one here.
+  let claimedFor = '';
   let pending: { copy: PendingDuplicate; at: number } | null = null;
 
   // A pane is a workspace's claude, or its shell (`shell-<id>`), which belongs to the same workspace.
@@ -94,7 +103,7 @@ export function createTiling(options: TilingOptions): Tiling {
   const current = (): Layout => layouts[active] ?? emptyLayout();
   const persist = (): void => {
     const key = options.storageKey();
-    if (key) void saveLayouts(key, layouts);
+    if (key) void saveLayouts(key, layouts, options.home?.ids());
   };
   /** A change made here: stored, shown if showing, and reported. */
   const changed = (): void => {
@@ -166,6 +175,24 @@ export function createTiling(options: TilingOptions): Tiling {
     changed();
   }
 
+  /** Adds the layouts that followed their workspaces to this window, less any pane that is open here already. */
+  async function claim(): Promise<void> {
+    if (!options.home || !loaded || !listed) return;
+    const here = options.home.ids().sort().join(' ');
+    if (here === claimedFor) return;
+    claimedFor = here;
+    if (here === '') return;
+    const found = await options.home.claim();
+    const before = layouts.length;
+    for (const layout of found) {
+      const rest = layoutIds(layout)
+        .filter((id) => layouts.some((group) => hasPane(group, id)))
+        .reduce(close, layout);
+      if (layoutIds(rest).length >= 2) layouts = [...layouts, rest];
+    }
+    if (layouts.length !== before) changed();
+  }
+
   const tiling: Tiling = {
     get layout() {
       return current();
@@ -187,9 +214,11 @@ export function createTiling(options: TilingOptions): Tiling {
       if (!key) return;
       layouts = await loadLayouts(key);
       active = 0;
+      loaded = true;
       if (listed) dropStale();
       if (shown) view.render(current());
       options.onChange();
+      await claim();
     },
     render(show) {
       shown = show;
@@ -252,6 +281,7 @@ export function createTiling(options: TilingOptions): Tiling {
     workspacesChanged() {
       listed = true;
       dropStale();
+      void claim();
       if (!pending) return;
       if (Date.now() - pending.at > COPY_WAIT_MS) {
         pending = null;

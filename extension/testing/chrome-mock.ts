@@ -255,6 +255,12 @@ export function installChrome() {
   };
 
   vi.stubGlobal('chrome', mock);
+  // Web Locks, which happy-dom lacks: one holder at a time, whatever the name.
+  let held: Promise<unknown> = Promise.resolve();
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: { request: (_name: string, run: () => Promise<unknown>) => (held = held.then(run, run)) },
+  });
 
   return {
     mock,
