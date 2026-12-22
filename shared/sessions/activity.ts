@@ -12,6 +12,8 @@ export type ActivityEventName =
   | 'SubagentStart'
   | 'SubagentStop'
   | 'Stop'
+  /** An API error ended the turn; claude sends it instead of Stop. */
+  | 'StopFailure'
   | 'PreCompact'
   /** Claude stopped to wait on the person: a permission prompt, a question. */
   | 'Notification';
@@ -25,6 +27,7 @@ export const ACTIVITY_EVENTS: ReadonlySet<string> = new Set<ActivityEventName>([
   'SubagentStart',
   'SubagentStop',
   'Stop',
+  'StopFailure',
   'PreCompact',
   'Notification',
 ]);
@@ -268,6 +271,7 @@ export function buildActivity(events: readonly ActivityEvent[], limit = ACTIVITY
         if (state.turn && !state.turn.endedAt) finish(state.turn, event.at);
         break;
       case 'Stop':
+      case 'StopFailure':
         // A Stop inside a subagent is that agent's, and SubagentStop says so.
         if (!inSubagent(event) && state.turn && !state.turn.endedAt) finish(state.turn, event.at);
         break;

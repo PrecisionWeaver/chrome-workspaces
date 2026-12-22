@@ -101,7 +101,7 @@ export interface ConversationHit {
   end: number;
 }
 
-/** What a workspace at `needs_input` waits on, from claude's Notification: its type (`permission_prompt`, `idle_prompt`, ...) and its words. */
+/** What a workspace at `needs_input` waits on, from claude's Notification: its type (`permission_prompt`, `idle_prompt`, ...) and its words; `api_error` for a turn an error ended. */
 export interface WaitingOn {
   type: string;
   message: string;

@@ -12,8 +12,13 @@ export const STATUS_BY_EVENT: Record<string, HookStatus> = {
   PostToolUse: 'working',
   PostToolUseFailure: 'working',
   Stop: 'idle',
+  // Sent instead of Stop when an API error ends the turn: nothing more happens until the person sends something.
+  StopFailure: 'needs_input',
   SessionEnd: 'ended',
 };
+
+/** The type of the wait a StopFailure leaves, beside claude's own notification types. */
+export const API_ERROR = 'api_error';
 
 /** Notifications that report something (a sign-in, a subagent done, a plugin's news) rather than wait on the user. */
 const PASSIVE_NOTIFICATIONS: ReadonlySet<string> = new Set([
@@ -36,7 +41,7 @@ export interface SessionFile {
   /** Set by the helper in the terminal's environment, so a session can be matched to its workspace. */
   cw_workspace_id?: string | null;
   status?: HookStatus;
-  /** Set while `status` is `needs_input`: what the Notification said claude waits on. */
+  /** Set while `status` is `needs_input`: what the Notification said claude waits on, or the error that ended its turn. */
   waiting?: WaitingOn;
   /** The subagent that raised the notification `waiting` came from; its next tool call means the prompt was answered. */
   waiting_agent_id?: string;

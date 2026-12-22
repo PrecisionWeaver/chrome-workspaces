@@ -203,6 +203,11 @@ describe('buildActivity', () => {
     expect(items[2]).toMatchObject({ prompt: 'two', startedAt: at(9), endedAt: at(10) });
   });
 
+  it('ends a turn an error stopped', () => {
+    const [turn] = turns(buildActivity([ev(0, 'UserPromptSubmit', { promptId: 'p1', summary: 'one' }), ev(4, 'StopFailure', { promptId: 'p1' })]));
+    expect(turn.endedAt).toBe(at(4));
+  });
+
   it('puts events before any prompt into a turn with no prompt, ignores a subagent Stop, and keeps the last N items', () => {
     const items = buildActivity(
       [

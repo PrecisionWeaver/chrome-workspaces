@@ -38,6 +38,14 @@ describe('attentionEvents', () => {
     ]);
   });
 
+  it('tells of an error once, even one that came straight after another wait', () => {
+    const waiting = { a: { type: 'api_error', message: 'API Error' } };
+    const error = [{ id: 'a', kind: 'error' }];
+    expect(attentionEvents({ a: 'working' }, { a: 'needs_input' }, waiting)).toEqual(error);
+    expect(attentionEvents({ a: 'needs_input' }, { a: 'needs_input' }, waiting, { a: { type: 'idle_prompt', message: '' } })).toEqual(error);
+    expect(attentionEvents({ a: 'needs_input' }, { a: 'needs_input' }, waiting, waiting)).toEqual([]);
+  });
+
   it('is silent for a workspace already waiting, a first sighting, and changes that need no attention', () => {
     expect(attentionEvents({ a: 'needs_input' }, { a: 'needs_input' })).toEqual([]);
     expect(attentionEvents({}, { a: 'needs_input' })).toEqual([]);
@@ -64,6 +72,11 @@ describe('describeWaiting', () => {
       title: 'acme/app needs your input',
       message: 'Claude is waiting for you.',
     });
+    expect(describeWaiting('acme/app', { type: 'api_error', message: '' })).toEqual({
+      kind: 'error',
+      title: 'acme/app stopped on an error',
+      message: 'Claude could not finish its turn.',
+    });
     expect(describeWaiting('acme/app', undefined)).toEqual({ kind: 'question', title: 'acme/app needs your input', message: 'Claude is waiting for you.' });
   });
 });
@@ -75,6 +88,7 @@ describe('statusLabel', () => {
     expect(statusLabel('needs_input', undefined)).toBe('needs input');
     expect(statusLabel('needs_input', { type: 'idle_prompt', message: '' })).toBe('finished');
     expect(statusLabel('needs_input', { type: 'permission_prompt', message: '' })).toBe('needs permission');
+    expect(statusLabel('needs_input', { type: 'api_error', message: '' })).toBe('stopped on an error');
     expect(statusLabel(null, undefined)).toBe('');
   });
 });

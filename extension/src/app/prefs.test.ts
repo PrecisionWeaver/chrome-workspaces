@@ -61,6 +61,7 @@ describe('normalizePrefs', () => {
       ...QUIET,
       question: waiting,
       permission: waiting,
+      error: waiting,
       gate: waiting,
       reminder: waiting,
       finished: { on: true, sound: 'none' },

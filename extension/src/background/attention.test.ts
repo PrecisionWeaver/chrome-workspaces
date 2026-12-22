@@ -73,6 +73,18 @@ describe('notifications', () => {
     );
   });
 
+  it('tell of an error that ended a turn, even a message that failed before any work was seen', async () => {
+    fake.storage.local.prefs = { notices: { error: { on: true, sound: 'Glass' } } };
+    const nudge = { type: 'idle_prompt', message: '' };
+    await attention.announce({ 'ws-a': 'needs_input' }, { 'ws-a': nudge });
+    await attention.announce({ 'ws-a': 'needs_input' }, { 'ws-a': { type: 'api_error', message: 'API Error: 500' } });
+    expect(fake.mock.notifications.create).toHaveBeenCalledTimes(1);
+    expect(fake.mock.notifications.create).toHaveBeenCalledWith(
+      'ws-ws-a',
+      expect.objectContaining({ title: 'acme/app stopped on an error', message: 'API Error: 500' }),
+    );
+  });
+
   it('stay quiet when they are off, but the badge still counts', async () => {
     await attention.announce({ 'ws-a': 'working' }, {});
     await attention.announce({ 'ws-a': 'needs_input' }, {});

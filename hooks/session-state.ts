@@ -5,7 +5,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, renameSyn
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { ACTIVITY_EVENTS, type ActivityEvent, type ActivityEventName } from '../shared/sessions/activity.ts';
-import { CODE_MODE_ENV, CW_CODE_MODE_ENV, codeModeFromEnv, notificationWaits, STATUS_BY_EVENT } from '../shared/protocol/session-file.ts';
+import { API_ERROR, CODE_MODE_ENV, CW_CODE_MODE_ENV, codeModeFromEnv, notificationWaits, STATUS_BY_EVENT } from '../shared/protocol/session-file.ts';
 import type { HookStatus, SessionFile } from '../shared/protocol/session-file.ts';
 import { describeTool, oneLine } from '../shared/sessions/timeline.ts';
 
@@ -24,6 +24,9 @@ interface HookInput {
   trigger?: string;
   notification_type?: string;
   message?: string;
+  /** On a StopFailure: the kind of error (`rate_limit`, `server_error`, ...), and what claude showed for it. */
+  error?: string;
+  last_assistant_message?: string;
 }
 
 const dir = join(process.env.CW_DATA_DIR || join(homedir(), '.chrome-workspaces'), 'sessions');
@@ -122,7 +125,9 @@ try {
         // A (re)start begins a new record, so the newest session of a workspace sorts last.
         if (event === 'SessionStart') state = { started_at: now };
         // claude's idle nudge, a minute after a fresh or just-cleared session starts, has nothing to wait on: no turn has been taken.
-        const untouched = event === 'Notification' && input.notification_type === 'idle_prompt' && state.last_event === 'SessionStart';
+        // After an error it would hide it: the turn would read as finished, and a loop would go on to its next step.
+        const failed = state.status === 'needs_input' && state.waiting?.type === API_ERROR;
+        const untouched = event === 'Notification' && input.notification_type === 'idle_prompt' && (state.last_event === 'SessionStart' || failed);
 
         // A session resumed before its first SessionStart reached us still gets its fields filled in.
         state.session_id = input.session_id;
@@ -137,7 +142,10 @@ try {
         state.status = next;
         delete state.waiting_agent_id;
         if (next === 'needs_input') {
-          state.waiting = { type: str(input.notification_type) ?? '', message: oneLine(str(input.message) ?? '') };
+          state.waiting =
+            event === 'StopFailure'
+              ? { type: API_ERROR, message: oneLine(str(input.last_assistant_message) ?? str(input.error) ?? '') }
+              : { type: str(input.notification_type) ?? '', message: oneLine(str(input.message) ?? '') };
           if (str(input.agent_id)) state.waiting_agent_id = input.agent_id;
         } else delete state.waiting;
         state.status_since = now;

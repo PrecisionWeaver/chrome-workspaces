@@ -99,6 +99,27 @@ describe('hooks/session-state.ts', () => {
     expect(read(data)).toMatchObject({ status: 'needs_input', waiting: { type: '', message: 'Claude is waiting for your input' } });
   });
 
+  it('keeps the error that ended a turn through the idle nudge, until the person sends something', () => {
+    const data = mkdtempSync(join(tmpdir(), 'cw-hook-'));
+    const nudge = { hook_event_name: 'Notification', session_id: ID, notification_type: 'idle_prompt', message: 'Claude is waiting for your input' };
+    fire(data, { hook_event_name: 'UserPromptSubmit', session_id: ID });
+    // A subagent's failure is its own: claude carries on.
+    fire(data, { hook_event_name: 'StopFailure', session_id: ID, agent_id: 'a1', error: 'server_error' });
+    expect(read(data).status).toBe('working');
+    fire(data, { hook_event_name: 'StopFailure', session_id: ID, error: 'rate_limit', last_assistant_message: 'API Error: Request rejected (429)' });
+    fire(data, nudge);
+    expect(read(data)).toMatchObject({
+      status: 'needs_input',
+      last_event: 'StopFailure',
+      waiting: { type: 'api_error', message: 'API Error: Request rejected (429)' },
+    });
+    fire(data, { hook_event_name: 'UserPromptSubmit', session_id: ID });
+    expect(read(data).status).toBe('working');
+    expect(read(data).waiting).toBeUndefined();
+    fire(data, { hook_event_name: 'StopFailure', session_id: ID, error: 'server_error' });
+    expect(read(data).waiting).toEqual({ type: 'api_error', message: 'server_error' });
+  });
+
   it('does not let a subagent’s tool calls change the status', () => {
     const data = mkdtempSync(join(tmpdir(), 'cw-hook-'));
     fire(data, { hook_event_name: 'UserPromptSubmit', session_id: ID });

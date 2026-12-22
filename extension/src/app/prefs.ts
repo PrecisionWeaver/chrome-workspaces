@@ -9,7 +9,7 @@ export const FIGURES = { cpu: 'CPU', memory: 'Memory', session: '5-hour limit', 
 export type FigureId = keyof typeof FIGURES;
 
 /** What there can be a desktop notification for, in the order Settings lists them. */
-export const NOTICE_KINDS = ['question', 'permission', 'gate', 'finished', 'reminder', 'review', 'checks', 'mergeable'] as const satisfies readonly (
+export const NOTICE_KINDS = ['question', 'permission', 'error', 'gate', 'finished', 'reminder', 'review', 'checks', 'mergeable'] as const satisfies readonly (
   | WorkspaceNotice
   | ReviewNotice
 )[];
@@ -56,6 +56,7 @@ function noticePrefs(stored: Record<string, unknown>): Record<NoticeKind, Notice
   const before: Partial<Record<NoticeKind, { on: boolean; sound: unknown }>> = {
     question: waiting,
     permission: waiting,
+    error: waiting,
     gate: { on: all || stored.notifyGates === true, sound: stored.soundWaiting },
     finished: { on: all, sound: stored.soundFinished },
     reminder: waiting,
