@@ -5,7 +5,7 @@ import { formatCpu, formatKb, resourceTotal } from '../ui/format';
 import { row } from './settings-parts';
 import { MIN_POINTS } from '../ui/sparkline';
 
-/** Workspaces listed under the chart before the rest are left to the rows below. */
+/** Workspaces listed under the chart, once there are more running than this; with fewer, the rows below already say it all. */
 const CONSUMER_ROWS = 3;
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -25,7 +25,7 @@ function line(values: readonly number[], peak: number, className: string): SVGPo
 
 /**
  * Every running workspace's memory and CPU together over the last couple of hours, from the samples the helper already keeps,
- * at the top of the Workspaces card: the totals, the chart, and the three workspaces using the most memory.
+ * at the top of the Workspaces card: the totals, the chart, and, when more than three run, the three using the most memory.
  * Nothing while no workspace runs. The chart is drawn from the first sample, its axis saying it is still collecting until there are a few.
  */
 export function resourcesChart(s: SystemSnapshot): HTMLElement[] {
@@ -42,7 +42,11 @@ export function resourcesChart(s: SystemSnapshot): HTMLElement[] {
     el('span', `across ${running} running workspace${running === 1 ? '' : 's'} and the helper`, 'usage-change'),
   );
   const top = el('div', '', 'resources-top');
-  top.append(...topConsumers(s.sessions, CONSUMER_ROWS).map((c) => row(c.name, `${formatKb(c.rssKb)} · ${formatCpu(c.cpu)}`)));
+  for (const c of topConsumers(s.sessions, CONSUMER_ROWS)) {
+    const line = row(c.name, `${formatKb(c.rssKb)} · ${formatCpu(c.cpu)}`, c.name);
+    line.classList.add('kv-end');
+    top.append(line);
+  }
 
   const memory = samples.map((p) => p.rssKb);
   const cpu = samples.map((p) => p.cpu);
@@ -84,5 +88,5 @@ export function resourcesChart(s: SystemSnapshot): HTMLElement[] {
 
   legend.title = 'The running workspaces added up, one sample a minute for up to two hours; each line is scaled to its own peak.';
 
-  return [headline, chart, axis, legend, top];
+  return [headline, chart, axis, legend, ...(running > CONSUMER_ROWS ? [top] : [])];
 }

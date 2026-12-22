@@ -24,7 +24,7 @@ describe('resourcesChart', () => {
 
   it('draws the chart before there are enough samples, its axis saying it is still collecting', () => {
     const nodes = resourcesChart(makeSnapshot({ sessions: [running('ws-a', 'acme/app', [sample(0, 1000, 1), sample(1, 1000, 1)])] }));
-    expect(classes(nodes)).toEqual(['usage-headline', 'resources-chart', 'usage-axis', 'resources-legend', 'resources-top']);
+    expect(classes(nodes)).toEqual(['usage-headline', 'resources-chart', 'usage-axis', 'resources-legend']);
     expect(nodes[1]!.querySelectorAll('.resources-column')).toHaveLength(2);
     expect(nodes[2]!.querySelector('span')!.textContent).toBe('collecting samples…');
   });
@@ -36,7 +36,7 @@ describe('resourcesChart', () => {
     expect([...nodes[2]!.querySelectorAll('span')].map((n) => n.textContent)).toEqual(['collecting samples…', 'peak 0 B · 0.0%', 'now']);
   });
 
-  it('lists the three workspaces using the most memory, biggest first', () => {
+  it('lists the three workspaces using the most memory, biggest first, once more than three run', () => {
     const sessions = [
       running('ws-1', 'acme/one', [], 1000),
       running('ws-2', 'acme/two', [], 4000),
@@ -47,6 +47,8 @@ describe('resourcesChart', () => {
     expect(top.className).toBe('resources-top');
     expect([...top.querySelectorAll('.kv .k')].map((n) => n.textContent)).toEqual(['acme/two', 'acme/three', 'acme/four']);
     expect(top.querySelector('.kv .v')!.textContent).toBe('3.9 MB · 2.0%');
+    const three = resourcesChart(makeSnapshot({ sessions: sessions.slice(1) }));
+    expect(three.at(-1)!.className).toBe('resources-legend');
   });
 
   describe('with enough samples', () => {
@@ -55,14 +57,8 @@ describe('resourcesChart', () => {
       running('ws-b', 'acme/api', [sample(0, 100_000, 10), sample(1, 100_000, 10), sample(2, 100_000, 10)]),
     ];
 
-    it('is the headline, the chart, its axis, the legend and the top consumers', () => {
-      expect(classes(resourcesChart(makeSnapshot({ sessions })))).toEqual([
-        'usage-headline',
-        'resources-chart',
-        'usage-axis',
-        'resources-legend',
-        'resources-top',
-      ]);
+    it('is the headline, the chart, its axis, and the legend', () => {
+      expect(classes(resourcesChart(makeSnapshot({ sessions })))).toEqual(['usage-headline', 'resources-chart', 'usage-axis', 'resources-legend']);
     });
 
     it('scales memory and CPU each to its own peak, drawing CPU first so memory sits on top', () => {

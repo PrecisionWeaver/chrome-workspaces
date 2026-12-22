@@ -144,28 +144,28 @@ function sessionRow(ctx: SettingsContext, state: SessionsState, session: SystemS
   });
   const memory = session.processes.reduce((sum, p) => sum + p.rssKb, 0);
   const cpu = session.processes.reduce((sum, p) => sum + p.cpu, 0);
-  const ports = session.processes.flatMap((p) => p.ports);
+  const ports = [...new Set(session.processes.flatMap((p) => p.ports))];
+  // Three lines on one grid: the name and what it uses now; its tokens and how that use moved; the ports it listens on.
   const summary = el('span', '', 'session-summary');
-  summary.append(el('span', session.name, 'session-name'));
+  const name = el('span', session.name, 'session-name');
+  // Cut short when the row is narrow, so its tip has the rest, above the directory the row's own tip gives.
+  name.title = `${session.name}\n${session.cwd}`;
+  summary.append(name);
   if (session.status && running) summary.append(el('span', statusLabel(session.status, null), `session-chip ${session.status}`));
   if (session.cwdMissing) summary.append(el('span', 'directory missing', 'session-chip bad'));
+  summary.title = session.cwd;
+  const usage = el('span', running ? `${formatKb(memory)} · ${formatCpu(cpu)}` : 'not running', `session-detail session-usage${running ? '' : ' stopped'}`);
+  head.append(toggle, summary, usage);
   if (session.tokens) {
     const cost = session.tokens.costUsd > 0 ? ` · ~${formatUsd(session.tokens.costUsd)}` : '';
     const tokens = el('span', session.tokens.counting ? 'counting tokens…' : `${formatTokens(newTokens(session.tokens))} tokens${cost}`, 'session-tokens');
     tokens.title = `${tokenBreakdown(session.tokens)}\nCache reads are repeats of earlier input, so they are not in the headline figure.${cost ? '\nThe dollar figure is an estimate, using the rates under "pricing" in the config.' : ''}`;
-    summary.append(tokens);
+    head.append(tokens);
   }
-  summary.title = session.cwd;
-  // The usage is a right-aligned column, like the amounts on a bill; the trend chart stays with the name.
   const trend = running ? trendChart(session, warnMb) : null;
-  if (trend) summary.append(trend);
-  const usage = el(
-    'span',
-    running ? `${formatKb(memory)} · ${formatCpu(cpu)}${ports.length ? ` · ${ports.map((p) => `:${p}`).join(' ')}` : ''}` : 'not running',
-    'session-detail',
-  );
-  usage.classList.add('session-usage');
-  head.append(toggle, summary, usage);
+  if (trend) head.append(trend);
+  // A line of their own, since a workspace running a few dev servers has more than fit beside its name.
+  if (ports.length) head.append(el('span', ports.map((p) => `:${p}`).join(' '), 'session-ports'));
   wrapper.append(head);
   if (!open) return wrapper;
 

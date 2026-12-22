@@ -84,14 +84,27 @@ function readSessionFile(path: string): SessionFile | null {
 
 const MAX_CONTINUATIONS = 5;
 
-/** Follows "continued in" links from a workspace's session to a newer session that was kept out for its id or directory. */
+/**
+ * The newest session of the background job `session` runs in, or began. `/clear` starts a new session in the same job and
+ * leaves no link to it in the old transcript. A job is named after its first session, whose own file may not say it is one.
+ */
+function newestOfJob(session: SessionFile, strays: ReadonlyMap<string, SessionFile>): SessionFile | undefined {
+  const job = session.job_id ?? session.session_id?.slice(0, 8);
+  let newest: SessionFile | undefined;
+  if (job) for (const other of strays.values()) if (other.job_id === job && (other.started_at ?? '') > (newest?.started_at ?? '')) newest = other;
+  return newest;
+}
+
+/**
+ * Follows a workspace's session to a newer one that carries its conversation on but was kept out for its id or directory:
+ * by the "continued in" link its transcript ends in, or by the background job both ran in.
+ */
 function followContinuations(session: SessionFile, strays: ReadonlyMap<string, SessionFile>): SessionFile {
   let current = session;
   for (let hop = 0; hop < MAX_CONTINUATIONS; hop++) {
     const transcript = locateTranscript(current);
-    if (!transcript) break;
-    const nextId = continuedInSession(transcript);
-    const next = nextId ? strays.get(nextId) : undefined;
+    const nextId = transcript ? continuedInSession(transcript) : null;
+    const next = (nextId ? strays.get(nextId) : undefined) ?? newestOfJob(current, strays);
     if (!next || (next.started_at ?? '') <= (current.started_at ?? '')) break;
     current = next;
   }
@@ -138,7 +151,8 @@ export function readSessionStatus(dir: string, workspaceCwds: ReadonlyMap<string
     const home = workspaceCwds.get(workspaceId);
     if (session.status === 'ended' && session.transcript_path && !locateTranscript(session)) continue;
     // A session carrying the id of a workspace that has since gone is nobody's, so a conversation may continue in it.
-    if (!home) strays.set(session.session_id, session);
+    // A background job's id is no surer: claude's daemon runs every job with the environment of whichever terminal started the daemon.
+    if (!home || session.job_id) strays.set(session.session_id, session);
     if (home && session.cwd && !isInside(session.cwd, home)) {
       strays.set(session.session_id, session);
       continue;

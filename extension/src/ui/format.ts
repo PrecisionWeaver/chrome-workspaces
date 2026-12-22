@@ -49,3 +49,6 @@ export function formatDuration(seconds: number): string {
   const m = Math.floor((seconds % 3600) / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${seconds % 60}s` : `${seconds}s`;
 }
+
+/** A path with the home folder as `~`, as a shell prompt writes it. */
+export const homePath = (path: string): string => path.replace(/^\/Users\/(?!Shared(?:\/|$))[^/]+/, '~');

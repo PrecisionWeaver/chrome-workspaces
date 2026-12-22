@@ -14,6 +14,7 @@ import type { LoopsView } from '../loops/loops-view';
 import type { GitView } from '../source-control/git-view';
 import type { ToolView } from '../terminal/tool-view';
 import { $ } from '../ui/dom';
+import { homePath } from '../ui/format';
 import type { PaletteItem } from '../ui/palette';
 import type { WorkspaceList } from '../workspace-list/workspace-list';
 import type { PanelState } from './state';
@@ -117,7 +118,7 @@ export function createPaletteItems({
       items.push({
         kind: 'Workspace',
         label: ws.name,
-        hint: [ws.id === shown?.id ? 'current' : '', status === 'idle' ? '' : statusLabel(status, state.waiting[ws.id]), ws.cwd.replace(/^\/Users\/[^/]+/, '~')]
+        hint: [ws.id === shown?.id ? 'current' : '', status === 'idle' ? '' : statusLabel(status, state.waiting[ws.id]), homePath(ws.cwd)]
           .filter(Boolean)
           .join(' · '),
         run: () => openWorkspace(ws),

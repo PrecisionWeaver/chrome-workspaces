@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Workspace } from '../../../shared/protocol/workspace';
 import { launchSpec, monitorSpec, shellSpec } from './launch';
@@ -82,15 +86,27 @@ describe('launchSpec', () => {
   });
 
   it('attaches to the session instead when a resume fails because it is still running in the background', () => {
-    const command = launchSpec(workspace, { shell: '/bin/zsh', resumeId: RESUME }).args[3]!;
-    expect(command).toBe(
-      `${start(` --resume ${RESUME}`)} || { claude agents --json 2>/dev/null | grep -q '"sessionId": "${RESUME}"' && claude attach 169128c8; }; exec /bin/zsh -l -i`,
-    );
+    // A claude that refuses every resume and lists these sessions; what it is asked to attach to is printed.
+    const attached = (agents: object[]) => {
+      const bin = mkdtempSync(join(tmpdir(), 'cw-claude-'));
+      writeFileSync(join(bin, 'agents.json'), JSON.stringify(agents, null, 2));
+      writeFileSync(join(bin, 'claude'), `#!/bin/sh\ncase "$1" in agents) cat "${bin}/agents.json" ;; attach) echo "attach $2" ;; *) exit 1 ;; esac\n`);
+      chmodSync(join(bin, 'claude'), 0o755);
+      const command = launchSpec(workspace, { shell: '/bin/sh', resumeId: RESUME }).args[3]!.replace(/; exec .*$/, '');
+      return spawnSync('/bin/sh', ['-c', command], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' }).stdout.trim();
+    };
+    const other = { pid: 1, id: '0b7c1b4a', kind: 'background', sessionId: '0b7c1b4a-1234-4abc-8def-0123456789ab' };
+    expect(attached([other, { pid: 2, id: '169128c8', kind: 'background', sessionId: RESUME }])).toBe('attach 169128c8');
+    // After a /clear the job keeps its id while its session has a new one.
+    expect(attached([other, { pid: 2, id: 'aaaaaaaa', kind: 'background', sessionId: RESUME }])).toBe('attach aaaaaaaa');
+    // One in a terminal has no job to attach to, and one that is not listed is not running.
+    expect(attached([other, { pid: 2, kind: 'interactive', sessionId: RESUME }])).toBe('');
+    expect(attached([other])).toBe('');
   });
 
   it('falls back to attach after a wrapper command too, and never for a new conversation', () => {
     const wrapped = launchSpec(workspace, { shell: '/bin/zsh', resumeId: RESUME, command: 'hr' }).args[3]!;
-    expect(wrapped).toContain(`else claude --resume ${RESUME}; fi || { claude agents --json`);
+    expect(wrapped).toContain(`else claude --resume ${RESUME}; fi || { cw_job="$(claude agents --json`);
     expect(launchSpec(workspace, { shell: '/bin/zsh', resumeId: null }).args[3]).not.toContain('attach');
   });
 
