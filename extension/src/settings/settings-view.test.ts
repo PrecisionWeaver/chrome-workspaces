@@ -1360,6 +1360,17 @@ describe('redrawing', () => {
     expect($('settings-body').scrollTop).toBe(120);
   });
 
+  it('keeps the place in the list of your own sounds, in a card of its own', async () => {
+    const snapshot = makeSnapshot({ sounds: ['Glass', 'custom:chime.mp3'] });
+    await open(snapshot);
+    const names = cards().map((node) => node.dataset.key);
+    expect(names[names.indexOf('Notifications') + 1]).toBe('Your sounds');
+    const list = () => card('Your sounds').querySelector<HTMLElement>('.own-sounds')!;
+    list().scrollTop = 40;
+    view.setSystem({ type: 'system', snapshot, error: null });
+    expect(list().scrollTop).toBe(40);
+  });
+
   it('leaves a card with a focused dropdown in place, so the dropdown stays open', async () => {
     await open();
     const select = card('Preferences').querySelector<HTMLSelectElement>('select')!;

@@ -96,7 +96,8 @@ describe('viewing a file', () => {
     tabs()[1]!.click();
     h.setState(gitState({ files: [gitFile('a.ts', 'M', ' ')] }));
     expect(h.sentOfType('gitDiff')).toHaveLength(2);
-    expect(h.sentOfType('fileRead')).toHaveLength(2);
+    // The file tab is, though: what it shows may have changed with it.
+    expect(h.sentOfType('fileRead')).toHaveLength(3);
     // Closing the file tab moves to the diff tab beside it.
     tabs()[1]!.querySelector<HTMLElement>('.diff-tab-close')!.click();
     expect(tabs().map((tab) => tab.className)).toEqual(['diff-tab diff active']);

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
-import { open, stat } from 'node:fs/promises';
+import { lstat, open, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { GitBranch, GitCommit, GitCommitFile, GitCompare, GitFile, GitState } from '../../../shared/protocol/git';
@@ -244,6 +244,20 @@ function repoPaths(paths: readonly string[]): string[] {
   return [...paths];
 }
 
+// A status with more files than this is a checkout or a build gone astray, not work to follow edit by edit.
+const MAX_TIMED = 1000;
+
+/** The files with when each last changed on disk, which tells one edit from the next while the status letters stay the same. */
+async function withChangeTimes(root: string, files: GitFile[]): Promise<GitFile[]> {
+  if (files.length > MAX_TIMED) return files;
+  return Promise.all(
+    files.map(async (file) => {
+      const found = await lstat(join(root, file.path)).catch(() => null);
+      return found ? { ...file, changedAt: found.mtimeMs } : file;
+    }),
+  );
+}
+
 /** A path with symlinks resolved, or as given when it does not exist. */
 export const real = (path: string): string => {
   try {
@@ -263,7 +277,14 @@ export function createGitService(): GitService {
     const [s, l, where] = await Promise.all([status, log, locate(cwd)]);
     // A linked worktree's git directory differs from the one every worktree shares.
     const linked = real(where.gitDir) !== real(where.commonDir);
-    return { ...parseStatus(s.stdout), root: where.root, worktree: linked ? basename(where.root) : null, commits: parseLog(l.stdout) };
+    const parsed = parseStatus(s.stdout);
+    return {
+      ...parsed,
+      files: await withChangeTimes(where.root, parsed.files),
+      root: where.root,
+      worktree: linked ? basename(where.root) : null,
+      commits: parseLog(l.stdout),
+    };
   }
 
   /** The unified diff of a file: since the base, in a commit, or in the working tree against HEAD. */

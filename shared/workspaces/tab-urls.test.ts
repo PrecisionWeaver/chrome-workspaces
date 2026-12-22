@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { parseTabUrls, showsPage } from './tab-urls';
+import { MAX_URL_LENGTH } from '../protocol/protocol';
+import { parseTabUrls, showsPage, webPages } from './tab-urls';
+
+describe('webPages', () => {
+  it('keeps the web pages, leaving out one too long for the helper rather than losing them all with it', () => {
+    const long = `https://example.com/${'a'.repeat(MAX_URL_LENGTH)}`;
+    expect(webPages(['https://example.com/', 'chrome://settings', undefined, long])).toEqual(['https://example.com/']);
+    expect(parseTabUrls(long)).toEqual({ urls: [], invalid: [long] });
+  });
+});
 
 describe('parseTabUrls', () => {
   it('reads one address per line or space, adding https:// to a bare domain', () => {

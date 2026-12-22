@@ -137,15 +137,16 @@ export function renderTabs(ctx: GitViewContext): void {
 }
 
 /**
- * After a status answer: redraws the strip, and brings the diff showing up to date. A file whose status changed has a new
- * diff to ask for; one that no longer differs from HEAD has nothing left to show.
+ * After a status answer: redraws the strip, and brings the file showing up to date. One that changed on disk, or whose status did,
+ * is asked for again; a diff of one that no longer differs from HEAD has nothing left to show.
  */
 export function syncTabs(ctx: GitViewContext, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>): void {
   renderTabs(ctx);
-  if (!showingTab(ctx) || ctx.openKind !== 'diff') return;
+  if (!showingTab(ctx) || !ctx.workspaceId) return;
   const path = ctx.openPath as string;
   const now = after.get(path);
   if (now === before.get(path)) return;
-  if (now === undefined) ctx.diffBody.replaceChildren(el('div', 'No changes: this file now matches HEAD.', 'git-empty'));
-  else if (ctx.workspaceId) ctx.send({ type: 'gitDiff', id: ctx.workspaceId, path });
+  if (ctx.openKind === 'file') ctx.send({ type: 'fileRead', id: ctx.workspaceId, path });
+  else if (now === undefined) ctx.diffBody.replaceChildren(el('div', 'No changes: this file now matches HEAD.', 'git-empty'));
+  else ctx.send({ type: 'gitDiff', id: ctx.workspaceId, path });
 }

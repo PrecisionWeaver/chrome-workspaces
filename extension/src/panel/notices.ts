@@ -16,10 +16,14 @@ export interface Notices {
   showInstall(): void;
 }
 
-export function createNotices(): Notices {
+/** `onStarted` is called once the helper was told to start, so the connection need not wait out its backoff. */
+export function createNotices(onStarted: () => void = () => {}): Notices {
   const noticeEl = $<HTMLDivElement>('notice');
+  // Every failed reconnect says the helper is offline again; the bar is left alone, or it would wipe how starting it went.
+  let offline = false;
 
   function clear(): void {
+    offline = false;
     noticeEl.hidden = true;
     noticeEl.replaceChildren();
   }
@@ -43,14 +47,16 @@ export function createNotices(): Notices {
   }
 
   function showOffline(): void {
+    if (offline) return;
+    offline = true;
     const start = el('button', 'Start helper', 'notice-action');
     start.type = 'button';
     const message = el('span', 'Helper not running.');
     start.onclick = () => {
       start.disabled = true;
       message.textContent = 'Starting the helper…';
-      // On success the control connection's backoff reconnects and clears this notice.
-      startHelper().catch((error) => {
+      // On success the control connection reconnects and clears this notice.
+      startHelper().then(onStarted, (error) => {
         if (isHostMissing(error)) return showInstall();
         message.textContent = `Could not start the helper: ${errorMessage(error)}. Try npm run agent:start.`;
         start.disabled = false;

@@ -7,7 +7,7 @@ import { configCard, dataCard } from './settings-data';
 import { type ConfigEditor, createConfigEditor } from './settings-config-edit';
 import type { PrefsHandle, SettingsContext } from './settings-parts';
 import { setupCard, setupChecklist, shownWarnings, warningsCard } from './settings-attention';
-import { notificationsCard } from './settings-notifications';
+import { notificationsCard, soundsCard } from './settings-notifications';
 import { preferencesCard, SHORTCUTS, shortcutsCard } from './settings-preferences';
 import { helperCard, type HelperState, newHelperState, updateAnswered } from './settings-helper';
 import { newSessionsState, type SessionsState, workspacesCard } from './settings-sessions';
@@ -108,6 +108,7 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
 
   function render(): void {
     const scroll = body.scrollTop;
+    const soundsScroll = grid.querySelector('.own-sounds')?.scrollTop ?? 0;
     updatedEl.textContent = snapshot ? `updated ${new Date(snapshot.takenAt).toLocaleTimeString()}` : '';
     if (!snapshot) {
       grid.replaceChildren(el('div', error ? `Could not read the system: ${error}` : 'Loading…', 'settings-empty'));
@@ -122,6 +123,8 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
       workspacesCard(ctx, sessions, snapshot),
       preferencesCard(prefsHandle),
       notificationsCard(ctx, prefsHandle, snapshot.sounds),
+      // An older helper keeps no sounds of the user's own.
+      ...(snapshot.sounds ? [soundsCard(ctx, prefsHandle, snapshot.sounds)] : []),
       shortcutsCard(shortcuts),
       helperCard(ctx, helper, snapshot),
       dataCard(ctx, snapshot),
@@ -148,6 +151,8 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
       placement = null;
     }
     body.scrollTop = scroll;
+    const ownSounds = grid.querySelector('.own-sounds');
+    if (ownSounds) ownSounds.scrollTop = soundsScroll;
     for (const list of grid.querySelectorAll<HTMLElement>('.procs[data-session]'))
       list.scrollTop = sessions.procScroll.get(list.dataset.session as string) ?? 0;
   }

@@ -1,4 +1,5 @@
 import { matchGroups, matchWindows } from '../../shared/workspaces/pairing';
+import { webPages } from '../../shared/workspaces/tab-urls';
 import type { ControlToClient } from '../../shared/protocol/protocol';
 import type { Workspace } from '../../shared/protocol/workspace';
 import { installAttention } from './background/attention';
@@ -41,8 +42,14 @@ const control = connectControl(handle, undefined, { holdMs: 30_000 });
 const browserCall = placeClaudeGroups(() => workspaces);
 const send = control.send.bind(control);
 const sendMenu = installSendMenu({ workspaces: () => workspaces, send });
-const attention = installAttention({ workspaces: () => workspaces, open: (workspace) => void switchTo(workspace, send, workspaces), send });
+const attention = installAttention({ workspaces: () => workspaces, open: (workspace) => goTo(workspace), send });
 const orderSync = installOrderSync({ workspaces: () => workspaces, send });
+
+/** Shows a workspace: its window or group comes forward, and the panel there follows, which a tab coming forward does not always bring about. */
+function goTo(workspace: Workspace): void {
+  void select(workspace);
+  void switchTo(workspace, send, workspaces);
+}
 
 function find(id: string): Workspace | undefined {
   return workspaces.find((ws) => ws.id === id);
@@ -86,7 +93,7 @@ function handle(message: ControlToClient): void {
     }
     case 'focus': {
       const workspace = find(message.id);
-      if (workspace) void switchTo(workspace, send, workspaces);
+      if (workspace) goTo(workspace);
       break;
     }
     case 'closeTabs':
@@ -150,9 +157,7 @@ async function syncGroupTitles(): Promise<void> {
   }
 }
 
-function webUrls(tabs: chrome.tabs.Tab[]): string[] {
-  return tabs.flatMap((tab) => (tab.url && /^https?:/.test(tab.url) ? [tab.url] : []));
-}
+const webUrls = (tabs: chrome.tabs.Tab[]): string[] => webPages(tabs.map((tab) => tab.url));
 
 // Tracked as it changes so a shortcut can pick the next workspace without awaiting: opening the
 // side panel only works synchronously inside the shortcut's user gesture.
@@ -178,8 +183,7 @@ function cycle(step: 1 | -1): void {
   if (next.id === list[current]?.id) return;
   // Reopens the panel in a window whose panel closed, e.g. after the extension reloaded.
   if (next.windowId !== null) chrome.sidePanel.open({ windowId: next.windowId }).catch(() => {});
-  void select(next);
-  void switchTo(next, send, workspaces);
+  goTo(next);
 }
 
 // Remember each workspace window's tabs so it can be re-paired after Chrome restarts.

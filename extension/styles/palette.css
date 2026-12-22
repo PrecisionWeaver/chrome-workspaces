@@ -57,7 +57,10 @@
 
 .palette-kind {
   flex: none;
-  width: 118px;
+  width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--faint);
   font-size: 11px;
 }
@@ -78,6 +81,13 @@
   white-space: nowrap;
   color: var(--muted);
   font-size: 11px;
+}
+
+/* At side-panel width the name needs the room more than the note after it. */
+@media (max-width: 480px) {
+  .palette-hint {
+    display: none;
+  }
 }
 
 /* The heading over results found elsewhere (the conversations), drawn as a section header. */

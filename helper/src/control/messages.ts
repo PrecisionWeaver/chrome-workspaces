@@ -1,7 +1,9 @@
 import {
   MAX_CONVERSATION_QUERY,
   MAX_PROMPT_LENGTH,
+  MAX_SEND_TEXT,
   MAX_TAB_URLS,
+  MAX_URL_LENGTH,
   MIN_CONVERSATION_QUERY,
   MODEL_PATTERN,
   type ClientMessage,
@@ -23,7 +25,7 @@ function isWindowId(value: unknown): value is number {
 }
 
 function isWebUrl(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 2048 && /^https?:\/\/\S+$/i.test(value);
+  return typeof value === 'string' && value.length <= MAX_URL_LENGTH && /^https?:\/\/\S+$/i.test(value);
 }
 
 function isWorkspaceName(value: unknown): value is string {
@@ -104,7 +106,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         (m.groupId === undefined || isWindowId(m.groupId)) &&
         Array.isArray(m.urls) &&
         m.urls.length <= 500 &&
-        m.urls.every((u) => typeof u === 'string' && u.length <= 4096)
+        m.urls.every((u) => typeof u === 'string' && u.length <= MAX_URL_LENGTH)
       );
     case 'remove':
       return typeof m.id === 'string' && (m.closeTabs === undefined || typeof m.closeTabs === 'boolean');
@@ -128,7 +130,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         (m.parent === undefined || m.parent === null)
       );
     case 'sendText':
-      return typeof m.id === 'string' && typeof m.text === 'string' && m.text.length > 0 && m.text.length <= 100_000;
+      return typeof m.id === 'string' && typeof m.text === 'string' && m.text.length > 0 && m.text.length <= MAX_SEND_TEXT;
     case 'order':
       return Array.isArray(m.ids) && m.ids.length <= 500 && m.ids.every((id) => typeof id === 'string');
     case 'move':

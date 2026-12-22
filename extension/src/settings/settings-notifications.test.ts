@@ -5,7 +5,7 @@ import { MAX_SOUND_BYTES, type PlayableSound } from '../../../shared/workspaces/
 import { installChrome } from '../../testing/chrome-mock';
 import { NOTICE_KINDS, type NoticeKind, type NoticePref, normalizePrefs, type Prefs } from '../app/prefs';
 import { createArming } from '../ui/dom';
-import { notificationsCard } from './settings-notifications';
+import { notificationsCard, soundsCard } from './settings-notifications';
 import type { PrefsHandle, SettingsContext } from './settings-parts';
 
 const SOUNDS: PlayableSound[] = ['Glass', 'Ping', 'Bamboo', 'custom:chime.mp3', 'custom:horn.wav'];
@@ -152,11 +152,33 @@ describe('notificationsCard', () => {
     expect(hint.hidden).toBe(true);
   });
 
-  it('offers the system sounds, and no way to add any, with an older helper', () => {
+  it('offers the system sounds with an older helper', () => {
     store({ question: { on: true, sound: 'default' } });
     const card = notificationsCard(ctx, handle);
     expect(options(card, 'question')).toContain('Submarine');
+  });
+});
+
+describe('soundsCard', () => {
+  const mountSounds = (sounds: PlayableSound[] = SOUNDS): HTMLElement => {
+    const card = soundsCard(ctx, handle, sounds);
+    document.body.replaceChildren(card);
+    return card;
+  };
+
+  it('lists only your own sounds, counted, each played by its name', () => {
+    const card = mountSounds(['Glass', 'custom:chime.mp3', 'custom:horn.wav']);
+    expect(card.querySelector('h3')!.textContent).toBe('Your sounds · 2');
+    expect([...card.querySelectorAll('.own-sound-play')].map((play) => play.textContent)).toEqual(['chime', 'horn']);
+    card.querySelector<HTMLButtonElement>('[aria-label="Play horn"]')!.click();
+    expect(sent).toEqual([{ type: 'playSound', sound: 'custom:horn.wav' }]);
+  });
+
+  it('says what it is for while there are none', () => {
+    const card = mountSounds(['Glass']);
     expect(card.querySelector('.own-sounds')).toBeNull();
+    expect(card.textContent).toContain('Add sound files of your own');
+    expect(at(card, 'add-sound')).not.toBeNull();
   });
 
   it('adds several sound files at once, and says why one was not added', async () => {
@@ -164,7 +186,7 @@ describe('notificationsCard', () => {
     vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
       inputs.push(this);
     });
-    const add = at(mount(), 'add-sound');
+    const add = at(mountSounds(), 'add-sound');
     const choose = (...files: File[]) => {
       add.click();
       expect(inputs.at(-1)!.multiple).toBe(true);
@@ -191,7 +213,7 @@ describe('notificationsCard', () => {
       finished: { on: false, sound: ['Glass', 'custom:chime.mp3'] },
       review: { on: true, sound: 'none' },
     });
-    const press = () => mount().querySelector<HTMLButtonElement>('[aria-label="Remove chime"]')!.click();
+    const press = () => mountSounds().querySelector<HTMLButtonElement>('[aria-label="Remove chime"]')!.click();
     press();
     expect(sent).toEqual([]);
     press();

@@ -39,6 +39,8 @@ export interface ControlConnection {
   /** Returns false when the helper is not connected (a connection that holds sends it on the next open). */
   send(message: ControlToHelper): boolean;
   readonly connected: boolean;
+  /** Tries again now, and soon after if that fails, instead of waiting out a long outage's backoff. */
+  reconnect(): void;
 }
 
 /**
@@ -57,11 +59,13 @@ export function connectControl(
   let socket: WebSocket | null = null;
   let delay = 1000;
   let ping: ReturnType<typeof setInterval> | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let held: { message: ControlToHelper; at: number }[] = [];
 
   const setConnected = (value: boolean) => onConnectedChange?.(value);
 
   async function connect(): Promise<void> {
+    retryTimer = undefined;
     try {
       const ws = openSocket(await getHelper(), '/control');
       socket = ws;
@@ -87,7 +91,7 @@ export function connectControl(
   }
 
   function retry(): void {
-    setTimeout(() => void connect(), delay);
+    retryTimer = setTimeout(() => void connect(), delay);
     delay = Math.min(delay * 2, 30_000);
   }
 
@@ -107,6 +111,13 @@ export function connectControl(
     },
     get connected() {
       return socket?.readyState === WebSocket.OPEN;
+    },
+    reconnect() {
+      // With no timer waiting, an attempt is already under way.
+      if (retryTimer === undefined) return;
+      clearTimeout(retryTimer);
+      delay = 1000;
+      void connect();
     },
   };
 }

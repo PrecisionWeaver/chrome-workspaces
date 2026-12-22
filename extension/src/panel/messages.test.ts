@@ -90,6 +90,8 @@ describe('routing', () => {
     [{ type: 'git', id: 'a', state: null, error: null }, () => views.git.setState, undefined as unknown as unknown[]],
     [{ type: 'gitResult', id: 'a', action: 'commit', ok: true, message: '' }, () => views.git.setResult, undefined as unknown as unknown[]],
     [{ type: 'createError', name: 'acme/app', message: 'no such repo' }, () => showNotice, ['no such repo']],
+    [{ type: 'rejected', request: 'gitSave' }, () => showNotice, [expect.stringMatching(/^Nothing was committed: /)]],
+    [{ type: 'rejected', request: 'pair' }, () => showNotice, [expect.stringMatching(/^The helper refused a request \(pair\): /)]],
   ])('sends %o to its view', (message, target, args) => {
     handle(message);
     const fn = target();

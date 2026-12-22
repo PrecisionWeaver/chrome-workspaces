@@ -49,7 +49,7 @@ const pickerEl = $<HTMLElement>('picker');
 const terminalEl = $<HTMLDivElement>('terminal');
 
 const state = createPanelState();
-const notices = createNotices();
+const notices = createNotices(() => control.reconnect());
 // Something the panel was asked to do that did not happen: a message not sent, a workspace not made, a file not added.
 const failed = (text: string) => toast(text, { kind: 'bad' });
 

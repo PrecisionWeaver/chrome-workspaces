@@ -239,6 +239,8 @@ body.collapsed:not(.peek) #new .label {
   margin: 0;
   padding: 0 6px;
   flex: 1;
+  /* A few rows always show, however many sections are open below. */
+  min-height: 96px;
   overflow-y: auto;
 }
 
@@ -505,6 +507,8 @@ body.collapsed:not(.peek) #new .label {
   flex: 0 1 auto;
   min-height: 0;
   max-height: 45%;
+  /* Squeezed below its search and filters, it is cut off rather than drawn over the stats; the drag handle on its top edge stays whole. */
+  clip-path: inset(-8px 0 0);
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--border);

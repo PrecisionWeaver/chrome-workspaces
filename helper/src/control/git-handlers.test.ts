@@ -149,15 +149,17 @@ describe('git requests over the control channel', () => {
     });
     expect(messages.find((m) => m.type === 'gitCompare')).toMatchObject({ compare: { base: 'main', ahead: 0 }, error: null });
 
-    // Malformed writes never reach git: no reply of any kind.
+    // Malformed writes never reach git: each is only refused.
     const before = messages.length;
     ws.send(JSON.stringify({ type: 'gitStage', id: workspace.id, paths: 'f.txt', stage: true }));
     ws.send(JSON.stringify({ type: 'gitDiscard', id: workspace.id, paths: [''] }));
     ws.send(JSON.stringify({ type: 'gitSave', id: workspace.id, message: 5 }));
     ws.send(JSON.stringify({ type: 'gitSwitch', id: workspace.id, branch: '' }));
     ws.send(JSON.stringify({ type: 'system' }));
-    await waitFor(() => messages.length > before);
-    expect(messages.slice(before).every((m) => m.type === 'system')).toBe(true);
+    await waitFor(() => messages.slice(before).some((m) => m.type === 'system'));
+    expect(messages.slice(before).filter((m) => m.type !== 'system')).toEqual(
+      ['gitStage', 'gitDiscard', 'gitSave', 'gitSwitch'].map((request) => ({ type: 'rejected', request })),
+    );
     ws.close();
   });
 

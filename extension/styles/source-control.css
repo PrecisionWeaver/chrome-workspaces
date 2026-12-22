@@ -28,6 +28,8 @@
 #files.collapsed,
 #reviews.collapsed,
 #activity.collapsed {
+  /* Its header is all there is, so it is never squeezed to make room for the list. */
+  flex: none;
   height: auto !important;
 }
 
@@ -710,6 +712,11 @@ button.git-branch-name:hover {
 
 .diff-line.del {
   background: color-mix(in srgb, var(--bad) 28%, transparent);
+}
+
+/* The faint gray of numbers and comments is lost on the green and the red. */
+.diff-line:is(.add, .del) :is(.diff-num, .hljs-comment) {
+  color: color-mix(in srgb, var(--text) 75%, transparent);
 }
 
 /* A hunk starts a new stretch of the file: a hairline above its header, which reads as a note rather than a line of code. */

@@ -34,6 +34,7 @@ select,
 /* The small buttons inside a row: a loop step's tools, a session's and a process's actions. */
 .loops-step-card .loops-step-tools .settings-btn,
 .session-actions .settings-btn,
+.own-sounds .settings-btn,
 .proc-actions .settings-btn {
   min-height: var(--control-h-sm);
   padding-top: 0;

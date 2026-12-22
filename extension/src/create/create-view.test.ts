@@ -102,10 +102,48 @@ describe('opening and closing', () => {
     type('create-name', 'old');
     type('create-filter', 'old');
     $('create').scrollTop = 99;
+    $('create-close').click();
     await open();
     expect($<HTMLInputElement>('create-name').value).toBe('');
     expect($<HTMLInputElement>('create-filter').value).toBe('');
     expect($('create').scrollTop).toBe(0);
+  });
+
+  it('keeps what was filled in when another view takes its place, and puts it back over the remembered choices', async () => {
+    fake.storage.local.newWorktree = false;
+    here = { windowId: 1, workspace: undefined };
+    await open();
+    type('create-name', 'PROJ-123 fix login');
+    type('create-tabs', 'https://example.com/a');
+    choose('text');
+    type('create-message-text', 'Start with the failing test.');
+    $<HTMLInputElement>('create-worktree').click();
+    click('#create-color .swatch[data-group="blue"]');
+    click('#create-window [data-value="new"]');
+    view.close();
+    await open();
+    expect($<HTMLInputElement>('create-name').value).toBe('PROJ-123 fix login');
+    expect($<HTMLTextAreaElement>('create-tabs').value).toBe('https://example.com/a');
+    expect($('create-message').hidden).toBe(false);
+    submit();
+    expect(created()).toMatchObject({
+      name: 'PROJ-123 fix login',
+      windowId: null,
+      prompt: 'Start with the failing test.',
+      color: 'blue',
+      worktree: expect.any(String),
+    });
+    // Made, so there is nothing left to come back to.
+    await open();
+    expect($<HTMLInputElement>('create-name').value).toBe('');
+  });
+
+  it('gives a draft back only to what it was for', async () => {
+    await open();
+    type('create-name', 'mine');
+    view.close();
+    await open(makeReview({ url: PR }));
+    expect($<HTMLInputElement>('create-name').value).toBe('app#12');
   });
 });
 

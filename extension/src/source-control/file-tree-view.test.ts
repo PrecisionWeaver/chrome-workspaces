@@ -27,6 +27,24 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the Files tree', () => {
+  it('asks again for a new file it does not list, not for one that was deleted', () => {
+    tree.setWorkspace(makeWorkspace({ id: 'ws-a' }));
+    answer(PATHS);
+    sent.length = 0;
+    tree.setChanged([gitFile('gone.ts', 'D', ' ')]);
+    expect(sent).toEqual([]);
+    tree.setChanged([gitFile('new.ts', '?', '?')]);
+    expect(sent).toEqual([{ type: 'fileTree', id: 'ws-a' }]);
+  });
+
+  it('keeps the keyboard on its row through a status poll', () => {
+    tree.setWorkspace(makeWorkspace({ id: 'ws-a' }));
+    answer(PATHS);
+    row('README.md').focus();
+    tree.setChanged([gitFile('README.md')]);
+    expect((document.activeElement as HTMLElement).dataset.path).toBe('README.md');
+  });
+
   it('asks for the tree when a workspace is shown, and draws it folders first and closed', () => {
     expect($('files-body').textContent).toBe('No workspace.');
     tree.setWorkspace(makeWorkspace({ id: 'ws-a' }));

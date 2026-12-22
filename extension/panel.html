@@ -43,6 +43,7 @@
         <line x1="6" y1="6" x2="18" y2="18" />
       </symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" /></symbol>
       <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /></symbol>
       <symbol id="i-clock" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="10" />
@@ -408,7 +409,7 @@
       <div id="tiles" class="tiles" hidden></div>
       <div id="palette" hidden>
         <div id="palette-box" role="dialog" aria-label="Command palette">
-          <input id="palette-input" role="combobox" aria-expanded="true" aria-controls="palette-results" aria-autocomplete="list" aria-label="Search workspaces, reviews, commands and conversations" placeholder="Search workspaces, reviews, commands and conversations" autocomplete="off" spellcheck="false" />
+          <input id="palette-input" role="combobox" aria-expanded="true" aria-controls="palette-results" aria-autocomplete="list" aria-label="Search workspaces, reviews, commands and conversations" placeholder="Search or run a command" autocomplete="off" spellcheck="false" />
           <!-- biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the palette is an ARIA listbox -->
           <ul id="palette-results" role="listbox"></ul>
           <div id="palette-foot">↑↓ to move · Enter to choose · Esc to close</div>
