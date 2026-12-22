@@ -207,6 +207,8 @@ describe('opening workspaces', () => {
 
     expect(fake.group(groupId)?.collapsed).toBe(false);
     expect(fake.mock.windows.create).not.toHaveBeenCalled();
+    // The panel follows, even when no tab of the window changes to tell it to.
+    expect(fake.storage.local.selectedByWindow).toEqual({ [windowId]: 'ws-a' });
   });
 });
 

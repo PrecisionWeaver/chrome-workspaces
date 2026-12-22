@@ -14,6 +14,8 @@ export interface GitFile {
   worktree: string;
   /** Where a renamed or copied file came from. */
   from?: string;
+  /** When the file on disk last changed (epoch ms); its letters stay the same through edit after edit. Absent when it is gone. */
+  changedAt?: number;
 }
 
 export interface GitCommit {

@@ -239,6 +239,22 @@ describe('the renderer and character widths', () => {
     }
   });
 
+  it('does not count losses that are far apart toward giving up', () => {
+    vi.useFakeTimers();
+    try {
+      createSessionTerminal(send).open(document.createElement('div'));
+      const webglAddons = () => term().addons.filter((addon) => addon instanceof FakeWebgl) as FakeWebgl[];
+      for (let i = 0; i < 6; i++) {
+        vi.advanceTimersByTime(120_000);
+        webglAddons().at(-1)!.contextLoss!();
+        vi.advanceTimersByTime(1000);
+      }
+      expect(webglAddons()).toHaveLength(7);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('gives up on WebGL after three lost contexts', () => {
     vi.useFakeTimers();
     try {

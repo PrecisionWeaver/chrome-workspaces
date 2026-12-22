@@ -18,7 +18,7 @@ import { NOTICE_KINDS, type NoticeKind, type NoticePref } from '../app/prefs';
 import { el, icon } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
 import { readBase64 } from '../ui/read-base64';
-import { card, guarded, plain, type PrefsHandle, row, type SettingsContext } from './settings-parts';
+import { actions, card, guarded, plain, type PrefsHandle, type SettingsContext } from './settings-parts';
 
 /** What each kind is called, when it comes, and the notification its Test shows. */
 const KINDS: Record<NoticeKind, { label: string; hint: string; title: string; message: string }> = {
@@ -182,9 +182,43 @@ function dropSound(prefs: PrefsHandle, sound: CustomSound): void {
   prefs.set({ notices: next as Record<NoticeKind, NoticePref> });
 }
 
-/** The sounds the user added, each with a way to remove it, and the button that adds more. */
-function ownSounds(ctx: SettingsContext, prefs: PrefsHandle, sounds: readonly CustomSound[]): HTMLElement {
-  const list = el('div', '', 'own-sounds');
+/** What is typed in the sounds' own search, kept outside the card because every poll draws the card again. */
+export interface SoundSearch {
+  query: string;
+}
+
+/** About how many sounds the list shows before it scrolls. */
+const SOUNDS_IN_VIEW = 7;
+
+function soundSearch(find: SoundSearch, narrow: () => void): HTMLInputElement {
+  const box = Object.assign(el('input', '', 'sound-search'), {
+    type: 'search',
+    placeholder: 'Search your sounds',
+    value: find.query,
+    autocomplete: 'off',
+    spellcheck: false,
+  });
+  box.setAttribute('aria-label', 'Search your sounds');
+  box.dataset.focus = 'sound-search';
+  const set = (query: string) => {
+    find.query = query;
+    narrow();
+  };
+  box.addEventListener('input', () => set(box.value));
+  box.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !box.value) return;
+    // Clears the search rather than leaving Settings.
+    event.stopPropagation();
+    event.preventDefault();
+    box.value = '';
+    set('');
+  });
+  return box;
+}
+
+/** The sounds the user added, each played by its name and with a way to remove it, in a list that scrolls once it is long, and the button that adds more. */
+export function soundsCard(ctx: SettingsContext, prefs: PrefsHandle, all: readonly PlayableSound[], find: SoundSearch): HTMLElement {
+  const sounds = all.filter(isCustomSound);
   const add = plain(
     'Add sounds…',
     () => {
@@ -198,18 +232,47 @@ function ownSounds(ctx: SettingsContext, prefs: PrefsHandle, sounds: readonly Cu
     'AIFF, WAV, MP3, M4A, M4R, AAC or CAF files; the first 10 seconds of each are played',
   );
   add.dataset.focus = 'add-sound';
-  list.append(row('Your sounds', add));
-  for (const sound of sounds) {
-    const remove = guarded(ctx, `remove-${sound}`, 'Remove', 'Remove it?', () => {
-      if (ctx.send({ type: 'admin', request: { action: 'removeSound', sound } })) dropSound(prefs, sound);
-    });
-    remove.setAttribute('aria-label', `Remove ${soundLabel(sound)}`);
-    list.append(row(soundLabel(sound), remove, customFile(sound)));
-  }
-  return list;
+  const list = el('ul', '', 'own-sounds');
+  const none = el('p', 'No sounds match.', 'settings-note');
+  const rows = sounds.map((sound) => ({ name: soundLabel(sound).toLowerCase(), line: ownSound(ctx, prefs, sound) }));
+  list.append(...rows.map(({ line }) => line));
+  const narrow = () => {
+    const words = find.query.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const { name, line } of rows) line.hidden = !words.every((word) => name.includes(word));
+    list.hidden = rows.every(({ line }) => line.hidden);
+    none.hidden = !list.hidden;
+  };
+  // A list that fits needs no search, unless one is under way as sounds are removed.
+  const searchable = sounds.length > SOUNDS_IN_VIEW || (sounds.length > 0 && find.query !== '');
+  if (!searchable) find.query = '';
+  narrow();
+  return card(
+    sounds.length > 0 ? `Your sounds · ${sounds.length}` : 'Your sounds',
+    ...(searchable ? [soundSearch(find, narrow)] : []),
+    ...(sounds.length > 0 ? [list, none] : [el('p', 'Add sound files of your own, then pick them for any notification.', 'settings-note')]),
+    actions(add),
+  );
 }
 
-/** What there is a desktop notification for, and the sounds of each. `sounds` is absent from a helper that plays only the system's and keeps none. */
+function ownSound(ctx: SettingsContext, prefs: PrefsHandle, sound: CustomSound): HTMLElement {
+  const name = soundLabel(sound);
+  const play = el('button', '', 'own-sound-play');
+  play.type = 'button';
+  play.append(icon('play'), el('span', name));
+  play.title = `Play ${customFile(sound)}`;
+  play.setAttribute('aria-label', `Play ${name}`);
+  play.dataset.focus = `own-${sound}`;
+  play.addEventListener('click', () => void ctx.send({ type: 'playSound', sound }));
+  const remove = guarded(ctx, `remove-${sound}`, 'Remove', 'Remove it?', () => {
+    if (ctx.send({ type: 'admin', request: { action: 'removeSound', sound } })) dropSound(prefs, sound);
+  });
+  remove.setAttribute('aria-label', `Remove ${name}`);
+  const line = el('li');
+  line.append(play, remove);
+  return line;
+}
+
+/** What there is a desktop notification for, and the sounds of each. `sounds` is absent from a helper that plays only the system's. */
 export function notificationsCard(ctx: SettingsContext, prefs: PrefsHandle, sounds?: readonly PlayableSound[]): HTMLElement {
   const hint = el(
     'p',
@@ -225,6 +288,5 @@ export function notificationsCard(ctx: SettingsContext, prefs: PrefsHandle, soun
     el('p', 'With more than one sound, each notification plays one at random.', 'settings-note'),
     ...NOTICE_KINDS.map((kind) => noticeRow(kind, ctx, prefs, sounds ?? SYSTEM_SOUNDS, showHint)),
     hint,
-    ...(sounds ? [ownSounds(ctx, prefs, sounds.filter(isCustomSound))] : []),
   );
 }

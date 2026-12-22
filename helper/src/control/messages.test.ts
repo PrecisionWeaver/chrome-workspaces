@@ -49,7 +49,7 @@ describe('isControlToHelper', () => {
     bad({ type: 'tabs', windowId: 3, urls: [1] });
     ok({ type: 'tabs', windowId: 3, urls: Array.from({ length: 500 }, (_, n) => `https://example.com/${n}`) });
     bad({ type: 'tabs', windowId: 3, urls: Array.from({ length: 501 }, (_, n) => `https://example.com/${n}`) });
-    bad({ type: 'tabs', windowId: 3, urls: [`https://example.com/${'a'.repeat(4100)}`] });
+    bad({ type: 'tabs', windowId: 3, urls: [`https://example.com/${'a'.repeat(8200)}`] });
   });
 
   it('bounds a workspace name', () => {

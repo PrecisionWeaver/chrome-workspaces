@@ -36,6 +36,12 @@ export const MAX_PROMPT_LENGTH = 8000;
 
 export const MAX_TAB_URLS = 20;
 
+/** The longest web address the helper takes; a sign-in or dashboard link can run to thousands of characters. */
+export const MAX_URL_LENGTH = 8192;
+
+/** The most text a `sendText` carries; the helper pastes the start of it and says so. */
+export const MAX_SEND_TEXT = 100_000;
+
 /** The shortest query the palette sends to search the conversations, and the longest the helper takes. */
 export const MIN_CONVERSATION_QUERY = 3;
 export const MAX_CONVERSATION_QUERY = 200;
@@ -143,6 +149,8 @@ export type ControlToClient =
   | { type: 'sent'; id: string; ok: boolean; message: string }
   /** A `create` that made no workspace, and why; sent to the context that asked. */
   | { type: 'createError'; name: string; message: string }
+  /** The helper refused a message it could not take (a value too long, say), so what it asked for did not happen. */
+  | { type: 'rejected'; request: string }
   /** Reply to `system`, to the client that asked. */
   | { type: 'system'; snapshot: SystemSnapshot | null; error: string | null }
   | { type: 'adminResult'; action: AdminAction['action']; ok: boolean; message: string }

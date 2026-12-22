@@ -47,6 +47,20 @@ describe('the helper offline', () => {
     expect(action().disabled).toBe(true);
   });
 
+  it('keeps saying how starting it went while reconnects go on failing, and reconnects at once when it started', async () => {
+    const started = vi.fn();
+    notices = createNotices(started);
+    notices.showOffline();
+    action().click();
+    notices.showOffline();
+    expect(notice().textContent).toContain('Starting the helper…');
+    await flush();
+    expect(started).toHaveBeenCalledTimes(1);
+    notices.clear();
+    notices.showOffline();
+    expect(notice().textContent).toContain('Helper not running.');
+  });
+
   it('says why starting failed and lets it be tried again', async () => {
     startHelper.mockRejectedValue(new Error('not installed'));
     notices.showOffline();

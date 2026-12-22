@@ -1,6 +1,6 @@
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
 import type { WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
-import type { BranchPr, GitBranch, GitState } from '../../../shared/protocol/git';
+import type { BranchPr, GitBranch, GitFile, GitState } from '../../../shared/protocol/git';
 import type { PrDetails } from '../../../shared/protocol/pull-requests';
 import { $, type Arming, createArming, el, wireBack } from '../ui/dom';
 import { collapsible } from '../ui/collapsible';
@@ -106,6 +106,9 @@ export interface GitViewContext extends GitViewOptions {
   closeDiff(): void;
 }
 
+/** What tells one state of a changed file from the next. */
+const stampOf = (file: GitFile): string => `${file.index}${file.worktree} ${file.changedAt ?? ''}`;
+
 const POLL_MS = 5000;
 // The longest the refresh button waits for a status answer before it frees itself.
 const REFRESH_TIMEOUT_MS = 30_000;
@@ -130,7 +133,7 @@ export function createGitView(options: GitViewOptions): GitView {
   // A status request is out; the refresh button waits for its answer.
   let refreshing = false;
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-  // Path → "XY" from the previous answer, to spot what changed since.
+  // Path → its letters and when it last changed, from the previous answer, to spot what changed since.
   let previous = new Map<string, string>();
   let freshTimer: ReturnType<typeof setTimeout> | undefined;
   let checksAt = 0;
@@ -170,8 +173,22 @@ export function createGitView(options: GitViewOptions): GitView {
     render,
     closeDiff: close,
   };
-  // Each workspace keeps its own tabs while another is in view.
+  // Each workspace keeps its own tabs, and a commit message under way, while another is in view.
   const tabSets = new Map<string, TabSet>();
+  const messages = new Map<string, string>();
+  /** What the view's body was last drawn from, and the node that made, to tell a refresh of it from a file just opened. */
+  let drawn: { content: string; node: Element | null } | null = null;
+
+  /** Draws a file's diff or text. A refresh with nothing new leaves it alone, selection and all; one with something keeps its place. */
+  function drawBody(content: string, draw: () => void): void {
+    const body = ctx.diffBody;
+    const refreshed = drawn?.node != null && drawn.node === body.firstElementChild;
+    if (refreshed && drawn?.content === content) return;
+    const { scrollTop, scrollLeft } = body;
+    draw();
+    if (refreshed) body.scrollTo(scrollLeft, scrollTop);
+    drawn = { content, node: body.firstElementChild };
+  }
 
   const collapsed = () => section.classList.contains('collapsed');
 
@@ -266,7 +283,10 @@ export function createGitView(options: GitViewOptions): GitView {
     setWorkspace(workspace) {
       const id = workspace?.id ?? null;
       if (id === ctx.workspaceId) return;
-      if (ctx.workspaceId) tabSets.set(ctx.workspaceId, ctx.tabs);
+      if (ctx.workspaceId) {
+        tabSets.set(ctx.workspaceId, ctx.tabs);
+        messages.set(ctx.workspaceId, ctx.messageInput.value);
+      }
       ctx.workspaceId = id;
       ctx.tabs = (id && tabSets.get(id)) || emptyTabs();
       ctx.state = null;
@@ -278,7 +298,7 @@ export function createGitView(options: GitViewOptions): GitView {
       ctx.pushing = false;
       ctx.arming.clear();
       ctx.branches = [];
-      ctx.messageInput.value = '';
+      ctx.messageInput.value = (id && messages.get(id)) || '';
       ctx.filter = searchInput.value = '';
       loaded = false;
       answered = false;
@@ -308,9 +328,9 @@ export function createGitView(options: GitViewOptions): GitView {
         refresh();
       }
       if (state) {
-        // After the first answer, a file whose status differs from the last answer is highlighted: it is what claude just touched.
-        if (loaded) for (const f of state.files) if (previous.get(f.path) !== `${f.index}${f.worktree}`) ctx.fresh.add(f.path);
-        previous = new Map(state.files.map((f) => [f.path, `${f.index}${f.worktree}`]));
+        // After the first answer, a file that changed since the last answer is highlighted: it is what claude just touched.
+        if (loaded) for (const f of state.files) if (previous.get(f.path) !== stampOf(f)) ctx.fresh.add(f.path);
+        previous = new Map(state.files.map((f) => [f.path, stampOf(f)]));
         syncTabs(ctx, loaded ? before : previous, previous);
         loaded = true;
         if (ctx.fresh.size) {
@@ -334,15 +354,17 @@ export function createGitView(options: GitViewOptions): GitView {
     setDiff(message) {
       if (message.id !== ctx.workspaceId || ctx.openKind !== 'diff' || message.sha !== ctx.openSha || message.path !== ctx.openPath) return;
       if (message.error) ctx.diffBody.replaceChildren(el('div', `Could not read the diff: ${message.error}`, 'git-empty'));
-      else renderDiff(ctx, message.diff, message.truncated, message.context);
+      else
+        drawBody(JSON.stringify([message.diff, message.truncated, message.context]), () => renderDiff(ctx, message.diff, message.truncated, message.context));
     },
     setFile(message) {
       if (message.id !== ctx.workspaceId || !ctx.isOpen || ctx.openKind !== 'file' || message.path !== ctx.openPath) return;
       if (message.error) ctx.diffBody.replaceChildren(el('div', `Could not read the file: ${message.error}`, 'git-empty'));
-      else renderFile(ctx, message);
+      else drawBody(JSON.stringify([message.content, message.truncated, message.binary]), () => renderFile(ctx, message));
     },
     openFile: (path, pin = false) => openTab(ctx, path, pin, 'file'),
     setResult(message) {
+      if (message.ok && message.action === 'commit') messages.delete(message.id);
       if (message.id !== ctx.workspaceId) return;
       showNotice(message.message, message.ok);
       if (message.ok && message.action === 'commit') ctx.messageInput.value = '';

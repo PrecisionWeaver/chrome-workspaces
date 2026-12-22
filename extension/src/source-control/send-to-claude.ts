@@ -1,3 +1,4 @@
+import { MAX_SEND_TEXT } from '../../../shared/protocol/protocol';
 import { diffExcerpt, fileExcerpt, spannedLines } from '../../../shared/lib/code-excerpt';
 import type { DiffRow } from '../../../shared/lib/diff-lines';
 import { menuItem, openMenu } from '../ui/menu';
@@ -69,7 +70,7 @@ export function wireSendToClaude(ctx: GitViewContext): void {
     const id = ctx.workspaceId;
     if (!text || !id) return false;
     const send = () => {
-      ctx.send({ type: 'sendText', id, text });
+      ctx.send({ type: 'sendText', id, text: text.slice(0, MAX_SEND_TEXT) });
       ctx.closeDiff();
     };
     openMenu(x, y, [menuItem('Send to Claude', send, { title: 'Paste these lines into the terminal, without sending them' })], 'ctx-menu');

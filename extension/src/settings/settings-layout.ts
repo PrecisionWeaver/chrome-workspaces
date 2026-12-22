@@ -23,8 +23,8 @@ const LEADING: Record<number, string[][]> = {
   3: [['Usage'], ['Workspaces'], ['Plan usage']],
 };
 
-/** Cards kept directly under another, in whatever column it lands in: the notifications and the shortcuts were part of Preferences. */
-const FOLLOWS: Record<string, string> = { Notifications: 'Preferences', 'Keyboard shortcuts': 'Preferences' };
+/** Cards kept directly under another, in whatever column it lands in. Pairs, not one long run: a run is dealt as one block, and would fill a column alone. */
+const FOLLOWS: Record<string, string> = { 'Your sounds': 'Notifications', 'Keyboard shortcuts': 'Preferences' };
 
 export interface CardLayout {
   /** Cards above the columns, across the full width. */

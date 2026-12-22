@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -88,6 +88,18 @@ describe('git service', () => {
     expect(state.commits.map((c) => c.subject)).toEqual(['second: add two', 'first']);
     expect(state.commits[0].refs).toContain('HEAD -> main');
     expect(state.files.map((f) => `${f.index}${f.worktree} ${f.path}`).sort()).toEqual([' M a.txt', '?? b.txt', '?? sub/c.txt']);
+  });
+
+  it('says when each changed file last changed, so an edit to one already changed shows', async () => {
+    const dir = repo();
+    const changedAt = async () => (await service.state(dir)).files.find((f) => f.path === 'a.txt')?.changedAt;
+    writeFileSync(join(dir, 'a.txt'), 'edited\n');
+    utimesSync(join(dir, 'a.txt'), 1000, 1000);
+    expect(await changedAt()).toBe(1_000_000);
+    utimesSync(join(dir, 'a.txt'), 2000, 2000);
+    expect(await changedAt()).toBe(2_000_000);
+    rmSync(join(dir, 'a.txt'));
+    expect(await changedAt()).toBeUndefined();
   });
 
   it('cuts a diff bigger than git’s output buffer short rather than failing', async () => {

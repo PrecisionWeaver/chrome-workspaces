@@ -27,6 +27,8 @@ export interface SessionTerminal {
  */
 const MAX_WEBGL_RETRIES = 3;
 const WEBGL_RETRY_MS = 1000;
+/** How long a context has to last for its loss to be a new trouble rather than the last one going on. */
+const WEBGL_STEADY_MS = 60_000;
 
 export function createSessionTerminal(send: (message: ClientMessage) => void): SessionTerminal {
   // allowProposedApi: the Unicode 11 addon reads term.unicode, which xterm treats as proposed API and throws on otherwise.
@@ -57,8 +59,11 @@ export function createSessionTerminal(send: (message: ClientMessage) => void): S
   const attachWebgl = () => {
     try {
       const webgl = new WebglAddon();
+      const since = Date.now();
       webgl.onContextLoss(() => {
         webgl.dispose();
+        // A panel left open for days loses one now and then; only losses in quick succession count up to giving up.
+        if (Date.now() - since > WEBGL_STEADY_MS) webglLosses = 0;
         if (++webglLosses <= MAX_WEBGL_RETRIES) setTimeout(attachWebgl, WEBGL_RETRY_MS);
       });
       term.loadAddon(webgl);

@@ -21,6 +21,53 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('a file that changes while it is open', () => {
+  const at = (changedAt: number) => gitState({ files: [{ ...gitFile('a.ts'), changedAt }] });
+  const diff = (line: string) =>
+    h.view.setDiff({ type: 'gitDiff', id: 'ws-a', path: 'a.ts', sha: null, diff: `@@ -1 +1 @@\n+${line}\n`, truncated: false, context: null, error: null });
+
+  it('is asked for again on every edit, not only when its letters change, and is left alone when nothing differs', async () => {
+    await h.ready(at(1));
+    click('#git-changes .git-file');
+    diff('one');
+    const drawn = $('diff-body').firstElementChild;
+    h.setState(at(1));
+    expect(h.sentOfType('gitDiff')).toHaveLength(1);
+    h.setState(at(2));
+    expect(h.sentOfType('gitDiff')).toHaveLength(2);
+    diff('one');
+    expect($('diff-body').firstElementChild).toBe(drawn);
+    diff('two');
+    expect($('diff-body').textContent).toContain('two');
+  });
+
+  it('draws the same text again when it was opened again', async () => {
+    await h.ready(at(1));
+    click('#git-changes .git-file');
+    diff('one');
+    click('#git-changes .git-file');
+    diff('one');
+    expect($('diff-body').textContent).toContain('one');
+  });
+});
+
+describe('a commit message under way', () => {
+  it('is still there after a look at another workspace, and gone once committed', async () => {
+    const other = makeWorkspace({ id: 'ws-b' });
+    const message = () => $<HTMLTextAreaElement>('git-message').value;
+    await h.ready(gitState({ files: [gitFile('a.ts', 'M', ' ')] }));
+    $<HTMLTextAreaElement>('git-message').value = 'Fix the login';
+    h.view.setWorkspace(other);
+    expect(message()).toBe('');
+    h.view.setWorkspace(GIT_WORKSPACE);
+    expect(message()).toBe('Fix the login');
+    h.view.setWorkspace(other);
+    h.view.setResult({ type: 'gitResult', id: 'ws-a', action: 'commit', ok: true, message: '' });
+    h.view.setWorkspace(GIT_WORKSPACE);
+    expect(message()).toBe('');
+  });
+});
+
 describe('loading', () => {
   it('asks for status and checks when pointed at a workspace, and does nothing for the same one again', async () => {
     h.view.setWorkspace(GIT_WORKSPACE);

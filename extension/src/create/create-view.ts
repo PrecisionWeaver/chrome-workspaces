@@ -30,6 +30,7 @@ export interface CreateView {
   readonly isOpen: boolean;
   /** Opens the view blank, or for a review request: named for it, with its details, prompts filled in, and the PR as a tab. */
   show(review?: ReviewRequest): void;
+  /** Leaves the view for another one. What was filled in is kept, and shown when it is opened again for the same thing; its own Back discards it. */
   close(): void;
   /** The review request being created a workspace for, if any. */
   readonly review: ReviewRequest | null;
@@ -55,6 +56,12 @@ interface Choices {
   repo: string;
   /** The branch to make a worktree for. */
   worktree: string;
+}
+
+/** A form left part-way: what it is for (a review's link, or '' from scratch) and what puts its fields back. */
+interface Draft {
+  about: string;
+  restore(): void;
 }
 
 /** Marks one button of a segmented control active and returns a getter for its value. */
@@ -127,6 +134,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
   let repos: Repo[] = [];
   let loops: Loop[] = [];
   let review: ReviewRequest | null = null;
+  let draft: Draft | null = null;
   // Shown straight away when a PR is reopened, while its fresh details load behind it.
   const detailsCache = new Map<string, PrDetails>();
   // Picked in an earlier session; applied once the repo list arrives.
@@ -221,7 +229,39 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
     syncBranch();
   }
 
+  /** What is in the form now, to put back after `show` has emptied it; null when nothing was typed or picked that is worth keeping. */
+  function takeDraft(): Draft | null {
+    const untouched =
+      nameInput.value === (review ? ref(review) : '') && tabsInput.value === (review?.url ?? '') && !messageInput.value.trim() && !textInput.value.trim();
+    if (untouched) return null;
+    const fields = [nameInput, branchInput, tabsInput, messageInput, textInput, filter, repoSelect, modelSelect, codeModeSelect, loopSelect];
+    const values = fields.map((field) => field.value);
+    const kept = { branchEdited, repoPicked, color, worktree: worktreeBox.checked, start: start.value(), target: target.value(), choosing: chosen.hidden };
+    return {
+      about: review?.url ?? '',
+      restore() {
+        for (const [index, field] of fields.entries()) field.value = values[index];
+        ({ branchEdited, repoPicked } = kept);
+        savedRepo = repoSelect.value;
+        pickColor(kept.color);
+        worktreeBox.checked = kept.worktree;
+        choose.hidden = !kept.choosing;
+        chosen.hidden = kept.choosing;
+        start.select(kept.start);
+        syncStart();
+        target.select(kept.target === 'here' && here().windowId === undefined ? 'new' : kept.target);
+        syncBranch();
+        renderLoop();
+        filter.dispatchEvent(new Event('input'));
+      },
+    };
+  }
+
   function show(request: ReviewRequest | null = null): void {
+    // Showing it again while it is open (another review picked, say) leaves what was in it as closing it would.
+    if (isOpen) draft = takeDraft();
+    const left = draft?.about === (request?.url ?? '') ? draft : null;
+    draft = null;
     isOpen = true;
     review = request;
     repoPicked = false;
@@ -289,6 +329,11 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
         codeModeSelect.value = newCodeMode === 'on' || newCodeMode === 'off' ? newCodeMode : '';
         savedRepo = typeof newRepo === 'string' ? newRepo : '';
         selectRepo();
+        // Last, over the choices remembered from the last workspace made.
+        if (isOpen && review === request && left) {
+          left.restore();
+          nameInput.focus();
+        }
       });
     onToggle();
     (request ? loopSelect : nameInput).focus();
@@ -303,6 +348,17 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
 
   function close(): void {
     if (!isOpen) return;
+    draft = takeDraft();
+    leave();
+  }
+
+  function discard(): void {
+    if (!isOpen) return;
+    draft = null;
+    leave();
+  }
+
+  function leave(): void {
     isOpen = false;
     review = null;
     section.hidden = true;
@@ -343,7 +399,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
     filter.focus();
   });
 
-  wireBack('create-close', close, () => isOpen);
+  wireBack('create-close', discard, () => isOpen);
 
   ticketButton.addEventListener('click', () => {
     if (ticketButton.dataset.url) openLink(ticketButton.dataset.url);
@@ -418,7 +474,7 @@ export function createCreateView({ send, onToggle, here, ticketLink }: CreateVie
         for (const url of urls) if (!(await findTab(windowId!, null, url))) await chrome.tabs.create({ windowId, url, active: false });
       })();
     }
-    close();
+    discard();
   });
 
   /** Asks the helper for a workspace, in this window or one of its own; says so and returns false when it could not be asked. */

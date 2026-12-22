@@ -130,6 +130,22 @@ describe('connectControl', () => {
     expect(last().sent).toEqual(['{"type":"unpair","windowId":8}']);
   });
 
+  it('tries again at once when told to, instead of waiting out the backoff', async () => {
+    const control = connectControl(() => {});
+    await flush();
+    const sockets = () => FakeSocket.instances.length;
+    // Under way already: nothing to hurry.
+    control.reconnect();
+    await flush();
+    expect(sockets()).toBe(1);
+    last().drop();
+    control.reconnect();
+    await flush();
+    expect(sockets()).toBe(2);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sockets()).toBe(2);
+  });
+
   it('pings every 20 seconds while open, to keep the service worker alive', async () => {
     connectControl(() => {});
     await flush();

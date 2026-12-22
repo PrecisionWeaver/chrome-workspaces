@@ -131,7 +131,9 @@ export class ControlHub implements HubContext {
       }
       if (!isControlToHelper(message)) {
         const type = typeof message === 'object' && message !== null ? (message as { type?: unknown }).type : undefined;
-        console.error(`control: dropped an invalid ${typeof type === 'string' ? type.slice(0, 40) : 'unknown'} message`);
+        const request = typeof type === 'string' ? type.slice(0, 40) : 'unknown';
+        console.error(`control: dropped an invalid ${request} message`);
+        this.sendTo(ws, { type: 'rejected', request });
         return;
       }
       try {

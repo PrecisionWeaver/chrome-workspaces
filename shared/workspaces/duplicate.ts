@@ -1,5 +1,6 @@
 import { type ControlToHelper, MAX_TAB_URLS } from '../protocol/protocol';
 import type { Workspace } from '../protocol/workspace';
+import { webPages } from './tab-urls';
 
 export type CreateRequest = Extract<ControlToHelper, { type: 'create' }>;
 
@@ -25,8 +26,8 @@ export function duplicateName(name: string, existing: Iterable<string>): string 
  * gives the copy a window of its own.
  */
 export function duplicateRequest(source: Workspace, name: string): CreateRequest {
-  // Only web pages can be reopened (not chrome:// pages, say), and the helper takes a limited number.
-  const urls = source.lastTabUrls.filter((url) => /^https?:\/\//i.test(url)).slice(0, MAX_TAB_URLS);
+  // The helper takes a limited number.
+  const urls = webPages(source.lastTabUrls).slice(0, MAX_TAB_URLS);
   return {
     type: 'create',
     name,

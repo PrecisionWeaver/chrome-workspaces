@@ -6,11 +6,15 @@ import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/
 import type { Workspace } from '../../../shared/protocol/workspace';
 import { collapsible } from '../ui/collapsible';
 import { $, caret, el, fileIconEl } from '../ui/dom';
+import { keepFocus } from '../ui/focus';
 import { fileRow, LETTER_TONE } from './git-diff';
 import { statusLetter } from './status-letter';
 
 // The most rows a filter shows; past that the query needs to be longer.
 const MAX_MATCHES = 100;
+
+/** The letters of a file that is no longer there, which asking for the tree again would not bring back. */
+const GONE = new Set(['D']);
 
 export interface FileTreeOptions {
   send(message: ControlToHelper): boolean;
@@ -78,6 +82,7 @@ export function createFileTree(options: FileTreeOptions): FileTree {
       row.tabIndex = 0;
       row.setAttribute('role', 'treeitem');
       row.dataset.path = node.path;
+      row.dataset.focus = node.path;
       row.title = node.path;
       if (node.kind === 'dir') {
         row.setAttribute('aria-expanded', String(expandedDir));
@@ -106,7 +111,12 @@ export function createFileTree(options: FileTreeOptions): FileTree {
     }
   }
 
+  /** Draws the tree. Every status poll does, so the row the keyboard is on keeps it. */
   function render(): void {
+    keepFocus(body, draw);
+  }
+
+  function draw(): void {
     if (error !== null) {
       body.replaceChildren(el('div', error, 'git-empty'));
       return;
@@ -183,7 +193,8 @@ export function createFileTree(options: FileTreeOptions): FileTree {
       const before = changed;
       changed = new Map(files.map((file) => [file.path, statusLetter(file)]));
       // A file claude just made is not in the tree yet.
-      if (paths && files.some((file) => !paths?.includes(file.path))) refresh();
+      const listed = new Set(paths);
+      if (paths && files.some((file) => !listed.has(file.path) && !GONE.has(statusLetter(file)))) refresh();
       // The folders down to a file that just changed open, so the change shows where it is; folders closed since stay closed.
       for (const file of files) if (!before.has(file.path)) for (const dir of ancestors(file.path)) expanded.add(dir);
       render();

@@ -39,6 +39,17 @@ export interface MessageHandlerOptions {
   render: () => void;
 }
 
+/** What to say of a request the helper refused: a value in it was too long, or an older helper does not know it. */
+function describeRejection(request: string): string {
+  const what: Record<string, string> = {
+    create: 'The workspace was not created',
+    gitSave: 'Nothing was committed',
+    sendText: 'Nothing was pasted',
+    saveLoop: 'The loop was not saved',
+  };
+  return `${what[request] ?? `The helper refused a request (${request})`}: something in it was too long, or the helper needs a restart to match the panel.`;
+}
+
 /** Routes each message from the helper's control connection to the view it is for, and keeps the state current. */
 export function createMessageHandler({ state, views, session, tiling, showNotice, render }: MessageHandlerOptions): (message: ControlToClient) => void {
   const { creator, git, files, settings, activity, workspaceList, loopsView, conversations } = views;
@@ -111,6 +122,7 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
     if (message.type === 'prDetails') creator.setPrDetails(message.url, message.details, message.error);
     if (message.type === 'prThreads') creator.setPrThreads(message);
     if (message.type === 'createError') showNotice(message.message);
+    if (message.type === 'rejected') showNotice(describeRejection(message.request));
     if (message.type === 'sessions') workspaceList.showSessions(message);
     if (message.type !== 'state') return;
     state.selectJoiners(message.workspaces);

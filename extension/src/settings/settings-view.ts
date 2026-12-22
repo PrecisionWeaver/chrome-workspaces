@@ -1,14 +1,15 @@
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
 import type { SystemSnapshot } from '../../../shared/protocol/system';
-import { $, createArming, el, wireBack } from '../ui/dom';
+import { $, createArming, el, isShortcut, wireBack } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
 import { type CardLayout, columnCountFor, keysOf, layoutCards, layoutFromKeys, placeCards } from './settings-layout';
 import { configCard, dataCard } from './settings-data';
 import { type ConfigEditor, createConfigEditor } from './settings-config-edit';
 import type { PrefsHandle, SettingsContext } from './settings-parts';
 import { setupCard, setupChecklist, shownWarnings, warningsCard } from './settings-attention';
-import { notificationsCard } from './settings-notifications';
+import { notificationsCard, type SoundSearch, soundsCard } from './settings-notifications';
 import { preferencesCard, SHORTCUTS, shortcutsCard } from './settings-preferences';
+import { searchCards } from './settings-search';
 import { helperCard, type HelperState, newHelperState, updateAnswered } from './settings-helper';
 import { newSessionsState, type SessionsState, workspacesCard } from './settings-sessions';
 import { planCard, usageCard } from './settings-usage';
@@ -49,6 +50,7 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
   const section = $<HTMLElement>('settings');
   const body = $<HTMLDivElement>('settings-body');
   const grid = $<HTMLDivElement>('settings-cards');
+  const search = $<HTMLInputElement>('settings-search');
   const updatedEl = $<HTMLSpanElement>('settings-updated');
 
   let isOpen = false;
@@ -85,6 +87,7 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
   };
   const configEditor: ConfigEditor = createConfigEditor({ host: section, cards: body, send, showResult: (result) => showResult(result) });
   const sessions: SessionsState = newSessionsState();
+  const soundSearch: SoundSearch = { query: '' };
   const helper: HelperState = newHelperState();
 
   const ctx: SettingsContext = {
@@ -108,12 +111,13 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
 
   function render(): void {
     const scroll = body.scrollTop;
+    const soundsScroll = grid.querySelector('.own-sounds')?.scrollTop ?? 0;
     updatedEl.textContent = snapshot ? `updated ${new Date(snapshot.takenAt).toLocaleTimeString()}` : '';
     if (!snapshot) {
       grid.replaceChildren(el('div', error ? `Could not read the system: ${error}` : 'Loading…', 'settings-empty'));
       return;
     }
-    const cards = [
+    const all = [
       ...[setupCard(ctx, prefsHandle, shortcuts['next-workspace'] ?? '', snapshot), warningsCard(ctx, prefsHandle, snapshot)].filter(
         (card): card is HTMLElement => card !== null,
       ),
@@ -122,11 +126,18 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
       workspacesCard(ctx, sessions, snapshot),
       preferencesCard(prefsHandle),
       notificationsCard(ctx, prefsHandle, snapshot.sounds),
+      // An older helper keeps no sounds of the user's own.
+      ...(snapshot.sounds ? [soundsCard(ctx, prefsHandle, snapshot.sounds, soundSearch)] : []),
       shortcutsCard(shortcuts),
       helperCard(ctx, helper, snapshot),
       dataCard(ctx, snapshot),
       configCard(snapshot, () => configEditor.open(snapshot?.helper.configPath ?? '')),
     ];
+    const cards = searchCards(all, search.value);
+    if (cards.length === 0) {
+      grid.replaceChildren(el('div', 'No settings match.', 'settings-empty'));
+      return;
+    }
     columnsNow = columnCountFor(body.clientWidth);
     // Where the cards were put last time stays put while the cards and columns are the same, so a refresh never shuffles them.
     const signature = `${columnsNow}|${snapshot.sessions.length}|${cards.map((card) => card.dataset.key).join(',')}`;
@@ -148,6 +159,8 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
       placement = null;
     }
     body.scrollTop = scroll;
+    const ownSounds = grid.querySelector('.own-sounds');
+    if (ownSounds) ownSounds.scrollTop = soundsScroll;
     for (const list of grid.querySelectorAll<HTMLElement>('.procs[data-session]'))
       list.scrollTop = sessions.procScroll.get(list.dataset.session as string) ?? 0;
   }
@@ -176,8 +189,30 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
     if (helper.logText !== null) send({ type: 'systemLog' });
   }
 
+  search.addEventListener('input', () => {
+    render();
+    // What was found starts at the top, wherever the page was scrolled.
+    body.scrollTop = 0;
+  });
+  search.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !search.value) return;
+    // The first Escape clears the search; with none, it leaves the view as anywhere else.
+    event.stopPropagation();
+    event.preventDefault();
+    search.value = '';
+    render();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (!isOpen || body.hidden || !isShortcut(event, 'f')) return;
+    event.preventDefault();
+    search.focus();
+    search.select();
+  });
+
   function show(): void {
     isOpen = true;
+    search.value = '';
+    soundSearch.query = '';
     // Heights may have changed while it was closed, so the columns are evened out again.
     placement = null;
     section.hidden = false;

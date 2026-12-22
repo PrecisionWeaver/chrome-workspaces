@@ -1,3 +1,9 @@
+import { MAX_URL_LENGTH } from '../protocol/protocol';
+
+/** The pages among some tabs that can be opened again: web pages (not chrome:// ones, say), with an address the helper takes. */
+export const webPages = (urls: readonly (string | undefined)[]): string[] =>
+  urls.filter((url): url is string => url !== undefined && url.length <= MAX_URL_LENGTH && /^https?:\/\//i.test(url));
+
 /** One URL per line (or space); a bare domain gets https://. Returns the bad entries, if any, instead of urls. */
 export function parseTabUrls(text: string): { urls: string[]; invalid: string[] } {
   const urls: string[] = [];
@@ -6,7 +12,7 @@ export function parseTabUrls(text: string): { urls: string[]; invalid: string[] 
     const candidate = /^[a-z][a-z\d+.-]*:\/\//i.test(entry) ? entry : `https://${entry}`;
     try {
       const url = new URL(candidate);
-      if (url.protocol === 'http:' || url.protocol === 'https:') urls.push(url.href);
+      if (webPages([url.href]).length > 0) urls.push(url.href);
       else invalid.push(entry);
     } catch {
       invalid.push(entry);
