@@ -1,5 +1,5 @@
 import type { SystemSnapshot } from '../../../shared/protocol/system';
-import { hitLabel, planPace, resetLabel } from '../../../shared/usage/plan-usage';
+import { hitLabel, planPace, planUsed, resetLabel } from '../../../shared/usage/plan-usage';
 import { formatUsd } from '../../../shared/usage/pricing';
 import {
   movingAverage,
@@ -114,11 +114,9 @@ export function planCard(s: SystemSnapshot): HTMLElement {
     );
   }
   const meters = limits.map((limit) => {
-    // claude's own /usage stops at 100%; the status line can report a little past it.
-    const used = Math.min(100, Math.round(limit.percent));
-    const level = used >= 90 ? ' bad' : used >= 70 ? ' warn' : '';
+    const { percent: used, level } = planUsed(limit.percent);
     const line = el('div', '', 'plan-limit');
-    const ring = el('div', '', `plan-meter${level}`);
+    const ring = el('div', '', `plan-meter${level ? ` ${level}` : ''}`);
     ring.setAttribute('role', 'progressbar');
     ring.setAttribute('aria-label', limit.label);
     ring.setAttribute('aria-valuenow', String(used));

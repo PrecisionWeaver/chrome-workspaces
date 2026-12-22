@@ -93,6 +93,11 @@
   white-space: nowrap;
 }
 
+/* The plan's limits are for the widened rail; here Settings has them. */
+#list-usage .plan {
+  display: none;
+}
+
 #list-title {
   display: flex;
   min-width: max-content;
@@ -270,7 +275,7 @@ details[open] > summary .caret {
   text-align: center;
 }
 
-body.collapsed #new .label {
+body.collapsed:not(.peek) #new .label {
   display: none;
 }
 
@@ -839,11 +844,12 @@ body.collapsed #list {
 }
 
 body.collapsed #list-title,
-body.collapsed .ws .name,
-body.collapsed .ws .remove,
-body.collapsed .ws .marks,
-body.collapsed .ws .fold,
-body.collapsed .ws .pop-out,
+body.collapsed:not(.peek) .ws .name,
+body.collapsed:not(.peek) .ws .remove,
+body.collapsed:not(.peek) .ws .marks,
+body.collapsed:not(.peek) .ws .pin,
+body.collapsed:not(.peek) .ws .fold,
+body.collapsed:not(.peek) .ws .pop-out,
 body.collapsed #git,
 body.collapsed #files,
 body.collapsed #reviews,
@@ -864,6 +870,11 @@ body.collapsed .ws.nested {
 
 body.collapsed .ws.nested::before {
   display: none;
+}
+
+/* As tall a row as the others, so widening the rail moves nothing below it. */
+body.collapsed .ws.nested .badge {
+  margin-block: 3px;
 }
 
 /* The expand arrow and + match as two equal square buttons. */
@@ -909,11 +920,9 @@ body.collapsed #settings-open {
   margin-bottom: 4px;
 }
 
-/* The total CPU, named and set apart by a line at the foot of the rail, so it does not read as one of the buttons; the memory is in its tooltip. */
+/* The total CPU, named and set apart by a line at the foot of the rail, so it does not read as one of the buttons; the rest show when it widens, and in its tooltip. */
 body.collapsed #list-usage {
   order: 2;
-  flex-direction: column;
-  align-items: center;
   gap: 0;
   margin: 0 0 10px;
   padding-top: 8px;
@@ -923,15 +932,37 @@ body.collapsed #list-usage {
   line-height: 13px;
 }
 
-body.collapsed #list-usage::before {
-  content: 'CPU';
-  color: var(--faint);
-  font-size: 9px;
+body.collapsed #list-usage[hidden],
+body.collapsed:not(.peek) #list-usage > :not(.cpu) {
+  display: none;
 }
 
-body.collapsed #list-usage[hidden],
-body.collapsed #list-usage span:first-child {
-  display: none;
+/* Each figure is a column as wide as the rail, under its label; the CPU is first, so widening the rail adds the rest beside it. */
+body.collapsed #list-usage > * {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 48px;
+}
+
+body.collapsed #list-usage > .cpu {
+  order: -1;
+}
+
+body.collapsed #list-usage > ::before {
+  content: attr(data-label);
+  color: var(--faint);
+  font-size: 9px;
+  font-weight: 400;
+}
+
+body.collapsed #list-usage .warn {
+  color: var(--wait);
+}
+
+body.collapsed #list-usage .bad {
+  color: var(--bad);
 }
 
 body.collapsed #settings-open {
@@ -940,6 +971,130 @@ body.collapsed #settings-open {
 
 body.collapsed #collapse {
   transform: rotate(180deg);
+}
+
+/*
+ * The rail widened under the pointer, as Chrome's collapsed vertical tabs do: over the terminal, which stays where the rail
+ * leaves it, with every icon where it was and its name to the right. The offsets below put what the rail centres in its
+ * 48px at the same place in a wide row, and every name at 41px.
+ */
+
+body.peek #list {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 10;
+  /* Room for four figures at its foot, whatever width the open list is. */
+  width: max(192px, var(--list-width, 200px));
+  box-shadow: 4px 0 16px var(--shadow);
+  /* The width itself moves, so the edge, its shadow and the row highlights go together; everything in it hangs from the left and stays put. */
+  overflow: hidden;
+  transition: width 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+
+body.peek-closing #list {
+  width: 48px;
+}
+
+/* A name too long for the width on the way takes nothing from its icon, and brings no scrollbar. */
+body.peek #list-actions .icon,
+body.peek #collapse .icon,
+body.peek #new .plus {
+  flex: none;
+}
+
+body.peek #workspaces {
+  overflow-x: hidden;
+}
+
+/* What the rail has no room for fades with the slide rather than being squeezed by it. */
+body.peek .ws > :not(.badge),
+body.peek #new .label,
+body.peek #list-usage > :not(.cpu),
+body.peek #collapse::before,
+body.peek #list-actions .icon-btn::before {
+  white-space: nowrap;
+  transition: opacity 0.12s ease-out;
+}
+
+body.peek-closing .ws > :not(.badge),
+body.peek-closing #new .label,
+body.peek-closing #list-usage > :not(.cpu),
+body.peek-closing #collapse::before,
+body.peek-closing #list-actions .icon-btn::before {
+  opacity: 0;
+}
+
+@starting-style {
+  body.peek .ws > :not(.badge),
+  body.peek #new .label,
+  body.peek #list-usage > :not(.cpu),
+  body.peek #collapse::before,
+  body.peek #list-actions .icon-btn::before {
+    opacity: 0;
+  }
+}
+
+/* The rail's width and its border. */
+body.peek #main {
+  margin-left: 49px;
+}
+
+body.peek .ws {
+  justify-content: flex-start;
+  padding-left: 9px;
+}
+
+body.peek .ws.nested {
+  padding-left: 12px;
+  gap: 11px;
+}
+
+/* No taller than the badge, or each row would sit a little lower than the last. */
+body.peek .ws .name {
+  line-height: 18px;
+}
+
+body.peek #new,
+body.peek #collapse,
+body.peek #list-actions .icon-btn {
+  align-self: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  width: auto;
+  margin-left: 6px;
+  margin-right: 6px;
+  padding-left: 11px;
+  font-size: 12.5px;
+}
+
+body.peek #new {
+  gap: 8px;
+  padding-left: 9px;
+}
+
+/* Each button's name is the label it already has for a screen reader. */
+body.peek #collapse::before,
+body.peek #list-actions .icon-btn::before {
+  content: attr(aria-label);
+  order: 1;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* Only the arrow turns, not its name. */
+body.peek #collapse {
+  transform: none;
+}
+
+body.peek #collapse .icon {
+  transform: rotate(180deg);
+}
+
+body.peek #settings-open.has-warning::after {
+  right: auto;
+  left: 19px;
 }
 
 /* List resizing */
