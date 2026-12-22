@@ -545,8 +545,8 @@ body.collapsed:not(.peek) #new .label {
   outline: none;
 }
 
-/* In a narrow list the search takes a line of its own, with the facet buttons below it. */
-@container (max-width: 320px) {
+/* Where all four facet buttons do not fit beside it, the search takes a line of its own, with them below it. */
+@container (max-width: 420px) {
   #reviews-search {
     flex-basis: 100%;
   }
