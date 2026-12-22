@@ -10,6 +10,7 @@ const NEW = '2b7f3c1e-5d4a-4e8b-9c6f-0a1b2c3d4e5f';
 const session = (status: WorkspaceStatus, claudeSessionId = OLD, over: Partial<WorkspaceSession> = {}): WorkspaceSession => ({
   status,
   waiting: null,
+  error: null,
   claudeSessionId,
   startedAt: null,
   browserAt: null,
@@ -77,6 +78,18 @@ describe('createRunStatus', () => {
     expect(status.hookStatus('ws-a')).toBeNull();
     clock.now = RESUME_WAIT_MS;
     expect(status.hookStatus('ws-a')).toBe('idle');
+  });
+
+  it('reads a loop waiting out an error as working, until it leaves the error to the person', () => {
+    const { sessions, runs, status } = world();
+    const waiting = { type: 'api_error', message: 'API Error: 500' };
+    sessions.set('ws-a', session('needs_input', OLD, { waiting, error: 'server_error' }));
+    runs.set('ws-a', { ...run('running'), retryAt: '2026-01-01T00:01:00.000Z' });
+    expect(status.statuses()['ws-a']).toBe('working');
+    expect(status.waiting()).toEqual({});
+    runs.set('ws-a', run('running'));
+    expect(status.statuses()['ws-a']).toBe('needs_input');
+    expect(status.waiting()).toEqual({ 'ws-a': waiting });
   });
 
   it('waits for a first conversation when a workspace with none is restarted', () => {

@@ -112,12 +112,15 @@ describe('hooks/session-state.ts', () => {
       status: 'needs_input',
       last_event: 'StopFailure',
       waiting: { type: 'api_error', message: 'API Error: Request rejected (429)' },
+      error: 'rate_limit',
     });
     fire(data, { hook_event_name: 'UserPromptSubmit', session_id: ID });
     expect(read(data).status).toBe('working');
     expect(read(data).waiting).toBeUndefined();
     fire(data, { hook_event_name: 'StopFailure', session_id: ID, error: 'server_error' });
     expect(read(data).waiting).toEqual({ type: 'api_error', message: 'server_error' });
+    fire(data, { hook_event_name: 'UserPromptSubmit', session_id: ID });
+    expect(read(data).error).toBeUndefined();
   });
 
   it('carries on through a compaction in the middle of a turn, which claude reports as a session start', () => {

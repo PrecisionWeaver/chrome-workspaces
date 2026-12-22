@@ -144,6 +144,8 @@ try {
         if (event === 'PostToolUse' && input.tool_name?.startsWith('mcp__claude-in-chrome__')) state.browser_at = now;
         state.status = next;
         delete state.waiting_agent_id;
+        delete state.error;
+        if (event === 'StopFailure' && str(input.error)) state.error = input.error;
         if (next === 'needs_input') {
           state.waiting =
             event === 'StopFailure'

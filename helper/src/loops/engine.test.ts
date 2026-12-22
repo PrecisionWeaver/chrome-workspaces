@@ -332,6 +332,90 @@ describe('LoopEngine: a step that was cut off', () => {
   });
 });
 
+describe('LoopEngine: a step an error ended', () => {
+  const GO = PASTE(`/code-review ${PR}\n\n(This was cut off before you finished. Carry on from where you got to, and do not repeat what is already done.)`);
+  const SENT = `/code-review ${PR} (This was cut off before you finished. Carry on from where you got to, and do not repeat what is already done.)`;
+
+  /** A run whose first step claude has taken, and a way to end its turn on an error. */
+  async function failing(kind = 'server_error') {
+    const now = { error: null as string | null };
+    const w = world([REVIEW], undefined, { error: () => now.error });
+    w.engine.start(WS, 'Review PR');
+    w.settle();
+    await waitFor(() => w.written.length === 2);
+    const fail = (prompt: string) => {
+      w.answer(prompt);
+      Object.assign(w.turns.at(-1) as ActivityTurn, { unfinished: true });
+      w.status = 'needs_input';
+      now.error = kind;
+      w.engine.check();
+    };
+    const goOn = () => {
+      w.status = 'working';
+      now.error = null;
+      w.engine.check();
+    };
+    fail(`/code-review ${PR}`);
+    return { w, fail, goOn };
+  }
+  const pass = (w: World, minutes: number) => {
+    w.clock += minutes * 60_000;
+    w.engine.check();
+  };
+
+  it('sends the step again after a minute, then 5, then 15, and then leaves the error for the person', async () => {
+    const { w, fail, goOn } = await failing();
+    for (const [index, minutes] of [1, 5, 15].entries()) {
+      const before = w.written.length;
+      expect(w.engine.get(WS)).toMatchObject({ state: 'running', errorRetries: index + 1 });
+      pass(w, minutes - 0.5);
+      expect(w.written).toHaveLength(before);
+      pass(w, 0.5);
+      await waitFor(() => w.written.length === before + 2);
+      expect(w.written.at(-2)).toBe(GO);
+      // Until claude takes it, the old error is still there; it is not sent twice, nor told as a new one.
+      w.engine.check();
+      expect(w.written).toHaveLength(before + 2);
+      expect(w.engine.get(WS)?.retryAt).toBeDefined();
+      // The second failure comes before any work was seen.
+      if (index !== 1) goOn();
+      fail(SENT);
+    }
+    expect(w.engine.get(WS)).toMatchObject({ sent: 1, state: 'running', errorRetries: 3 });
+    expect(w.engine.get(WS)?.retryAt).toBeUndefined();
+    const { length } = w.written;
+    pass(w, 60);
+    expect(w.written).toHaveLength(length);
+  });
+
+  it('goes on to the next step, its count afresh, once a retry is answered', async () => {
+    const { w, goOn } = await failing();
+    pass(w, 1);
+    await waitFor(() => w.written.length === 4);
+    goOn();
+    expect(w.engine.get(WS)?.retryAt).toBeUndefined();
+    w.answer(SENT);
+    w.status = 'idle';
+    w.settle();
+    expect(w.written[4]).toBe(PASTE('draft the review'));
+    expect(w.engine.get(WS)?.errorRetries).toBeUndefined();
+  });
+
+  it('leaves an error that does not pass by itself, and one after a message of the person’s, to them', async () => {
+    const limited = await failing('rate_limit');
+    pass(limited.w, 60);
+    expect(limited.w.written).toHaveLength(2);
+    expect(limited.w.engine.get(WS)?.retryAt).toBeUndefined();
+
+    const { w, fail, goOn } = await failing();
+    goOn();
+    fail('try something else');
+    expect(w.engine.get(WS)).toMatchObject({ state: 'paused' });
+    pass(w, 60);
+    expect(w.written).toHaveLength(2);
+  });
+});
+
 describe('LoopEngine: for a person who is elsewhere', () => {
   it('presses Enter on the gate a run waits at, and on nothing else', () => {
     const w = world([{ name: 'Gated', steps: [{ prompt: 'post it', gate: true }] }]);
