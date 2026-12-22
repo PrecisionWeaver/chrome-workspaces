@@ -109,7 +109,7 @@ export function createPaletteItems({
       { kind: 'Action', label: 'Refresh source control', run: () => git.refresh() },
       {
         kind: 'Action',
-        label: document.body.classList.contains('collapsed') ? 'Expand the list' : 'Collapse the list',
+        label: document.body.matches('.collapsed, .peek') ? 'Expand the list' : 'Collapse the list',
         run: () => $<HTMLButtonElement>('collapse').click(),
       },
     ];

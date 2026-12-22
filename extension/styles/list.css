@@ -942,6 +942,46 @@ body.collapsed #collapse {
   transform: rotate(180deg);
 }
 
+/* The rail widened under the pointer: the whole list, over the terminal, which stays where the rail leaves it. */
+
+body.peek #list {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 10;
+  box-shadow: 4px 0 16px var(--shadow);
+  animation: peek 0.12s ease-out;
+}
+
+/* The rail's width and its border. */
+body.peek #main {
+  margin-left: 49px;
+}
+
+body.peek #list-resizer {
+  display: none;
+}
+
+/* Still the way to open the list for good. */
+body.peek #collapse {
+  transform: rotate(180deg);
+}
+
+/* Uncovered from the rail outwards at its full width, so nothing in it rewraps on the way; the negative inset leaves room for the shadow. */
+@keyframes peek {
+  from {
+    clip-path: inset(0 calc(100% - 49px) 0 0);
+  }
+  to {
+    clip-path: inset(0 -24px 0 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.peek #list {
+    animation: none;
+  }
+}
+
 /* List resizing */
 
 #list-resizer {
