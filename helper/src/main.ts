@@ -14,6 +14,7 @@ import { DATA_DIR, expandHome, folderAt, HOST, isDirectory, loadConfig, SESSIONS
 import { ControlHub } from './control/hub';
 import {
   listWorkspaceSessions,
+  interruptedSince,
   readSessionStatus,
   lastReply,
   lastTranscriptCwd,
@@ -31,7 +32,7 @@ import { readSlashCommands } from './claude/slash-commands';
 import { readTemplatesFile } from './store/templates-file';
 import { readLoopsFile } from './store/loops-file';
 import { LoopEngine } from './loops/engine';
-import { createRunStatus } from './loops/run-status';
+import { createRunStatus, RESUME_WAIT_MS } from './loops/run-status';
 import { LoopHistoryStore } from './loops/history-store';
 import { trimReply } from '../../shared/workspaces/loop-history';
 import { createGitService } from './git/git';
@@ -116,6 +117,8 @@ const loops = new LoopEngine({
   workspace: (id) => store.get(id),
   status: (id) => runStatus.hookStatus(id),
   activity: activityOf,
+  claudeStartedAt: (id) => sessionState.get(id)?.startedAt ?? null,
+  stoppedByHand: (id, since) => interruptedSince(sessionState.get(id)?.transcriptPath ?? null, since),
   terminal: (id) => sessions.get(id),
   // A repeating step's check runs where its claude is (a worktree it moved into, say), as its terminal would run it.
   runCommand: (id, command) => runCheck(shell, command, workingDir(id) ?? store.get(id)?.cwd ?? config.defaultCwd),
@@ -360,12 +363,21 @@ const sessionDeps = (): StartSessionDeps => ({
   workingDir,
   log: console.log,
 });
-/** Starts a workspace's claude when nothing is running it, for a loop run that a trigger started with no panel open. */
+/** Starts the terminal asked for; a loop run there waits for its claude to be up. */
+function startTerminal(id: string): ReturnType<typeof startSession> {
+  if (loops.get(id)) {
+    runStatus.markResuming(id);
+    // Nothing else would look again at a run whose claude never reports its start.
+    setTimeout(() => loops.check(), RESUME_WAIT_MS + 1000).unref();
+  }
+  return startSession(id, sessionDeps());
+}
+/** Starts a workspace's claude when nothing is running it, for a loop run with no panel open. */
 function launch(id: string): void {
   const running = sessions.get(id);
   if (running && !running.exited) return;
   if (running) sessions.remove(id);
-  startSession(id, sessionDeps());
+  startTerminal(id);
 }
 /** Why scheduled and triggered loop runs wait for plan usage to drop; read each time, so a limit saved from Settings applies at once. */
 const loopHeld = () => loopHold(readPlanUsage(join(DATA_DIR, PLAN_USAGE_FILE)), config.loopUsageLimit);
@@ -445,13 +457,22 @@ const server = await startServer({
     seen,
     prState: async (url) => (await gh('gh pr view "$CW_PR_URL" --json state --jq .state', { env: { CW_PR_URL: url } })).trim(),
   }),
-  onUnknownSession: (id) => startSession(id, sessionDeps()),
+  onUnknownSession: startTerminal,
 });
 
 console.log(`chrome-workspaces helper on ${HOST}:${server.port} for extension ${config.extensionId}`);
 // Once the server is up, since a run it starts may be attached to at once.
 scheduler.start();
 inboxTrigger.start();
+// A run with a step under way goes on without waiting for its workspace to be opened; one waiting on the person waits for them.
+for (const [id, run] of Object.entries(loops.runs())) {
+  if (run.state !== 'running' && run.state !== 'ready') continue;
+  try {
+    launch(id);
+  } catch (error) {
+    console.error(`loop: could not start ${id} again for ${run.loop}: ${errorMessage(error)}`);
+  }
+}
 for (const problem of config.problems) console.warn(`config: ${problem}`);
 
 function shutdown(signal: NodeJS.Signals): void {

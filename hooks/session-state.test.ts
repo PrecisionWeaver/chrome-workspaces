@@ -120,6 +120,16 @@ describe('hooks/session-state.ts', () => {
     expect(read(data).waiting).toEqual({ type: 'api_error', message: 'server_error' });
   });
 
+  it('carries on through a compaction in the middle of a turn, which claude reports as a session start', () => {
+    const data = mkdtempSync(join(tmpdir(), 'cw-hook-'));
+    fire(data, { hook_event_name: 'UserPromptSubmit', session_id: ID });
+    fire(data, { hook_event_name: 'SessionStart', session_id: ID, source: 'compact' });
+    expect(read(data)).toMatchObject({ status: 'working', last_event: 'UserPromptSubmit' });
+    expect(readFileSync(join(sessions(data), `${ID}.events.jsonl`), 'utf8')).not.toContain('SessionStart');
+    fire(data, { hook_event_name: 'SessionStart', session_id: ID, source: 'resume' });
+    expect(read(data).status).toBe('idle');
+  });
+
   it('does not let a subagent’s tool calls change the status', () => {
     const data = mkdtempSync(join(tmpdir(), 'cw-hook-'));
     fire(data, { hook_event_name: 'UserPromptSubmit', session_id: ID });

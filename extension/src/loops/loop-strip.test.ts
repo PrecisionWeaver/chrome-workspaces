@@ -71,6 +71,14 @@ describe('the loop strip', () => {
     ]);
   });
 
+  it('says a step was cut off, and that Resume sends it again', () => {
+    runs[workspace.id] = run({ sent: 2, state: 'paused', cutOff: true });
+    strip.render(workspace);
+    expect(chips()).toEqual(['done', 'current', 'pending gate']);
+    expect(button('Resume')!.title).toBe('Send step 2 again');
+    expect(el().querySelector<HTMLElement>('.loop-state')!.title).toBe('Paused at step 2 of 3: Claude did not finish it');
+  });
+
   it('leaves what is drawn alone until the run changes, then follows it, and clears when it ends', () => {
     runs[workspace.id] = run();
     strip.render(workspace);

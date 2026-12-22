@@ -240,6 +240,7 @@ describe('describeRunWait', () => {
       'Loop "Review PR" is at a gate, step 3 of 3: press Enter in the terminal to send "post it".',
     );
     expect(describeRunWait({ ...base, sent: 1, state: 'paused' })).toContain('paused after step 1 of 3');
+    expect(describeRunWait({ ...base, sent: 1, state: 'paused', cutOff: true })).toContain('paused at step 1 of 3, because Claude did not finish it');
     expect(describeRunWait({ ...base, sent: 1, state: 'running' })).toBeNull();
   });
 });
@@ -290,6 +291,7 @@ describe('describing a loop and a run', () => {
     expect(stepPlaces({ ...base, sent: 2, state: 'running' })).toEqual(['done', 'current', 'pending']);
     expect(describeRun({ ...base, sent: 3, state: 'gate' })).toBe('Step 3 of 3 is yours to send: press Enter');
     expect(describeRun({ ...base, sent: 1, state: 'paused' })).toBe('Paused after step 1 of 3: you sent a message of your own');
+    expect(describeRun({ ...base, sent: 1, state: 'paused', cutOff: true })).toBe('Paused at step 1 of 3: Claude did not finish it');
     expect(stepPlaces({ ...base, sent: 1, state: 'paused' })).toEqual(['done', 'pending', 'pending']);
   });
 

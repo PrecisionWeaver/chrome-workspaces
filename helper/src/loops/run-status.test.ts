@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { LoopRun } from '../../../shared/workspaces/loops';
 import type { WorkspaceSession } from '../claude/session-status';
-import { createRunStatus } from './run-status';
+import { createRunStatus, RESUME_WAIT_MS } from './run-status';
 
 const OLD = '169128c8-8b10-48e0-993f-a743c8fad9ef';
 const NEW = '2b7f3c1e-5d4a-4e8b-9c6f-0a1b2c3d4e5f';
@@ -11,6 +11,7 @@ const session = (status: WorkspaceStatus, claudeSessionId = OLD, over: Partial<W
   status,
   waiting: null,
   claudeSessionId,
+  startedAt: null,
   browserAt: null,
   cwd: null,
   transcriptPath: null,
@@ -31,8 +32,9 @@ const run = (state: LoopRun['state'], sent = 1): LoopRun => ({
 function world() {
   const sessions = new Map<string, WorkspaceSession>();
   const runs = new Map<string, LoopRun>();
-  const status = createRunStatus({ session: (id) => sessions.get(id), run: (id) => runs.get(id), workspaceIds: () => ['ws-a', 'ws-b'] });
-  return { sessions, runs, status };
+  const clock = { now: 0 };
+  const status = createRunStatus({ session: (id) => sessions.get(id), run: (id) => runs.get(id), workspaceIds: () => ['ws-a', 'ws-b'], now: () => clock.now });
+  return { sessions, runs, status, clock };
 }
 
 describe('createRunStatus', () => {
@@ -60,6 +62,21 @@ describe('createRunStatus', () => {
     // A step an error ended is not done, so the loop holds there.
     sessions.set('ws-a', session('needs_input', OLD, { waiting: { type: 'api_error', message: 'API Error: 500' } }));
     expect(status.hookStatus('ws-a')).toBe('needs_input');
+  });
+
+  it('reads a workspace whose claude is starting again as unknown until it is up, or has had long enough', () => {
+    const { sessions, status, clock } = world();
+    const idle = (startedAt: string) => session('idle', OLD, { startedAt });
+    sessions.set('ws-a', idle('2026-01-01T00:00:00.000Z'));
+    status.markResuming('ws-a');
+    expect(status.hookStatus('ws-a')).toBeNull();
+    sessions.set('ws-a', idle('2026-01-01T09:00:00.000Z'));
+    expect(status.hookStatus('ws-a')).toBe('idle');
+    // One attached to in the background reports no start.
+    status.markResuming('ws-a');
+    expect(status.hookStatus('ws-a')).toBeNull();
+    clock.now = RESUME_WAIT_MS;
+    expect(status.hookStatus('ws-a')).toBe('idle');
   });
 
   it('waits for a first conversation when a workspace with none is restarted', () => {

@@ -101,6 +101,8 @@ export interface ActivityTurn {
   prompt: string;
   startedAt: string;
   endedAt: string | null;
+  /** Claude did not get to the end of it: an error stopped it, or claude was started again in the middle. */
+  unfinished?: true;
   skills: ActivitySkill[];
   agents: ActivityAgent[];
   /** Tools claude called itself, outside any subagent. */
@@ -268,12 +270,18 @@ export function buildActivity(events: readonly ActivityEvent[], limit = ACTIVITY
         open(event, promptLabel(event.summary ?? ''));
         break;
       case 'SessionStart':
-        if (state.turn && !state.turn.endedAt) finish(state.turn, event.at);
+        if (state.turn && !state.turn.endedAt) {
+          finish(state.turn, event.at);
+          state.turn.unfinished = true;
+        }
         break;
       case 'Stop':
       case 'StopFailure':
         // A Stop inside a subagent is that agent's, and SubagentStop says so.
-        if (!inSubagent(event) && state.turn && !state.turn.endedAt) finish(state.turn, event.at);
+        if (!inSubagent(event) && state.turn && !state.turn.endedAt) {
+          finish(state.turn, event.at);
+          if (event.event === 'StopFailure') state.turn.unfinished = true;
+        }
         break;
       case 'PreCompact':
         items.push({ kind: 'compaction', at: event.at, trigger: event.summary ?? '' });
