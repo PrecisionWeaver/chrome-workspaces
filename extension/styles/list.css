@@ -68,6 +68,11 @@
   row-gap: 2px;
 }
 
+/* The header's two ends match: this button is as far from the left edge as the gear is from the right. */
+#collapse {
+  margin-left: -6px;
+}
+
 #list-actions {
   display: flex;
   gap: 4px;
@@ -130,13 +135,17 @@
     order: 1;
   }
 
+  /* First on its line, so it starts where the workspace badges below do. */
   body:not(.collapsed) #list-header:has(.waiting) #list-title {
     order: 3;
+    margin-left: 0;
   }
 
   body:not(.collapsed) #list-header:has(.waiting) #list-usage {
     order: 4;
     margin-left: auto;
+    /* Ends under the gear itself rather than under the blank edge of its button. */
+    margin-right: 5px;
   }
 }
 
@@ -159,6 +168,8 @@
   body:not(.collapsed) #list-usage {
     order: 4;
     margin-left: auto;
+    /* Ends under the gear itself rather than under the blank edge of its button. */
+    margin-right: 5px;
   }
 }
 
@@ -828,7 +839,6 @@ body.collapsed #list {
 }
 
 body.collapsed #list-title,
-body.collapsed #list-usage,
 body.collapsed .ws .name,
 body.collapsed .ws .remove,
 body.collapsed .ws .marks,
@@ -897,6 +907,27 @@ body.collapsed #settings-open {
   height: 28px;
   padding: 0;
   margin-bottom: 4px;
+}
+
+/* The total CPU as a caption under the system monitor's icon, which says what the figure is; the memory is in its tooltip. */
+body.collapsed #list-usage {
+  order: 2;
+  align-self: center;
+  /* Right under the button's box, clear of its highlight while the monitor is open. */
+  margin: -4px 0 4px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 12px;
+}
+
+body.collapsed #list-usage[hidden],
+body.collapsed #list-usage span:first-child {
+  display: none;
+}
+
+body.collapsed #loops-open,
+body.collapsed #settings-open {
+  order: 3;
 }
 
 body.collapsed #settings-open {
