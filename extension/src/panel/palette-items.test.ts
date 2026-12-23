@@ -15,7 +15,7 @@ const deps = {
   tools: { show: vi.fn() },
   activity: { expand: vi.fn() },
   settings: { show: vi.fn() },
-  mute: { muted: false, toggle: vi.fn() },
+  notifications: { on: true, toggle: vi.fn() },
   loopsView: { show: vi.fn() },
   git: { refresh: vi.fn() },
   workspaceList: { restore: vi.fn() },
@@ -36,7 +36,7 @@ beforeEach(() => {
   fake = installChrome();
   loadPanelHtml();
   for (const dep of Object.values(deps)) for (const fn of typeof dep === 'function' ? [dep] : Object.values(dep)) if (typeof fn === 'function') fn.mockClear();
-  deps.mute.muted = false;
+  deps.notifications.on = true;
   state = createPanelState();
   state.windowId = windowId;
   items = createPaletteItems({ state, ...deps });
@@ -59,7 +59,7 @@ describe('what is listed', () => {
       'Action: System monitor',
       'Action: Expand activity',
       'Action: Open settings',
-      'Action: Mute everything',
+      'Action: Turn notifications off',
       'Action: Loops',
       'Action: Refresh review requests',
       'Action: Refresh source control',
@@ -72,12 +72,12 @@ describe('what is listed', () => {
     expect(items().find((item) => item.label === 'acme/a')!.hint).toBe('current · needs input · ~/acme');
   });
 
-  it('offers to unmute while everything is muted', () => {
-    run('Mute everything');
-    deps.mute.muted = true;
-    expect(labels()).not.toContain('Action: Mute everything');
-    run('Unmute');
-    expect(deps.mute.toggle).toHaveBeenCalledTimes(2);
+  it('offers to turn notifications on while they are off', () => {
+    run('Turn notifications off');
+    deps.notifications.on = false;
+    expect(labels()).not.toContain('Action: Turn notifications off');
+    run('Turn notifications on');
+    expect(deps.notifications.toggle).toHaveBeenCalledTimes(2);
   });
 
   it('offers no shell in a workspace, and no ticket, when there is none', () => {

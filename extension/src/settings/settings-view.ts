@@ -73,9 +73,9 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
     if (isOpen) render();
   });
   // The preferences that are also set elsewhere: by a click at the foot of the list, and by the bell in its header or ⌘K.
-  onPrefsChange(({ figure, muted }) => {
-    if (figure === prefs.figure && muted === prefs.muted) return;
-    prefs = { ...prefs, figure, muted };
+  onPrefsChange(({ figure, notificationsOn }) => {
+    if (figure === prefs.figure && notificationsOn === prefs.notificationsOn) return;
+    prefs = { ...prefs, figure, notificationsOn };
     if (isOpen) render();
   });
   const prefsHandle: PrefsHandle = {

@@ -80,23 +80,16 @@ describe('notificationsCard', () => {
     expect(card.querySelector('select')).toBeNull();
   });
 
-  it('mutes everything, keeping each kind’s choices, with a Test that is silent and sounds that still play when clicked', () => {
-    store({ question: { on: true, sound: ['Glass'] }, finished: { on: true, sound: 'default' } });
+  it('turns every kind off and on at once, keeping their choices', () => {
+    store({ question: { on: true, sound: ['Glass'] } });
     const { notices } = prefs;
     const card = mount();
-    const hint = card.querySelector<HTMLElement>('.sound-hint')!;
-    expect(hint.hidden).toBe(false);
-    at(card, 'mute').click();
-    expect(prefs).toMatchObject({ muted: true, notices });
-    expect(hint.hidden).toBe(true);
-    at(card, 'test-question').click();
-    expect(fake.mock.notifications.create).toHaveBeenCalledWith(expect.stringMatching(/^test-/), expect.objectContaining({ silent: true }));
-    expect(sent).toEqual([]);
-    at(card, 'play-question-Glass').click();
-    expect(sent).toEqual([{ type: 'playSound', sound: 'Glass' }]);
-    at(card, 'mute').click();
-    expect(prefs.muted).toBe(false);
-    expect(hint.hidden).toBe(false);
+    const box = at<HTMLInputElement>(card, 'notifications-on');
+    expect(box.checked).toBe(true);
+    box.click();
+    expect(prefs).toMatchObject({ notificationsOn: false, notices });
+    box.click();
+    expect(prefs).toMatchObject({ notificationsOn: true, notices });
   });
 
   it('adds each sound picked to the list and plays it, leaving the other kinds alone', () => {

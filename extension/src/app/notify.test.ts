@@ -9,9 +9,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const show = (sound: SoundChoice, connected = true, muted = false) => {
+const show = (sound: SoundChoice, connected = true) => {
   const send = vi.fn(() => connected);
-  showNotification('ws-a', { title: 'acme/app finished', message: 'Claude is idle again.', sound, muted }, send);
+  showNotification('ws-a', { title: 'acme/app finished', message: 'Claude is idle again.', sound }, send);
   return send;
 };
 const silent = () => (fake.mock.notifications.create.mock.calls[0]![1] as { silent: boolean }).silent;
@@ -35,14 +35,6 @@ describe('showNotification', () => {
   it('falls back to the default sound when the helper is not there to play one', () => {
     show(['Glass'], false);
     expect(silent()).toBe(false);
-  });
-
-  it('is shown in silence while muted, whatever its sound', () => {
-    for (const sound of ['default', ['Glass']] satisfies SoundChoice[]) {
-      fake.mock.notifications.create.mockClear();
-      expect(show(sound, true, true)).not.toHaveBeenCalled();
-      expect(silent()).toBe(true);
-    }
   });
 
   it('plays one of several at random, never the same twice running', () => {

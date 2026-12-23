@@ -451,11 +451,11 @@ describe('the cards', () => {
       expect(card('Preferences').querySelectorAll('select')[2]!.value).toBe('memory');
     });
 
-    it('follows a mute made outside it while it is open', async () => {
+    it('follows the bell in the list header while it is open', async () => {
       await open();
-      await savePrefs({ muted: true });
+      await savePrefs({ notificationsOn: false });
       await flush();
-      expect(card('Notifications').querySelector<HTMLInputElement>('[data-focus="mute"]')!.checked).toBe(true);
+      expect(card('Notifications').querySelector<HTMLInputElement>('[data-focus="notifications-on"]')!.checked).toBe(false);
     });
 
     it('offers each theme and density, capitalised', async () => {
@@ -486,7 +486,7 @@ describe('the cards', () => {
         theme: 'dark',
         density: 'compact',
         figure: 'cpu',
-        muted: false,
+        notificationsOn: true,
         notices: { ...normalizePrefs(undefined).notices, question: { on: true, sound: 'default' } },
         setupDismissed: false,
         usageRange: '14d',

@@ -105,13 +105,13 @@
 }
 
 /* Short of room for the words beside the buttons, for both counts and then for one: the numbers alone keep the header on one line. */
-@container list (max-width: 315px) {
+@container list (max-width: 343px) {
   #list-title:has(.notice + .notice) .word {
     display: none;
   }
 }
 
-@container list (max-width: 241px) {
+@container list (max-width: 269px) {
   #list-title {
     gap: 2px;
   }
@@ -121,19 +121,6 @@
   }
 
   #list-title .word {
-    display: none;
-  }
-}
-
-/* The bell shown while everything is muted takes a button's width more, so the words go that much sooner. */
-@container list (max-width: 343px) {
-  #list-header:has(#unmute:not([hidden])) #list-title:has(.notice + .notice) .word {
-    display: none;
-  }
-}
-
-@container list (max-width: 269px) {
-  #list-header:has(#unmute:not([hidden])) #list-title .word {
     display: none;
   }
 }
@@ -1001,7 +988,7 @@ body.collapsed #collapse {
   margin: 10px 0 6px;
 }
 
-body.collapsed #unmute,
+body.collapsed #notifications-toggle,
 body.collapsed #shell-open,
 body.collapsed #monitor-open,
 body.collapsed #loops-open,

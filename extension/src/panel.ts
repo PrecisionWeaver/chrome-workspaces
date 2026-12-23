@@ -18,8 +18,8 @@ import { attachFileDrop } from './create/file-drop';
 import { createSessionAttachment } from './panel/attach';
 import { createConversationSearch } from './panel/conversation-search';
 import { createMessageHandler } from './panel/messages';
-import { createMute } from './panel/mute';
 import { createNotices } from './panel/notices';
+import { createNotificationsToggle } from './panel/notifications-toggle';
 import { attachWorkspaceDrop, createPanelTiling } from './panel/panel-tiling';
 import { createPaletteItems, ticketLoopItems } from './panel/palette-items';
 import { createPicker } from './panel/picker';
@@ -364,7 +364,7 @@ setInterval(() => {
   if (document.visibilityState === 'visible' && !settings.isOpen) send({ type: 'system' });
 }, 15_000);
 
-const mute = createMute($<HTMLButtonElement>('unmute'));
+const notifications = createNotificationsToggle($<HTMLButtonElement>('notifications-toggle'));
 const palette = createPalette(
   createPaletteItems({
     state,
@@ -373,7 +373,7 @@ const palette = createPalette(
     tools,
     activity,
     settings,
-    mute,
+    notifications,
     loopsView,
     git,
     workspaceList,
