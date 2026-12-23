@@ -6,6 +6,9 @@ export type AttentionKind = 'needs_input' | 'finished';
 /** What about a workspace is worth a notification; `reminder` is Claude's idle nudge, a minute after a turn nobody answered. */
 export type WorkspaceNotice = 'question' | 'permission' | 'error' | 'gate' | 'finished' | 'reminder';
 
+/** What a workspace reports that is no change of status: its loop had its last step answered, or claude compacted the conversation by itself. */
+export type SessionNotice = 'loopFinished' | 'compacted';
+
 export interface AttentionEvent {
   id: string;
   kind: WorkspaceNotice;

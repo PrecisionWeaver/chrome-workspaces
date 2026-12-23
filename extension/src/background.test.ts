@@ -281,6 +281,21 @@ describe('what each state drives', () => {
     expect(fake.mock.notifications.create).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ title: 'Could not send to acme/app' }));
   });
 
+  it('notifies of a loop that finished and of a conversation claude compacted, when those are on', async () => {
+    fake.storage.local.prefs = { notices: { loopFinished: { on: true, sound: 'none' }, compacted: { on: true, sound: 'none' } } };
+    await boot();
+    state([makeWorkspace({ id: 'ws-a', name: 'acme/app' })]);
+    await settle();
+    handle({ type: 'loopFinished', id: 'ws-a', loop: 'Review a pull request' });
+    handle({ type: 'compacted', id: 'ws-a', at: 1 });
+    await settle();
+    expect(fake.mock.notifications.create).toHaveBeenCalledWith(
+      'loopFinished-ws-a',
+      expect.objectContaining({ title: 'acme/app finished Review a pull request' }),
+    );
+    expect(fake.mock.notifications.create).toHaveBeenCalledWith('compacted-ws-a', expect.objectContaining({ title: 'acme/app compacted its conversation' }));
+  });
+
   it('sends the text chosen from the right-click menu to the helper', async () => {
     await boot();
     fake.events.contextMenus.onClicked.emit({ menuItemId: 'send:ws-a', selectionText: 'hello', editable: false } as chrome.contextMenus.OnClickData, undefined);

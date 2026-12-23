@@ -19,6 +19,8 @@ export interface WorkspaceSession {
   startedAt: string | null;
   /** Last Claude in Chrome tool call (epoch ms). */
   browserAt: number | null;
+  /** When claude last compacted the conversation by itself (epoch ms). */
+  compactedAt: number | null;
   /** The directory claude started in. It does not follow claude into a worktree; see `lastTranscriptCwd`. */
   cwd: string | null;
   /** claude's conversation log, which records the directory of every message. */
@@ -178,6 +180,7 @@ export function readSessionStatus(dir: string, workspaceCwds: ReadonlyMap<string
     // claude is idle once it has answered, even with a subagent still running in the background.
     if (status === 'idle' && hasRunningSubagent(join(dir, `${session.session_id}.events.jsonl`))) status = 'working';
     const browserAt = session.browser_at ? Date.parse(session.browser_at) : NaN;
+    const compactedAt = session.compacted_at ? Date.parse(session.compacted_at) : NaN;
     const waiting = session.waiting;
     result.set(workspaceId, {
       status,
@@ -189,6 +192,7 @@ export function readSessionStatus(dir: string, workspaceCwds: ReadonlyMap<string
       claudeSessionId: session.session_id!,
       startedAt: session.started_at ?? null,
       browserAt: Number.isNaN(browserAt) ? null : browserAt,
+      compactedAt: Number.isNaN(compactedAt) ? null : compactedAt,
       cwd: session.cwd ?? null,
       transcriptPath: locateTranscript(session) ?? session.transcript_path ?? null,
     });

@@ -196,6 +196,18 @@ describe('hooks/session-state.ts', () => {
     expect(read(data).browser_at).toEqual(expect.any(String));
   });
 
+  it('notes a compaction claude made by itself, leaving the status alone, and not one the person asked for or a subagent made', () => {
+    const data = mkdtempSync(join(tmpdir(), 'cw-hook-'));
+    fire(data, { hook_event_name: 'PreCompact', session_id: ID, trigger: 'auto' });
+    expect(existsSync(join(sessions(data), `${ID}.json`))).toBe(false);
+    fire(data, { hook_event_name: 'UserPromptSubmit', session_id: ID });
+    fire(data, { hook_event_name: 'PreCompact', session_id: ID, trigger: 'manual' });
+    fire(data, { hook_event_name: 'PreCompact', session_id: ID, trigger: 'auto', agent_id: 'agent-1' });
+    expect(read(data).compacted_at).toBeUndefined();
+    fire(data, { hook_event_name: 'PreCompact', session_id: ID, trigger: 'auto' });
+    expect(read(data)).toMatchObject({ compacted_at: expect.any(String), status: 'working', last_event: 'UserPromptSubmit' });
+  });
+
   it('notes a Claude in Chrome tool call, and no other tool', () => {
     const data = mkdtempSync(join(tmpdir(), 'cw-hook-'));
     fire(data, { hook_event_name: 'PostToolUse', session_id: ID, tool_name: 'Bash' });

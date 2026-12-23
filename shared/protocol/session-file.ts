@@ -52,6 +52,8 @@ export interface SessionFile {
   started_at?: string;
   /** Last Claude in Chrome tool call; used to find which session opened a tab group. */
   browser_at?: string;
+  /** When claude last compacted the conversation by itself, not for a `/compact` the person typed. */
+  compacted_at?: string;
   /** The directory claude started in. */
   cwd?: string;
   transcript_path?: string;

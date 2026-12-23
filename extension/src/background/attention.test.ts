@@ -168,6 +168,38 @@ describe('announceReviews', () => {
   });
 });
 
+describe('what a workspace reports besides its status', () => {
+  const on = { on: true, sound: 'none' };
+
+  it('says nothing of a loop that finished or a conversation compacted while its kind is off', async () => {
+    await attention.notifyLoopFinished({ type: 'loopFinished', id: 'ws-a', loop: 'Review a pull request' });
+    await attention.notifyCompacted({ type: 'compacted', id: 'ws-a', at: 1 });
+    expect(fake.mock.notifications.create).not.toHaveBeenCalled();
+  });
+
+  it('notifies of a loop that finished, by its name, and opens its workspace when clicked', async () => {
+    fake.storage.local.prefs = { notices: { loopFinished: on } };
+    await attention.notifyLoopFinished({ type: 'loopFinished', id: 'ws-a', loop: 'Review a pull request' });
+    await attention.notifyLoopFinished({ type: 'loopFinished', id: 'gone', loop: 'Review a pull request' });
+    expect(fake.mock.notifications.create).toHaveBeenCalledTimes(1);
+    expect(fake.mock.notifications.create).toHaveBeenCalledWith(
+      'loopFinished-ws-a',
+      expect.objectContaining({ title: 'acme/app finished Review a pull request', silent: true }),
+    );
+    fake.events.notifications.onClicked.emit('loopFinished-ws-a');
+    expect(opened.map((ws) => ws.id)).toEqual(['ws-a']);
+  });
+
+  it('notifies of a conversation claude compacted, with its own sound, and opens its workspace when clicked', async () => {
+    fake.storage.local.prefs = { notices: { compacted: { on: true, sound: ['Glass'] } } };
+    await attention.notifyCompacted({ type: 'compacted', id: 'ws-b', at: 1 });
+    expect(fake.mock.notifications.create).toHaveBeenCalledWith('compacted-ws-b', expect.objectContaining({ title: 'acme/api compacted its conversation' }));
+    expect(sent).toEqual([{ type: 'playSound', sound: 'Glass' }]);
+    fake.events.notifications.onClicked.emit('compacted-ws-b');
+    expect(opened.map((ws) => ws.id)).toEqual(['ws-b']);
+  });
+});
+
 describe('notifySent', () => {
   it('says whether text was sent to a workspace', () => {
     attention.notifySent({ type: 'sent', id: 'ws-a', ok: true, message: 'Pasted it into its terminal, not submitted.' });

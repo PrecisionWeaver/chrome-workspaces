@@ -1,5 +1,5 @@
 import { DENSITIES, THEMES, type Density, type Theme } from '../../../shared/lib/keynav';
-import type { WorkspaceNotice } from '../../../shared/workspaces/attention';
+import type { SessionNotice, WorkspaceNotice } from '../../../shared/workspaces/attention';
 import { type SoundChoice, soundChoice } from '../../../shared/workspaces/notification-sounds';
 import type { ReviewNotice } from '../../../shared/workspaces/review-events';
 import { DEFAULT_USAGE_RANGE, USAGE_RANGES, type UsageRangeId } from '../../../shared/usage/usage';
@@ -9,10 +9,19 @@ export const FIGURES = { cpu: 'CPU', memory: 'Memory', session: '5-hour limit', 
 export type FigureId = keyof typeof FIGURES;
 
 /** What there can be a desktop notification for, in the order Settings lists them. */
-export const NOTICE_KINDS = ['question', 'permission', 'error', 'gate', 'finished', 'reminder', 'review', 'checks', 'mergeable'] as const satisfies readonly (
-  | WorkspaceNotice
-  | ReviewNotice
-)[];
+export const NOTICE_KINDS = [
+  'question',
+  'permission',
+  'error',
+  'gate',
+  'loopFinished',
+  'finished',
+  'reminder',
+  'compacted',
+  'review',
+  'checks',
+  'mergeable',
+] as const satisfies readonly (WorkspaceNotice | SessionNotice | ReviewNotice)[];
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 /** Whether a kind of notification is shown, and what it sounds like. */
