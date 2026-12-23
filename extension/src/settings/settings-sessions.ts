@@ -1,5 +1,5 @@
 import type { TimelineEvent } from '../../../shared/sessions/timeline';
-import { statusLabel } from '../../../shared/workspaces/attention';
+import { describeWaiting, shownStatus, statusLabel } from '../../../shared/workspaces/attention';
 import { formatUsd } from '../../../shared/usage/pricing';
 import type { SystemProcess, SystemSession, SystemSnapshot, TokenTotals } from '../../../shared/protocol/system';
 import { caret, el } from '../ui/dom';
@@ -143,7 +143,12 @@ function sessionRow(ctx: SettingsContext, state: SessionsState, session: SystemS
   // Cut short when the row is narrow, so its tip has the rest, above the directory the row's own tip gives.
   name.title = `${session.name}\n${session.cwd}`;
   summary.append(name);
-  if (session.status && running) summary.append(el('span', statusLabel(session.status, null), `session-chip ${session.status}`));
+  if (session.status && running) {
+    // Named and coloured as the list's dot is.
+    const chip = el('span', statusLabel(session.status, session.waiting), `session-chip ${shownStatus(session.status, session.waiting)}`);
+    if (session.status === 'needs_input' && session.waiting) chip.title = describeWaiting(session.name, session.waiting).message;
+    summary.append(chip);
+  }
   if (session.cwdMissing) summary.append(el('span', 'directory missing', 'session-chip bad'));
   summary.title = session.cwd;
   const usage = el('span', running ? `${formatKb(memory)} · ${formatCpu(cpu)}` : 'not running', `session-detail session-usage${running ? '' : ' stopped'}`);

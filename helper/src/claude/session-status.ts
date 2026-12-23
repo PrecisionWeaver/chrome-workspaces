@@ -17,6 +17,8 @@ export interface WorkspaceSession {
   claudeSessionId: string;
   /** When claude last started in it (ISO 8601). */
   startedAt: string | null;
+  /** Whether claude is idle because it answered a turn, rather than because it has only started. */
+  turnOver: boolean;
   /** Last Claude in Chrome tool call (epoch ms). */
   browserAt: number | null;
   /** When claude last compacted the conversation by itself (epoch ms). */
@@ -191,6 +193,7 @@ export function readSessionStatus(dir: string, workspaceCwds: ReadonlyMap<string
       error: status === 'needs_input' ? (session.error ?? null) : null,
       claudeSessionId: session.session_id!,
       startedAt: session.started_at ?? null,
+      turnOver: status === 'idle' && session.last_event === 'Stop',
       browserAt: Number.isNaN(browserAt) ? null : browserAt,
       compactedAt: Number.isNaN(compactedAt) ? null : compactedAt,
       cwd: session.cwd ?? null,
@@ -200,12 +203,19 @@ export function readSessionStatus(dir: string, workspaceCwds: ReadonlyMap<string
   return result;
 }
 
-/** Whether two readings agree on what a workspace's status and waiting are, which is all that `state` carries from them. */
+/** Whether two readings agree on a workspace's status, what it waits on and whether its turn is over, which is all that `state` carries from them. */
 export function sameStatuses(a: ReadonlyMap<string, WorkspaceSession>, b: ReadonlyMap<string, WorkspaceSession>): boolean {
   if (a.size !== b.size) return false;
   for (const [id, was] of a) {
     const now = b.get(id);
-    if (!now || was.status !== now.status || was.waiting?.type !== now.waiting?.type || was.waiting?.message !== now.waiting?.message) return false;
+    if (
+      !now ||
+      was.status !== now.status ||
+      was.turnOver !== now.turnOver ||
+      was.waiting?.type !== now.waiting?.type ||
+      was.waiting?.message !== now.waiting?.message
+    )
+      return false;
   }
   return true;
 }

@@ -1,5 +1,5 @@
 import { API_ERROR } from '../protocol/session-file';
-import type { WaitingOn, WorkspaceStatus } from '../protocol/workspace';
+import { TURN_OVER, type WaitingOn, type WorkspaceStatus } from '../protocol/workspace';
 
 export type AttentionKind = 'needs_input' | 'finished';
 
@@ -93,14 +93,16 @@ export function describeWaiting(name: string, waiting: WaitingOn | null | undefi
 }
 
 /**
- * What a status dot shows. Claude's idle nudge (a Notification of type `idle_prompt`, about a minute after a turn
- * ends) sets `needs_input` like a question does, but it only means the turn is over: it shows as `finished`, so a
- * real wait for you (a question, a permission) stands out.
+ * What a status dot shows. A workspace is `finished` from the moment claude answers a turn (`idle`, waiting on
+ * `TURN_OVER`) until it is sent something, so one that is done is told from one that has taken no turn. Claude's idle
+ * nudge (a Notification of type `idle_prompt`, about a minute after a turn ends, which claude does not always send)
+ * sets `needs_input` like a question does, but it only means the same thing: it shows as `finished` too, so a real
+ * wait for you (a question, a permission) stands out.
  */
 export type ShownStatus = WorkspaceStatus | 'finished';
 
 export const shownStatus = (status: WorkspaceStatus | null | undefined, waiting: WaitingOn | null | undefined): ShownStatus =>
-  status === 'needs_input' && waiting?.type === 'idle_prompt' ? 'finished' : (status ?? null);
+  (status === 'needs_input' && waiting?.type === 'idle_prompt') || (status === 'idle' && waiting?.type === TURN_OVER) ? 'finished' : (status ?? null);
 
 /** `shownStatus` for every workspace in a snapshot. */
 export const shownStatuses = (statuses: Readonly<Record<string, WorkspaceStatus>>, waiting: Readonly<Record<string, WaitingOn>>): Record<string, ShownStatus> =>

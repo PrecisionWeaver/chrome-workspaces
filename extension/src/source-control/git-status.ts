@@ -100,11 +100,11 @@ function drawStatus(ctx: GitViewContext): void {
   }
   const live = ctx.status(ctx.workspaceId);
   if (live) {
-    const wanted = live === 'needs_input' ? (ctx.waiting?.(ctx.workspaceId) ?? null) : null;
+    const wanted = ctx.waiting?.(ctx.workspaceId) ?? null;
     const shown = shownStatus(live, wanted);
     const chip = el('span', `Claude ${shown === 'needs_input' ? '' : 'is '}${statusLabel(live, wanted)}`, 'git-claude');
     chip.dataset.status = shown ?? live;
-    if (wanted) chip.title = describeWaiting('Claude', wanted).message;
+    if (live === 'needs_input' && wanted) chip.title = describeWaiting('Claude', wanted).message;
     branchEl.append(chip);
   }
 }

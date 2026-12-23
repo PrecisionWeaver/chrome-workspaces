@@ -97,6 +97,12 @@ describe('the branch line', () => {
     h.statuses['ws-a'] = 'idle';
     h.view.renderStatus();
     expect(text('.git-claude')).toEqual(['Claude is idle']);
+    // Its turn is over: said, and drawn, as the list's blue dot is.
+    h.waiting['ws-a'] = { type: 'turn_over', message: '' };
+    h.view.renderStatus();
+    expect(text('.git-claude')).toEqual(['Claude is finished']);
+    expect($('git-branch').querySelector<HTMLElement>('.git-claude')!.dataset.status).toBe('finished');
+    expect($('git-branch').querySelector<HTMLElement>('.git-claude')!.title).toBe('');
   });
 
   it('says what Claude is doing even before git has answered', async () => {

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { AdminAction } from '../../../shared/protocol/protocol';
-import type { WorkspaceStatus } from '../../../shared/protocol/workspace';
+import type { WaitingOn, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import type { PlanUsage, SystemSnapshot, UpdateStatus } from '../../../shared/protocol/system';
 import type { ReviewsState } from '../../../shared/protocol/pull-requests';
 import { tailLines } from '../claude/tail';
@@ -35,7 +35,8 @@ export interface AdminOptions {
   repoDir: string | null;
   /** The helper's own commit, when it can be read. */
   commit: string | null;
-  status: (id: string) => { status: WorkspaceStatus; claudeSessionId: string | null };
+  /** The workspace's status and what it waits on, as the panel's list is told them. */
+  status: (id: string) => { status: WorkspaceStatus; waiting: WaitingOn | null; claudeSessionId: string | null };
   /** The transcript of the workspace's current claude session, for counting its tokens. */
   transcript: (id: string) => string | null;
   /** Archived workspaces whose session files are still kept, so a transcript the ledger has not yet counted is counted into it. */

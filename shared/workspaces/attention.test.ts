@@ -7,6 +7,8 @@ describe('attentionCounts', () => {
     const waiting = { c: { type: 'idle_prompt', message: '' }, d: { type: 'loop_gate', message: '' } };
     expect(attentionCounts(statuses, waiting, ['a', 'b', 'c', 'd'])).toEqual({ needs_input: 2, finished: 1 });
     expect(attentionCounts({}, {}, ['a'])).toEqual({ needs_input: 0, finished: 0 });
+    // A turn that just ended counts before the nudge comes; an idle workspace that has taken no turn never does.
+    expect(attentionCounts({ a: 'idle', b: 'idle' }, { a: { type: 'turn_over', message: '' } }, ['a', 'b'])).toEqual({ needs_input: 0, finished: 1 });
   });
 });
 
@@ -87,6 +89,7 @@ describe('statusLabel', () => {
     expect(statusLabel('idle', undefined)).toBe('idle');
     expect(statusLabel('needs_input', undefined)).toBe('needs input');
     expect(statusLabel('needs_input', { type: 'idle_prompt', message: '' })).toBe('finished');
+    expect(statusLabel('idle', { type: 'turn_over', message: '' })).toBe('finished');
     expect(statusLabel('needs_input', { type: 'permission_prompt', message: '' })).toBe('needs permission');
     expect(statusLabel('needs_input', { type: 'api_error', message: '' })).toBe('stopped on an error');
     expect(statusLabel(null, undefined)).toBe('');
@@ -100,6 +103,14 @@ describe('shownStatus', () => {
     expect(shownStatus('needs_input', { type: 'permission_prompt', message: '' })).toBe('needs_input');
     expect(shownStatus('needs_input', undefined)).toBe('needs_input');
     expect(shownStatus('working', nudge)).toBe('working');
+  });
+
+  it('shows a turn that is over as finished from the moment it ends, and an idle workspace that has taken none as idle', () => {
+    const over = { type: 'turn_over', message: '' };
+    expect(shownStatus('idle', over)).toBe('finished');
+    expect(shownStatus('idle', undefined)).toBe('idle');
+    expect(shownStatus('working', over)).toBe('working');
+    expect(shownStatus('needs_input', over)).toBe('needs_input');
     expect(shownStatus(undefined, undefined)).toBeNull();
     expect(shownStatuses({ a: 'needs_input', b: 'needs_input', c: 'idle' }, { a: nudge })).toEqual({ a: 'finished', b: 'needs_input', c: 'idle' });
   });

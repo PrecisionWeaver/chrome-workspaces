@@ -101,11 +101,17 @@ export interface ConversationHit {
   end: number;
 }
 
-/** What a workspace at `needs_input` waits on, from claude's Notification: its type (`permission_prompt`, `idle_prompt`, ...) and its words; `api_error` for a turn an error ended. */
+/**
+ * What a workspace at `needs_input` waits on, from claude's Notification: its type (`permission_prompt`, `idle_prompt`, ...) and its words;
+ * `api_error` for a turn an error ended. An `idle` workspace has one only once claude has answered a turn: `TURN_OVER`.
+ */
 export interface WaitingOn {
   type: string;
   message: string;
 }
+
+/** The type of what an idle workspace waits on once its claude has answered a turn: your next message, whenever you like. */
+export const TURN_OVER = 'turn_over';
 
 /** One reusable prompt from the vault note, under the bold heading above it. */
 export interface Prompt {

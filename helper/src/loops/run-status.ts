@@ -1,5 +1,5 @@
 import { API_ERROR } from '../../../shared/protocol/session-file';
-import type { WaitingOn, WorkspaceStatus } from '../../../shared/protocol/workspace';
+import { TURN_OVER, type WaitingOn, type WorkspaceStatus } from '../../../shared/protocol/workspace';
 import { describeRunWait, type LoopRun } from '../../../shared/workspaces/loops';
 import type { WorkspaceSession } from '../claude/session-status';
 
@@ -26,7 +26,7 @@ export interface RunStatus {
   loopWait(id: string): WaitingOn | null;
   /** Each workspace's status, a loop waiting on the person reading as needing input, and one waiting out an error as working. */
   statuses(): Record<string, WorkspaceStatus>;
-  /** What each workspace waiting on the person waits for: claude's own question first, else its loop. */
+  /** What each workspace waiting on the person waits for: claude's own question first, else its loop, else only the next message, its turn being over. */
   waiting(): Record<string, WaitingOn>;
 }
 
@@ -48,6 +48,12 @@ export function createRunStatus({ session, run, workspaceIds, now = Date.now }: 
     const message = current ? describeRunWait(current) : null;
     return current && message ? { type: current.state === 'gate' ? 'loop_gate' : 'loop_paused', message } : null;
   }
+
+  /** Claude answered the workspace's turn and nothing more is coming: a loop with steps left sends the next by itself. */
+  const turnOver = (id: string): WaitingOn | null => {
+    const current = session(id);
+    return current?.status === 'idle' && current.turnOver && !run(id) ? { type: TURN_OVER, message: '' } : null;
+  };
 
   return {
     markRestarting(id) {
@@ -81,7 +87,7 @@ export function createRunStatus({ session, run, workspaceIds, now = Date.now }: 
     waiting: () =>
       Object.fromEntries(
         workspaceIds().flatMap((id) => {
-          const on = waitingOutError(id) ? null : (session(id)?.waiting ?? loopWait(id));
+          const on = waitingOutError(id) ? null : (session(id)?.waiting ?? loopWait(id) ?? turnOver(id));
           return on ? [[id, on]] : [];
         }),
       ),

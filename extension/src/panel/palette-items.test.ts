@@ -96,6 +96,9 @@ describe('what is listed', () => {
     const hints = Object.fromEntries(items().map((item) => [item.label, item.hint]));
     expect(hints['acme/a']).toBe('current · ~/acme');
     expect(hints['acme/b']).toBe('~/acme');
+    state.waiting = { a: { type: 'turn_over', message: '' } };
+    expect(Object.fromEntries(items().map((item) => [item.label, item.hint]))['acme/a']).toBe('current · finished · ~/acme');
+    state.waiting = {};
     expect(hints['old/one']).toBe(`closed ${new Date('2026-03-01T12:00:00.000Z').toLocaleDateString()} · resumes its conversation`);
   });
 

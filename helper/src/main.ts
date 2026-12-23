@@ -204,7 +204,8 @@ const admin = createAdmin({
       return null;
     }
   })(),
-  status: (id) => ({ status: sessionState.get(id)?.status ?? null, claudeSessionId: sessionState.get(id)?.claudeSessionId ?? null }),
+  // As the list reads them, so Settings says the same: a loop's gate needs you, and a turn that is over is finished.
+  status: (id) => ({ status: statuses()[id] ?? null, waiting: waiting()[id] ?? null, claudeSessionId: sessionState.get(id)?.claudeSessionId ?? null }),
   transcript: (id) => sessionState.get(id)?.transcriptPath ?? null,
   // An archived workspace's transcript, for counting into the usage ledger if it was never counted while live.
   archived: () =>
