@@ -8,6 +8,7 @@ describe('normalizePrefs', () => {
   it('fills defaults for nothing, and for anything that is not an object', () => {
     const defaults = {
       notices: QUIET,
+      notificationsOn: true,
       theme: 'system',
       density: 'comfortable',
       figure: 'cpu',
@@ -21,6 +22,7 @@ describe('normalizePrefs', () => {
   it('keeps valid values and replaces invalid ones with their defaults, field by field', () => {
     expect(normalizePrefs({ theme: 'light', density: 'compact', setupDismissed: true, usageRange: '30d', usageTrend: false, usageTrendWindow: 14 })).toEqual({
       notices: QUIET,
+      notificationsOn: true,
       theme: 'light',
       density: 'compact',
       figure: 'cpu',
@@ -30,6 +32,7 @@ describe('normalizePrefs', () => {
     });
     expect(normalizePrefs({ notices: 'all', theme: 'neon', density: 'tiny', usageRange: '90d', usageTrendWindow: 5 })).toEqual({
       notices: QUIET,
+      notificationsOn: true,
       theme: 'system',
       density: 'comfortable',
       figure: 'cpu',
@@ -39,6 +42,7 @@ describe('normalizePrefs', () => {
     });
     expect(normalizePrefs({ theme: 'dark' })).toEqual({
       notices: QUIET,
+      notificationsOn: true,
       theme: 'dark',
       density: 'comfortable',
       figure: 'cpu',
@@ -46,6 +50,11 @@ describe('normalizePrefs', () => {
       usageRange: '14d',
       dismissedWarnings: [],
     });
+  });
+
+  it('has notifications on unless they were turned off', () => {
+    expect(normalizePrefs({ notificationsOn: false }).notificationsOn).toBe(false);
+    expect(normalizePrefs({ notificationsOn: 'no' }).notificationsOn).toBe(true);
   });
 
   it('keeps each kind of notification’s switch and sounds, and fills in what is missing or invalid', () => {

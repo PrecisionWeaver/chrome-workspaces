@@ -15,6 +15,7 @@ const deps = {
   tools: { show: vi.fn() },
   activity: { expand: vi.fn() },
   settings: { show: vi.fn() },
+  notifications: { on: true, toggle: vi.fn() },
   loopsView: { show: vi.fn() },
   git: { refresh: vi.fn() },
   workspaceList: { restore: vi.fn() },
@@ -34,7 +35,8 @@ const run = (label: string) =>
 beforeEach(() => {
   fake = installChrome();
   loadPanelHtml();
-  for (const dep of Object.values(deps)) for (const fn of typeof dep === 'function' ? [dep] : Object.values(dep)) fn.mockClear();
+  for (const dep of Object.values(deps)) for (const fn of typeof dep === 'function' ? [dep] : Object.values(dep)) if (typeof fn === 'function') fn.mockClear();
+  deps.notifications.on = true;
   state = createPanelState();
   state.windowId = windowId;
   items = createPaletteItems({ state, ...deps });
@@ -57,6 +59,7 @@ describe('what is listed', () => {
       'Action: System monitor',
       'Action: Expand activity',
       'Action: Open settings',
+      'Action: Turn notifications off',
       'Action: Loops',
       'Action: Refresh review requests',
       'Action: Refresh source control',
@@ -67,6 +70,14 @@ describe('what is listed', () => {
       'Review: app#12 Add it',
     ]);
     expect(items().find((item) => item.label === 'acme/a')!.hint).toBe('current · needs input · ~/acme');
+  });
+
+  it('offers to turn notifications on while they are off', () => {
+    run('Turn notifications off');
+    deps.notifications.on = false;
+    expect(labels()).not.toContain('Action: Turn notifications off');
+    run('Turn notifications on');
+    expect(deps.notifications.toggle).toHaveBeenCalledTimes(2);
   });
 
   it('offers no shell in a workspace, and no ticket, when there is none', () => {
@@ -108,7 +119,7 @@ describe('what is listed', () => {
       { section: 'Follow-ups', text: 'yes, continue' },
       { section: 'Reviews', text: '/code-review PR-URL' },
     ];
-    expect(labels().slice(13, 17)).toEqual(['Workspace: acme/a', 'Workspace: acme/b', 'Prompt: yes, continue', 'Prompt: /code-review PR-URL']);
+    expect(labels().slice(14, 18)).toEqual(['Workspace: acme/a', 'Workspace: acme/b', 'Prompt: yes, continue', 'Prompt: /code-review PR-URL']);
     expect(items().find((item) => item.label === 'yes, continue')!.hint).toBe('Follow-ups · insert into acme/a');
   });
 
@@ -136,7 +147,7 @@ describe('what is listed', () => {
       ],
       b: [{ name: 'other', kind: 'command', description: '', argumentHint: '' }],
     };
-    expect(labels().slice(15, 19)).toEqual(['Prompt: yes, continue', 'Command: /acme-kit:quest', 'Command: /acme-kit:commit', 'Skill: /acme-kit:pest']);
+    expect(labels().slice(16, 20)).toEqual(['Prompt: yes, continue', 'Command: /acme-kit:quest', 'Command: /acme-kit:commit', 'Skill: /acme-kit:pest']);
     expect(labels()).not.toContain('Command: /other');
     const hints = Object.fromEntries(items().map((item) => [item.label, item.hint]));
     expect(hints['/acme-kit:quest']).toBe('Run one ticket.');

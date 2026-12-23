@@ -291,6 +291,16 @@ function ownSound(ctx: SettingsContext, prefs: PrefsHandle, sound: CustomSound):
   return line;
 }
 
+/** The switch over all of them: it leaves each kind's own switch and sounds as they are. */
+function onRow(prefs: PrefsHandle): HTMLElement {
+  const row = el('label', '', 'pref');
+  const box = Object.assign(el('input'), { type: 'checkbox', checked: prefs.get().notificationsOn });
+  box.dataset.focus = 'notifications-on';
+  box.addEventListener('change', () => prefs.set({ notificationsOn: box.checked }));
+  row.append(box, el('span', 'Notifications on', 'pref-label'), el('span', 'Off, nothing below is shown or heard. Your choices are kept.', 'pref-hint'));
+  return row;
+}
+
 /** What there is a desktop notification for, and the sounds of each. `sounds` is absent from a helper that plays only the system's. */
 export function notificationsCard(ctx: SettingsContext, prefs: PrefsHandle, sounds?: readonly PlayableSound[]): HTMLElement {
   const hint = el(
@@ -304,6 +314,7 @@ export function notificationsCard(ctx: SettingsContext, prefs: PrefsHandle, soun
   showHint();
   return card(
     'Notifications',
+    onRow(prefs),
     el('p', 'With more than one sound, each notification plays one at random.', 'settings-note'),
     ...NOTICE_KINDS.map((kind) => noticeRow(kind, ctx, prefs, sounds ?? SYSTEM_SOUNDS, showHint)),
     hint,

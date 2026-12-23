@@ -17,6 +17,7 @@ import { $ } from '../ui/dom';
 import { homePath } from '../ui/format';
 import type { PaletteItem } from '../ui/palette';
 import type { WorkspaceList } from '../workspace-list/workspace-list';
+import type { NotificationsToggle } from './notifications-toggle';
 import type { PanelState } from './state';
 
 export interface PaletteItemsOptions {
@@ -29,6 +30,7 @@ export interface PaletteItemsOptions {
   tools: Pick<ToolView, 'show'>;
   activity: Pick<ActivitySection, 'expand'>;
   settings: Pick<SettingsView, 'show'>;
+  notifications: NotificationsToggle;
   loopsView: Pick<LoopsView, 'show'>;
   git: Pick<GitView, 'refresh'>;
   workspaceList: Pick<WorkspaceList, 'restore'>;
@@ -50,6 +52,7 @@ export function createPaletteItems({
   tools,
   activity,
   settings,
+  notifications,
   loopsView,
   git,
   workspaceList,
@@ -104,6 +107,9 @@ export function createPaletteItems({
       { kind: 'Action', label: 'System monitor', hint: 'btop, in the panel', run: () => tools.show('monitor') },
       { kind: 'Action', label: 'Expand activity', hint: "What this workspace's claude is doing, as a timeline", run: () => activity.expand() },
       { kind: 'Action', label: 'Open settings', hint: 'Helper, sessions, housekeeping', run: () => settings.show() },
+      notifications.on
+        ? { kind: 'Action', label: 'Turn notifications off', hint: 'Every kind, keeping your choices', run: () => notifications.toggle() }
+        : { kind: 'Action', label: 'Turn notifications on', hint: 'The kinds chosen in Settings', run: () => notifications.toggle() },
       { kind: 'Action', label: 'Loops', hint: 'Make, change, delete and run loops, and set up a Teams watcher', run: () => loopsView.show() },
       { kind: 'Action', label: 'Refresh review requests', run: () => send({ type: 'refreshReviews' }) },
       { kind: 'Action', label: 'Refresh source control', run: () => git.refresh() },

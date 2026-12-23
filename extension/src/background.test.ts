@@ -278,6 +278,7 @@ describe('what each state drives', () => {
     state([makeWorkspace({ id: 'ws-a', name: 'acme/app' })]);
     await settle();
     handle({ type: 'sent', id: 'ws-a', ok: false, message: 'no terminal' });
+    await settle();
     expect(fake.mock.notifications.create).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ title: 'Could not send to acme/app' }));
   });
 
