@@ -8,7 +8,7 @@
   --border-strong: #3d414a;
   --text: #dfe2e8;
   --muted: #8d939d;
-  --faint: #636974;
+  --faint: #818792;
   --active: #2a3242;
   --accent: #6fa3ff;
   --accent-soft: rgba(111, 163, 255, 0.14);
@@ -39,7 +39,10 @@
 
   --ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
   --mono: 'SF Mono', ui-monospace, Menlo, monospace;
+  /* Corners: small marks and chips, controls and rows, cards and floating boxes. */
+  --radius-sm: 4px;
   --radius: 6px;
+  --radius-lg: 8px;
   /*
    * Sizes, which the density setting changes (compact below). Every button, field and dropdown is --control-h tall,
    * and the small ones inside rows --control-h-sm (controls.css); pages, cards and rows take their padding from here.

@@ -3,6 +3,7 @@ import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/
 import type { Workspace } from '../../../shared/protocol/workspace';
 import { drawTurn, legend, type View, windowOf, zoomed } from './activity-chart';
 import { $, el } from '../ui/dom';
+import { clock } from '../ui/format';
 import { collapsible } from '../ui/collapsible';
 
 export interface ActivitySectionOptions {
@@ -24,8 +25,6 @@ const TICK_MS = 1000;
 const CHIP_PROMPT = 18;
 // How much one notch of the wheel widens or narrows the window.
 const ZOOM_STEP = 1.25;
-
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /**
  * What the workspace's claude is doing, drawn as a swimlane per turn: a strip of turns to pick from, and for the

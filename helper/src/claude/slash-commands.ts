@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import type { SlashCommand } from '../../../shared/protocol/workspace';
+import { isDirectory } from '../platform/config';
 
 /** The `key: value` lines between a file's opening `---` lines; a `>` or `|` value is its indented lines, joined by spaces. */
 export function parseFrontmatter(text: string): Record<string, string> {
@@ -42,14 +43,6 @@ function list(dir: string): string[] {
   }
 }
 
-function isDir(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
 /** A command file or a skill's folder as a command, unless its frontmatter keeps it from being typed. */
 function entry(file: string, kind: SlashCommand['kind'], prefix: string, fallbackName: string): SlashCommand | null {
   let text: string;
@@ -67,7 +60,7 @@ function entry(file: string, kind: SlashCommand['kind'], prefix: string, fallbac
 
 /** The `.md` files at `path`, or `path` itself when it is one. */
 function commandsAt(path: string, prefix: string): SlashCommand[] {
-  const files = isDir(path)
+  const files = isDirectory(path)
     ? list(path)
         .filter((name) => name.endsWith('.md'))
         .map((name) => join(path, name))
@@ -84,7 +77,7 @@ function skillsAt(path: string, prefix: string, depth = 2): SlashCommand[] {
   if (depth === 0) return [];
   return list(path)
     .map((name) => join(path, name))
-    .filter(isDir)
+    .filter(isDirectory)
     .flatMap((dir) => skillsAt(dir, prefix, depth - 1));
 }
 

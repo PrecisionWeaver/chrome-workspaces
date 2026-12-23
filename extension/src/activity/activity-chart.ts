@@ -1,4 +1,5 @@
 import type { ActivityCallRecord, ActivityTurn } from '../../../shared/sessions/activity';
+import { svg } from '../ui/dom';
 import { formatDuration } from '../ui/format';
 
 type CallKind = 'read' | 'edit' | 'shell' | 'web' | 'other';
@@ -30,13 +31,6 @@ const LABEL = 12;
 const GAP = 5;
 const MIN_BLOCK = 2;
 
-const NS = 'http://www.w3.org/2000/svg';
-function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, className = ''): SVGElementTagNameMap[K] {
-  const node = document.createElementNS(NS, tag);
-  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
-  if (className) node.setAttribute('class', className);
-  return node;
-}
 const title = (parent: Element, text: string): void => {
   const node = svg('title');
   node.textContent = text;

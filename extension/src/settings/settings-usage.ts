@@ -11,9 +11,9 @@ import {
   USAGE_RANGES,
   usageChange,
 } from '../../../shared/usage/usage';
-import { el, hoverTip } from '../ui/dom';
+import { el, hoverTip, svg } from '../ui/dom';
 import { formatTokens } from '../ui/format';
-import { arc, around, RING_BOX, RING_R, SVG, svg, track } from '../ui/ring';
+import { arc, around, RING_BOX, RING_R, track } from '../ui/ring';
 import type { Prefs } from '../app/prefs';
 import { card, endActions, plain, row, stackedRow } from './settings-parts';
 
@@ -172,14 +172,8 @@ function workspaceSplit(s: SystemSnapshot, days: number): HTMLElement | null {
 
 /** The averages as a line over the bars, one point at the middle of each, on the same scale as the bars. */
 function trendLine(average: readonly number[], bars: number, peak: number): SVGSVGElement {
-  const chart = document.createElementNS(SVG, 'svg');
-  chart.setAttribute('class', 'usage-trend');
-  chart.setAttribute('viewBox', '0 0 100 100');
-  chart.setAttribute('preserveAspectRatio', 'none');
-  chart.setAttribute('aria-hidden', 'true');
-  const line = document.createElementNS(SVG, 'polyline');
-  line.setAttribute('points', average.map((v, i) => `${(((i + 0.5) / bars) * 100).toFixed(2)},${(100 - (v / peak) * 100).toFixed(2)}`).join(' '));
-  chart.append(line);
+  const chart = svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, 'usage-trend');
+  chart.append(svg('polyline', { points: average.map((v, i) => `${(((i + 0.5) / bars) * 100).toFixed(2)},${(100 - (v / peak) * 100).toFixed(2)}`).join(' ') }));
   return chart;
 }
 

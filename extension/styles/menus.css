@@ -113,7 +113,7 @@
 .ws .loop-tag {
   padding: 0 4px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   color: var(--muted);
   font-size: 10px;
   line-height: 14px;
@@ -148,7 +148,7 @@
   padding: 4px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 10px 30px var(--shadow);
 }
 
@@ -165,7 +165,7 @@
   padding: 4px 10px;
   background: none;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   text-align: left;
 }
 

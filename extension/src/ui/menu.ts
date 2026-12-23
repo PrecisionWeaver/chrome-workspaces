@@ -1,3 +1,4 @@
+import { svg } from './dom';
 let current: HTMLDivElement | null = null;
 // What had focus when the menu opened, so closing it hands the keyboard back there.
 let opener: HTMLElement | null = null;
@@ -13,18 +14,11 @@ export function closeMenu(): void {
 
 const enabledItems = (menu: HTMLElement): HTMLButtonElement[] => [...menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
 
-const SVG = 'http://www.w3.org/2000/svg';
-
 /** The tick before a checked item, drawn here rather than from the panel's sprite, because the grid window has no sprite. */
 function tick(): SVGSVGElement {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('class', 'menu-tick');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const line = document.createElementNS(SVG, 'polyline');
-  line.setAttribute('points', '20 6 9 17 4 12');
-  svg.append(line);
-  return svg;
+  const mark = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, 'menu-tick');
+  mark.append(svg('polyline', { points: '20 6 9 17 4 12' }));
+  return mark;
 }
 
 /** A button for a menu: one line of text that closes the menu and then does its thing. */

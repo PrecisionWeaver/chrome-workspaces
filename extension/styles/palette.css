@@ -19,7 +19,7 @@
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 18px 50px var(--shadow);
 }
 
@@ -46,7 +46,7 @@
   align-items: baseline;
   gap: 10px;
   padding: var(--row-pad) 10px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
