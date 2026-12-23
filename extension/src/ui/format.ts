@@ -68,6 +68,10 @@ export function resourceTitle(s: SystemSnapshot): string {
   return [...lines, 'Memory shared between processes is counted once per process, so this is slightly high.'].join('\n');
 }
 
+/** A moment as the time of day, to the minute, or to the second where events come close together. */
+export const clock = (at: string | number, seconds = false): string =>
+  new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) });
+
 export function formatDuration(seconds: number): string {
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);

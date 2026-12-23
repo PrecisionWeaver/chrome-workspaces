@@ -128,7 +128,7 @@
   padding: 0 8px;
   background: var(--surface);
   border: 1px solid var(--working);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   color: var(--working);
   font: inherit;
   cursor: pointer;

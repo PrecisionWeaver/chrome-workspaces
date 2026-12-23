@@ -1,6 +1,6 @@
 import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import { similarity } from '../../../shared/workspaces/pairing';
-import { $ } from '../ui/dom';
+import { $, el } from '../ui/dom';
 import type { PanelState } from './state';
 
 export interface PickerOptions {
@@ -36,12 +36,9 @@ export function createPicker({ state, send }: PickerOptions): Picker {
 
     options.replaceChildren(
       ...ranked.map((ws) => {
-        const item = document.createElement('li');
-        const button = document.createElement('button');
-        button.textContent = ws.name;
-        const hint = document.createElement('span');
-        hint.className = 'hint';
-        hint.textContent = ws.windowId === null ? 'no window' : 'moves here from its window';
+        const item = el('li');
+        const button = el('button', ws.name);
+        const hint = el('span', ws.windowId === null ? 'no window' : 'moves here from its window', 'hint');
         button.append(hint);
         button.addEventListener('click', () => state.windowId !== undefined && send({ type: 'pair', id: ws.id, windowId: state.windowId }));
         item.append(button);

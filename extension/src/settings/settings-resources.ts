@@ -1,26 +1,17 @@
 import type { SystemSnapshot } from '../../../shared/protocol/system';
 import { combineHistory, topConsumers } from '../../../shared/usage/resources';
-import { el, hoverTip } from '../ui/dom';
-import { cpuShare, formatCpu, formatKb, formatLoad, macLoad, resourceTitle, resourceTotal } from '../ui/format';
+import { el, hoverTip, svg } from '../ui/dom';
+import { clock, cpuShare, formatCpu, formatKb, formatLoad, macLoad, resourceTitle, resourceTotal } from '../ui/format';
 import { row } from './settings-parts';
 import { MIN_POINTS } from '../ui/sparkline';
 
 /** Workspaces listed under the chart, once there are more running than this; with fewer, the rows below already say it all. */
 const CONSUMER_ROWS = 3;
 
-const NS = 'http://www.w3.org/2000/svg';
-
-const clock = (t: number): string => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
 /** A series as polyline points across the chart, from the floor to its own peak, so memory and CPU are each read against themselves. */
 function line(values: readonly number[], peak: number, className: string): SVGPolylineElement {
-  const poly = document.createElementNS(NS, 'polyline');
-  poly.setAttribute('class', className);
-  poly.setAttribute(
-    'points',
-    values.map((v, i) => `${(((i + 0.5) / values.length) * 100).toFixed(2)},${(100 - (peak > 0 ? (v / peak) * 96 : 0) - 2).toFixed(2)}`).join(' '),
-  );
-  return poly;
+  const points = values.map((v, i) => `${(((i + 0.5) / values.length) * 100).toFixed(2)},${(100 - (peak > 0 ? (v / peak) * 96 : 0) - 2).toFixed(2)}`).join(' ');
+  return svg('polyline', { points }, className);
 }
 
 /**
@@ -60,11 +51,7 @@ export function resourcesChart(s: SystemSnapshot): HTMLElement[] {
   const peakCpu = Math.max(0, ...cpu);
 
   const chart = el('div', '', 'resources-chart');
-  const plot = document.createElementNS(NS, 'svg');
-  plot.setAttribute('class', 'resources-lines');
-  plot.setAttribute('viewBox', '0 0 100 100');
-  plot.setAttribute('preserveAspectRatio', 'none');
-  plot.setAttribute('aria-hidden', 'true');
+  const plot = svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, 'resources-lines');
   // CPU first, so memory is drawn over it.
   plot.append(line(cpu, peakCpu, 'cpu'), line(memory, peakMemory, 'mem'));
   chart.append(plot);

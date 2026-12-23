@@ -199,15 +199,13 @@ export function createLauncher({ send, create, closeCreate, selectedUrl, openWor
       ...(empty ? [el('li', empty, 'review-empty')] : []),
       ...items.map((item) => {
         const existing = workspaces.find((ws) => ws.pr === item.url);
-        const row = document.createElement('li');
-        row.className = `review${item.url === selectedUrl() ? ' selected' : ''}`;
+        const row = el('li', '', `review${item.url === selectedUrl() ? ' selected' : ''}`);
         row.title = `${item.title}\n${item.repo} by ${item.author}${existing ? `\nWorkspace: ${existing.name}` : ''}`;
         // Reachable and openable from the keyboard, like the workspace rows.
         row.tabIndex = 0;
         row.setAttribute('role', 'button');
 
-        const head = document.createElement('span');
-        head.className = 'ref';
+        const head = el('span', '', 'ref');
         head.append(el('code', ref(item)));
         if (item.merge !== 'unknown') {
           const blocked = item.merge === 'blocked';
@@ -227,14 +225,11 @@ export function createLauncher({ send, create, closeCreate, selectedUrl, openWor
           head.append(el('span', CI_LABELS[item.ci], `ci ${item.ci}`));
         }
         if (existing) {
-          const dot = document.createElement('span');
-          dot.className = 'has-workspace';
+          const dot = el('span', '', 'has-workspace');
           head.append(dot);
         }
 
-        const itemTitle = document.createElement('span');
-        itemTitle.className = 'title';
-        itemTitle.textContent = item.title;
+        const itemTitle = el('span', item.title, 'title');
 
         const when = byline(relative(item.updatedAt), item.author);
         row.append(head, itemTitle, when);

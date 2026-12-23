@@ -89,7 +89,7 @@
 /* How many need you and how many finished, in the colors of their dots, tinted like the review requests' badges. */
 #list-title .notice {
   padding: 1px 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--needs-input) 16%, transparent);
   color: var(--needs-input);
   font-size: 11px;
@@ -132,7 +132,7 @@
   border: 0;
   color: var(--muted);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 12.5px;
   line-height: 1;
 }
@@ -299,7 +299,7 @@ body.collapsed:not(.peek) #new .label {
   margin: 0 -4px 0 -2px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--faint);
   cursor: pointer;
@@ -331,7 +331,7 @@ body.collapsed:not(.peek) #new .label {
   flex: none;
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
   font: 600 10px var(--mono);
@@ -426,7 +426,7 @@ body.collapsed:not(.peek) #new .label {
   min-width: 0;
   background: var(--bg);
   border: 1px solid var(--accent);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 1px 4px;
   outline: none;
 }
@@ -603,7 +603,7 @@ body.collapsed:not(.peek) #new .label {
   align-items: center;
   gap: 6px;
   padding: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 12.5px;
   cursor: pointer;
 }
@@ -687,7 +687,7 @@ body.collapsed:not(.peek) #new .label {
 .review .mine,
 .review .ci {
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   font-size: 11px;
   white-space: nowrap;
 }

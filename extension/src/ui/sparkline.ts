@@ -1,4 +1,5 @@
-const NS = 'http://www.w3.org/2000/svg';
+import { svg } from './dom';
+
 const WIDTH = 60;
 const HEIGHT = 16;
 
@@ -25,31 +26,24 @@ function points(values: readonly number[]): string {
  */
 export function resourceChart(memory: readonly number[], cpu: readonly number[], className = ''): SVGSVGElement | null {
   if (memory.length < MIN_POINTS || cpu.length < MIN_POINTS || memory.length !== cpu.length) return null;
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${WIDTH} ${HEIGHT}`);
-  svg.setAttribute('width', String(WIDTH));
-  svg.setAttribute('height', String(HEIGHT));
-  svg.setAttribute('class', `resource-chart ${className}`.trim());
-  svg.setAttribute('aria-hidden', 'true');
+  const chart = svg('svg', { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, width: WIDTH, height: HEIGHT, 'aria-hidden': 'true' }, `resource-chart ${className}`.trim());
   // CPU first, so the memory line (the one with the amber warning) is drawn over it.
   for (const [name, values] of [
     ['cpu', cpu],
     ['mem', memory],
   ] as const) {
-    const line = document.createElementNS(NS, 'polyline');
-    line.setAttribute('class', name);
-    line.setAttribute('points', points(values));
-    line.setAttribute('fill', 'none');
-    line.setAttribute('vector-effect', 'non-scaling-stroke');
-    svg.append(line);
+    chart.append(svg('polyline', { points: points(values), fill: 'none', 'vector-effect': 'non-scaling-stroke' }, name));
   }
-  return svg;
+  return chart;
 }
 
 const TREND_WIDTH = 36;
 const TREND_HEIGHT = 10;
 /** The least a trend's height stands for, as a share of its peak, so a total that only jitters is drawn near flat. */
 const TREND_MIN_SPAN = 0.1;
+
+/** The empty drawing every small trend starts from. */
+const trendBox = (className: string): SVGSVGElement => svg('svg', { viewBox: `0 0 ${TREND_WIDTH} ${TREND_HEIGHT}`, 'aria-hidden': 'true' }, className);
 
 /** One series, oldest first, as a line over a soft fill, small enough to sit under its figure. Null while there are too few samples to show a trend. */
 export function trend(values: readonly number[]): SVGSVGElement | null {
@@ -62,33 +56,21 @@ export function trend(values: readonly number[]): SVGSVGElement | null {
   const line = values
     .map((v, i) => `${((i / (values.length - 1)) * TREND_WIDTH).toFixed(1)},${(TREND_HEIGHT - 1 - ((v - floor) / span) * (TREND_HEIGHT - 2)).toFixed(1)}`)
     .join(' ');
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${TREND_WIDTH} ${TREND_HEIGHT}`);
-  svg.setAttribute('class', 'trend');
-  svg.setAttribute('aria-hidden', 'true');
+  const chart = trendBox('trend');
   for (const [tag, name, points] of [
     ['polygon', 'trend-area', `0,${TREND_HEIGHT} ${line} ${TREND_WIDTH},${TREND_HEIGHT}`],
     ['polyline', 'trend-line', line],
   ] as const) {
-    const shape = document.createElementNS(NS, tag);
-    shape.setAttribute('class', name);
-    shape.setAttribute('points', points);
-    svg.append(shape);
+    chart.append(svg(tag, { points }, name));
   }
-  return svg;
+  return chart;
 }
 
 /** A faint flat line where a trend will be, so its place does not look broken while the first samples are collected. */
 export function trendPending(): SVGSVGElement {
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${TREND_WIDTH} ${TREND_HEIGHT}`);
-  svg.setAttribute('class', 'trend pending');
-  svg.setAttribute('aria-hidden', 'true');
-  const line = document.createElementNS(NS, 'polyline');
-  line.setAttribute('class', 'trend-line');
-  line.setAttribute('points', `0,${TREND_HEIGHT - 1} ${TREND_WIDTH},${TREND_HEIGHT - 1}`);
-  svg.append(line);
-  return svg;
+  const chart = trendBox('trend pending');
+  chart.append(svg('polyline', { points: `0,${TREND_HEIGHT - 1} ${TREND_WIDTH},${TREND_HEIGHT - 1}` }, 'trend-line'));
+  return chart;
 }
 
 /** The least percent the top of the cores' lines stands for, so an idle Mac's flickers stay near the floor. */
@@ -102,23 +84,19 @@ const CORES_MIN_TOP = 50;
 export function coreLines(readings: readonly (readonly number[])[]): SVGSVGElement | null {
   if (readings.length < MIN_POINTS) return null;
   const top = Math.max(CORES_MIN_TOP, ...readings.flat());
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${TREND_WIDTH} ${TREND_HEIGHT}`);
-  svg.setAttribute('class', 'trend');
-  svg.setAttribute('aria-hidden', 'true');
-  const line = (className: string, values: readonly number[]) => {
-    const node = document.createElementNS(NS, 'polyline');
-    node.setAttribute('class', className);
-    node.setAttribute(
-      'points',
-      values
-        .map((v, i) => `${((i / (values.length - 1)) * TREND_WIDTH).toFixed(1)},${(TREND_HEIGHT - 1 - (v / top) * (TREND_HEIGHT - 2)).toFixed(1)}`)
-        .join(' '),
+  const chart = trendBox('trend');
+  const line = (className: string, values: readonly number[]) =>
+    svg(
+      'polyline',
+      {
+        points: values
+          .map((v, i) => `${((i / (values.length - 1)) * TREND_WIDTH).toFixed(1)},${(TREND_HEIGHT - 1 - (v / top) * (TREND_HEIGHT - 2)).toFixed(1)}`)
+          .join(' '),
+      },
+      className,
     );
-    return node;
-  };
   const busiest = readings.map((reading) => Math.max(...reading));
   const average = readings.map((reading) => reading.reduce((sum, v) => sum + v, 0) / reading.length);
-  svg.append(line('busiest-line', busiest), line('trend-line', average));
-  return svg;
+  chart.append(line('busiest-line', busiest), line('trend-line', average));
+  return chart;
 }

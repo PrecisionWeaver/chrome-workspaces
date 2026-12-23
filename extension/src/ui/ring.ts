@@ -1,4 +1,4 @@
-export const SVG = 'http://www.w3.org/2000/svg';
+import { svg } from './dom';
 
 /** A ring's radius about the centre of a 36-unit square: its circumference is 100, so a dash length is a percentage. */
 export const RING_R = 50 / Math.PI;
@@ -8,12 +8,6 @@ export const RING_R = 50 / Math.PI;
  * stroke outside it, and the donut's thicker stroke and the pace tick reach past that.
  */
 export const RING_BOX = '-1 -1 38 38';
-
-export function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>): SVGElementTagNameMap[K] {
-  const node = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
-  return node;
-}
 
 /** An arc of the ring from `start` for `length`, both in percent of the way round from the top. */
 export const arc = (className: string, start: number, length: number): SVGCircleElement =>

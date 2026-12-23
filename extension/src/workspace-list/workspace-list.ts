@@ -189,9 +189,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       const text = listSearch.value ? 'No workspace matches' : 'No workspaces yet';
       rows.push(
         reuse('empty', text, () => {
-          const empty = document.createElement('li');
-          empty.className = 'list-empty';
-          empty.textContent = text;
+          const empty = el('li', text, 'list-empty');
           return empty;
         }),
       );
@@ -224,8 +222,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
 
   /** The item over the `count` archived workspaces, which opens and closes them. */
   function archivedToggle(count: number): HTMLLIElement {
-    const toggle = document.createElement('li');
-    toggle.className = 'archived-toggle';
+    const toggle = el('li', '', 'archived-toggle');
     // The item stays a list item; the button in it opens and closes the archived workspaces, with Enter and Space its own.
     const label = el('button', '', 'archived-label');
     label.type = 'button';
@@ -293,19 +290,13 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
   }
 
   function closedRow(entry: HistoryEntry): HTMLLIElement {
-    const item = document.createElement('li');
-    item.className = 'ws archived closed';
+    const item = el('li', '', 'ws archived closed');
     item.dataset.id = entry.id;
     item.setAttribute('aria-label', `${entry.name}, archived. Press Enter to restore.`);
     item.title = `${entry.name}\n${entry.cwd}\nArchived ${new Date(entry.closedAt).toLocaleString()}${entry.resumeId ? '\nResumes its conversation' : ''}\nClick to restore`;
-    const badge = document.createElement('span');
-    badge.className = 'badge';
-    badge.textContent = '↺';
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = entry.name;
-    const forget = document.createElement('button');
-    forget.className = 'remove';
+    const badge = el('span', '↺', 'badge');
+    const name = el('span', entry.name, 'name');
+    const forget = el('button', '', 'remove');
     forget.title = 'Forget this workspace';
     forget.append(icon('x'));
     forget.addEventListener('click', (event) => {
@@ -318,8 +309,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
   }
 
   function workspaceRow({ ws, number, nested, children }: ListRow, here: Workspace | undefined): HTMLLIElement {
-    const item = document.createElement('li');
-    item.className = `ws${ws.id === here?.id ? ' current' : ''}${nested ? ' nested' : ''}`;
+    const item = el('li', '', `ws${ws.id === here?.id ? ' current' : ''}${nested ? ' nested' : ''}`);
     item.dataset.id = ws.id;
     if (ws.id === here?.id) item.setAttribute('aria-current', 'true');
     const { statuses, waiting } = options.state();
@@ -328,8 +318,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     item.setAttribute('aria-label', `${ws.name}${live ? `, ${statusLabel(live, waiting[ws.id])}` : ''}${ws.pinned ? ', pinned' : ''}`);
     item.title = `${ws.name}\n${ws.cwd}${ws.groupId === null ? '' : '\nTab group'}${wanted ? `\n${wanted.message}` : ''}\nRight-click for more`;
 
-    const badge = document.createElement('span');
-    badge.className = 'badge';
+    const badge = el('span', '', 'badge');
     // A nested workspace goes by its parent, so it has no number of its own.
     badge.textContent = nested ? '' : number === null ? '–' : String(number);
     const status = shownStatus(statuses[ws.id], waiting[ws.id]);
@@ -338,17 +327,14 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     const color = (ws.groupId === null ? undefined : groupColors.get(ws.groupId)) ?? ws.color ?? undefined;
     if (color) badge.dataset.group = color;
 
-    const name = document.createElement('span');
-    name.className = `name${ws.windowId === null ? ' windowless' : ''}`;
-    name.textContent = ws.name;
+    const name = el('span', ws.name, `name${ws.windowId === null ? ' windowless' : ''}`);
     name.title = 'Double-click to rename';
     name.addEventListener('dblclick', (event) => {
       event.stopPropagation();
       rename(ws, name);
     });
 
-    const popOut = document.createElement('button');
-    popOut.className = 'pop-out';
+    const popOut = el('button', '', 'pop-out');
     popOut.title = 'Open in its own window';
     popOut.setAttribute('aria-label', `Open ${ws.name} in its own window`);
     popOut.append(icon('external'));
@@ -421,9 +407,8 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       item.append(holder);
     }
     if (ws.pinned) {
-      const pin = document.createElement('span');
-      pin.innerHTML = '<svg class="icon"><use href="#i-pin"/></svg>';
-      pin.className = 'pin';
+      const pin = el('span', '', 'pin');
+      pin.append(icon('pin'));
       pin.title = 'Pinned';
       item.append(pin);
     }
@@ -461,10 +446,9 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
 
   function showContextMenu(x: number, y: number, ws: Workspace, nameEl: HTMLElement): void {
     const ticket = options.ticketLink(ws.ticket);
-    const swatches = document.createElement('div');
-    swatches.className = 'ctx-swatches';
+    const swatches = el('div', '', 'ctx-swatches');
     for (const color of [null, ...WORKSPACE_COLORS]) {
-      const swatch = document.createElement('button');
+      const swatch = el('button');
       swatch.type = 'button';
       // In a tab group the group's color is what the badge shows, so that is the one marked as selected.
       const shown = (ws.groupId === null ? undefined : groupColors.get(ws.groupId)) ?? ws.color;

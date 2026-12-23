@@ -3,7 +3,7 @@ import { statusLabel } from '../../../shared/workspaces/attention';
 import { formatUsd } from '../../../shared/usage/pricing';
 import type { SystemProcess, SystemSession, SystemSnapshot, TokenTotals } from '../../../shared/protocol/system';
 import { caret, el } from '../ui/dom';
-import { cpuShare, formatCpu, formatKb, formatTokens, newTokens, resourceTitle, resourceTotal } from '../ui/format';
+import { clock, cpuShare, formatCpu, formatKb, formatTokens, newTokens, resourceTitle, resourceTotal } from '../ui/format';
 import { card, guarded, type SettingsContext, shortId } from './settings-parts';
 import { coresChart, resourcesChart } from './settings-resources';
 import { resourceChart } from '../ui/sparkline';
@@ -29,14 +29,6 @@ export const newSessionsState = (): SessionsState => ({
 const tokenBreakdown = (t: TokenTotals): string =>
   `input ${t.input.toLocaleString()} · output ${t.output.toLocaleString()} · cache written ${t.cacheWrite.toLocaleString()} · cache read ${t.cacheRead.toLocaleString()}`;
 
-const clock = (iso: string): string =>
-  iso
-    ? new Date(iso).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      })
-    : '';
 const KIND_LABEL = { you: 'You', said: 'Claude', tool: '' } as const;
 
 function processRow(ctx: SettingsContext, session: SystemSession, proc: SystemProcess, isShell: boolean): HTMLElement {
@@ -98,7 +90,7 @@ function activityList(state: SessionsState, session: SystemSession): HTMLElement
   for (const event of [...found.events].reverse()) {
     const line = el('div', '', `activity-row ${event.kind}`);
     line.append(
-      el('span', clock(event.at), 'activity-time'),
+      el('span', event.at ? clock(event.at, true) : '', 'activity-time'),
       el('span', event.kind === 'tool' ? event.tool : KIND_LABEL[event.kind], 'activity-kind'),
       el('span', event.summary, 'activity-text'),
     );

@@ -12,6 +12,16 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cla
   return node;
 }
 
+export const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** An SVG element with its attributes set, and its class when there is one. */
+export function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, className = ''): SVGElementTagNameMap[K] {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
+  if (className) node.setAttribute('class', className);
+  return node;
+}
+
 /** Splits a leading slash command off a prompt, so cards can set the command apart. */
 export function promptCard(text: string): Node[] {
   const match = text.match(/^(\/[\w:-]+)\s*(.*)$/s);
@@ -31,12 +41,9 @@ export function caret(open: boolean): SVGSVGElement {
 
 /** An icon from the sprite in panel.html, sized and coloured by the surrounding button. */
 export function icon(name: string): SVGSVGElement {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'icon');
-  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  use.setAttribute('href', `#i-${name}`);
-  svg.append(use);
-  return svg;
+  const node = svg('svg', {}, 'icon');
+  node.append(svg('use', { href: `#i-${name}` }));
+  return node;
 }
 
 /** A file or folder's icon from `shared/lib/file-icon.ts`, tinted by its tone through `data-tone`. */
