@@ -18,6 +18,7 @@ import { attachFileDrop } from './create/file-drop';
 import { createSessionAttachment } from './panel/attach';
 import { createConversationSearch } from './panel/conversation-search';
 import { createMessageHandler } from './panel/messages';
+import { createMute } from './panel/mute';
 import { createNotices } from './panel/notices';
 import { attachWorkspaceDrop, createPanelTiling } from './panel/panel-tiling';
 import { createPaletteItems, ticketLoopItems } from './panel/palette-items';
@@ -363,6 +364,7 @@ setInterval(() => {
   if (document.visibilityState === 'visible' && !settings.isOpen) send({ type: 'system' });
 }, 15_000);
 
+const mute = createMute($<HTMLButtonElement>('unmute'));
 const palette = createPalette(
   createPaletteItems({
     state,
@@ -371,6 +373,7 @@ const palette = createPalette(
     tools,
     activity,
     settings,
+    mute,
     loopsView,
     git,
     workspaceList,

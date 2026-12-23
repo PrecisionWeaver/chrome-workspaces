@@ -59,7 +59,7 @@ describe('notificationsCard', () => {
   it('lists every kind, with the sounds of those that are on', () => {
     store({ review: { on: true, sound: 'none' } });
     const card = mount();
-    expect(card.querySelectorAll('input[type="checkbox"]')).toHaveLength(NOTICE_KINDS.length);
+    expect(card.querySelectorAll('input[type="checkbox"]')).toHaveLength(NOTICE_KINDS.length + 1);
     expect([...card.querySelectorAll('select')]).toEqual([menu(card, 'review')]);
     expect(menu(card, 'review').value).toBe('none');
   });
@@ -78,6 +78,25 @@ describe('notificationsCard', () => {
     flip();
     expect(prefs.notices.finished.on).toBe(false);
     expect(card.querySelector('select')).toBeNull();
+  });
+
+  it('mutes everything, keeping each kind’s choices, with a Test that is silent and sounds that still play when clicked', () => {
+    store({ question: { on: true, sound: ['Glass'] }, finished: { on: true, sound: 'default' } });
+    const { notices } = prefs;
+    const card = mount();
+    const hint = card.querySelector<HTMLElement>('.sound-hint')!;
+    expect(hint.hidden).toBe(false);
+    at(card, 'mute').click();
+    expect(prefs).toMatchObject({ muted: true, notices });
+    expect(hint.hidden).toBe(true);
+    at(card, 'test-question').click();
+    expect(fake.mock.notifications.create).toHaveBeenCalledWith(expect.stringMatching(/^test-/), expect.objectContaining({ silent: true }));
+    expect(sent).toEqual([]);
+    at(card, 'play-question-Glass').click();
+    expect(sent).toEqual([{ type: 'playSound', sound: 'Glass' }]);
+    at(card, 'mute').click();
+    expect(prefs.muted).toBe(false);
+    expect(hint.hidden).toBe(false);
   });
 
   it('adds each sound picked to the list and plays it, leaving the other kinds alone', () => {

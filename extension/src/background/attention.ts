@@ -64,8 +64,9 @@ export function installAttention({ workspaces, open, send }: AttentionDeps) {
   async function report(kind: SessionNotice, id: string, describe: (name: string) => { title: string; message: string }): Promise<void> {
     const workspace = find(id);
     if (!workspace) return;
-    const { on, sound } = (await loadPrefs()).notices[kind];
-    if (on) showNotification(`${kind}-${id}`, { ...describe(workspace.name), sound }, send);
+    const { notices, muted } = await loadPrefs();
+    const { on, sound } = notices[kind];
+    if (on) showNotification(`${kind}-${id}`, { ...describe(workspace.name), sound, muted }, send);
   }
 
   return {
@@ -84,11 +85,11 @@ export function installAttention({ workspaces, open, send }: AttentionDeps) {
       const events = previous ? attentionEvents(previous.statuses, statuses, wantedBy, previous.waiting) : [];
       previous = { statuses, waiting: wantedBy };
       if (events.length === 0) return;
-      const { notices } = await loadPrefs();
+      const { notices, muted } = await loadPrefs();
       for (const event of events) {
         const workspace = find(event.id);
         const { on, sound } = notices[event.kind];
-        if (workspace && on) showNotification(`ws-${event.id}`, { ...describeWorkspace(event, workspace.name, wantedBy[event.id]), sound }, send);
+        if (workspace && on) showNotification(`ws-${event.id}`, { ...describeWorkspace(event, workspace.name, wantedBy[event.id]), sound, muted }, send);
       }
     },
 
@@ -97,10 +98,10 @@ export function installAttention({ workspaces, open, send }: AttentionDeps) {
       const changed = reviewEvents(seen, reviews);
       seen = changed.seen;
       if (changed.events.length === 0) return;
-      const { notices } = await loadPrefs();
+      const { notices, muted } = await loadPrefs();
       for (const event of changed.events) {
         const { on, sound } = notices[event.kind];
-        if (on) showNotification(`pr-${event.kind}-${event.item.url}`, { ...describeReview(event), sound }, send);
+        if (on) showNotification(`pr-${event.kind}-${event.item.url}`, { ...describeReview(event), sound, muted }, send);
       }
     },
 
@@ -118,13 +119,15 @@ export function installAttention({ workspaces, open, send }: AttentionDeps) {
     },
 
     /** Says whether text sent to a workspace's terminal arrived. */
-    notifySent(message: Extract<ControlToClient, { type: 'sent' }>): void {
+    async notifySent(message: Extract<ControlToClient, { type: 'sent' }>): Promise<void> {
+      const { muted } = await loadPrefs();
       const name = find(message.id)?.name ?? 'workspace';
       chrome.notifications.create(`sent-${Date.now()}`, {
         type: 'basic',
         iconUrl: 'icons/icon-128.png',
         title: message.ok ? `Sent to ${name}` : `Could not send to ${name}`,
         message: message.message,
+        silent: muted,
       });
     },
   };

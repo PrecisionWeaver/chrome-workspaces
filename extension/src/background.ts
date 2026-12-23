@@ -100,7 +100,7 @@ function handle(message: ControlToClient): void {
       void closeTabs(message.windowId, message.groupId);
       break;
     case 'sent':
-      attention.notifySent(message);
+      void attention.notifySent(message);
       break;
     case 'browser':
       browserCall({ workspaceId: message.id, at: message.at });

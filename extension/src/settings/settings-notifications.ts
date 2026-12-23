@@ -110,7 +110,8 @@ function noticeRow(kind: NoticeKind, ctx: SettingsContext, prefs: PrefsHandle, s
     changed();
   };
   // A new id each time: Chrome updates a notification shown again under the same one without a new banner.
-  const sample = () => showNotification(`test-${Date.now()}`, { title: `Test: ${title}`, message, sound: prefs.get().notices[kind].sound }, ctx.send);
+  const sample = () =>
+    showNotification(`test-${Date.now()}`, { title: `Test: ${title}`, message, sound: prefs.get().notices[kind].sound, muted: prefs.get().muted }, ctx.send);
   const hear = (sound: PlayableSound) => void ctx.send({ type: 'playSound', sound });
 
   function pick(value: string, list: readonly PlayableSound[]): void {
@@ -291,6 +292,23 @@ function ownSound(ctx: SettingsContext, prefs: PrefsHandle, sound: CustomSound):
   return line;
 }
 
+/** The switch over all of them: it leaves each kind's own switch and sounds as they are. */
+function muteRow(prefs: PrefsHandle, changed: () => void): HTMLElement {
+  const row = el('label', '', 'pref');
+  const box = Object.assign(el('input'), { type: 'checkbox', checked: prefs.get().muted });
+  box.dataset.focus = 'mute';
+  box.addEventListener('change', () => {
+    prefs.set({ muted: box.checked });
+    changed();
+  });
+  row.append(
+    box,
+    el('span', 'Mute everything', 'pref-label'),
+    el('span', 'Notifications still show, without a sound. Your choices below are kept.', 'pref-hint'),
+  );
+  return row;
+}
+
 /** What there is a desktop notification for, and the sounds of each. `sounds` is absent from a helper that plays only the system's. */
 export function notificationsCard(ctx: SettingsContext, prefs: PrefsHandle, sounds?: readonly PlayableSound[]): HTMLElement {
   const hint = el(
@@ -299,11 +317,13 @@ export function notificationsCard(ctx: SettingsContext, prefs: PrefsHandle, soun
     'settings-note sound-hint',
   );
   const showHint = () => {
-    hint.hidden = !Object.values(prefs.get().notices).some(({ on, sound }) => on && sound === 'default');
+    const { notices, muted } = prefs.get();
+    hint.hidden = muted || !Object.values(notices).some(({ on, sound }) => on && sound === 'default');
   };
   showHint();
   return card(
     'Notifications',
+    muteRow(prefs, showHint),
     el('p', 'With more than one sound, each notification plays one at random.', 'settings-note'),
     ...NOTICE_KINDS.map((kind) => noticeRow(kind, ctx, prefs, sounds ?? SYSTEM_SOUNDS, showHint)),
     hint,

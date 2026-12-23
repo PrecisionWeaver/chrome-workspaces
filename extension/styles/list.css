@@ -125,6 +125,19 @@
   }
 }
 
+/* The bell shown while everything is muted takes a button's width more, so the words go that much sooner. */
+@container list (max-width: 343px) {
+  #list-header:has(#unmute:not([hidden])) #list-title:has(.notice + .notice) .word {
+    display: none;
+  }
+}
+
+@container list (max-width: 269px) {
+  #list-header:has(#unmute:not([hidden])) #list-title .word {
+    display: none;
+  }
+}
+
 /* A bare glyph button, as in every section header and the new-workspace button. */
 .icon-btn,
 #new {
@@ -988,6 +1001,7 @@ body.collapsed #collapse {
   margin: 10px 0 6px;
 }
 
+body.collapsed #unmute,
 body.collapsed #shell-open,
 body.collapsed #monitor-open,
 body.collapsed #loops-open,

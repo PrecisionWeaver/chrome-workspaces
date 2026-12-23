@@ -201,13 +201,32 @@ describe('what a workspace reports besides its status', () => {
 });
 
 describe('notifySent', () => {
-  it('says whether text was sent to a workspace', () => {
-    attention.notifySent({ type: 'sent', id: 'ws-a', ok: true, message: 'Pasted it into its terminal, not submitted.' });
-    attention.notifySent({ type: 'sent', id: 'ws-a', ok: false, message: 'no terminal' });
-    attention.notifySent({ type: 'sent', id: 'gone', ok: false, message: 'no terminal' });
+  it('says whether text was sent to a workspace', async () => {
+    await attention.notifySent({ type: 'sent', id: 'ws-a', ok: true, message: 'Pasted it into its terminal, not submitted.' });
+    await attention.notifySent({ type: 'sent', id: 'ws-a', ok: false, message: 'no terminal' });
+    await attention.notifySent({ type: 'sent', id: 'gone', ok: false, message: 'no terminal' });
     expect(titles()).toEqual(['Sent to acme/app', 'Could not send to acme/app', 'Could not send to workspace']);
     // The helper words the message, so a paste that was cut says so.
     expect(fake.mock.notifications.create.mock.calls[0][1]).toMatchObject({ message: 'Pasted it into its terminal, not submitted.' });
     expect(fake.mock.notifications.create.mock.calls[1][1]).toMatchObject({ message: 'no terminal' });
+  });
+});
+
+describe('while everything is muted', () => {
+  it('still shows each notification that is on, and the badge, without a sound', async () => {
+    const on = { on: true, sound: ['Glass'] };
+    fake.storage.local.prefs = { muted: true, notices: { question: on, checks: on, compacted: on } };
+    const own = makeReview({ repo: 'acme/app', number: 42, found: ['own'], ci: 'pending', merge: 'review' });
+    const reviews = (ci: 'pending' | 'failing') => ({ items: [{ ...own, ci }], error: null, fetchedAt: '2026-01-01T00:00:00Z', refreshing: false });
+    await attention.announce({ 'ws-a': 'working' }, {});
+    await attention.announce({ 'ws-a': 'needs_input' }, {});
+    await attention.announceReviews(reviews('pending'));
+    await attention.announceReviews(reviews('failing'));
+    await attention.notifyCompacted({ type: 'compacted', id: 'ws-b', at: 1 });
+    await attention.notifySent({ type: 'sent', id: 'ws-a', ok: true, message: 'Pasted.' });
+    expect(titles()).toEqual(['acme/app needs your input', 'Checks failed on app#42', 'acme/api compacted its conversation', 'Sent to acme/app']);
+    expect(fake.mock.notifications.create.mock.calls.every(([, options]) => (options as { silent: boolean }).silent)).toBe(true);
+    expect(sent).toEqual([]);
+    expect(fake.mock.action.setBadgeText).toHaveBeenLastCalledWith({ text: '1' });
   });
 });

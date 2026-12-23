@@ -429,7 +429,7 @@ describe('the cards', () => {
       await open();
       const selects = [...card('Preferences').querySelectorAll<HTMLSelectElement>('select')];
       expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'memory']);
-      expect(card('Notifications').querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
+      expect(card('Notifications').querySelector<HTMLInputElement>('[data-focus="notice-question"]')!.checked).toBe(true);
     });
 
     it('shows the shortcuts, and opens Chrome’s shortcuts page to change it', async () => {
@@ -449,6 +449,13 @@ describe('the cards', () => {
       await savePrefs({ figure: 'memory' });
       await flush();
       expect(card('Preferences').querySelectorAll('select')[2]!.value).toBe('memory');
+    });
+
+    it('follows a mute made outside it while it is open', async () => {
+      await open();
+      await savePrefs({ muted: true });
+      await flush();
+      expect(card('Notifications').querySelector<HTMLInputElement>('[data-focus="mute"]')!.checked).toBe(true);
     });
 
     it('offers each theme and density, capitalised', async () => {
@@ -471,7 +478,7 @@ describe('the cards', () => {
       density.value = 'compact';
       density.dispatchEvent(new Event('change'));
       await flush();
-      const box = card('Notifications').querySelector<HTMLInputElement>('input[type=checkbox]')!;
+      const box = card('Notifications').querySelector<HTMLInputElement>('[data-focus="notice-question"]')!;
       box.checked = true;
       box.dispatchEvent(new Event('change'));
       await flush();
@@ -479,6 +486,7 @@ describe('the cards', () => {
         theme: 'dark',
         density: 'compact',
         figure: 'cpu',
+        muted: false,
         notices: { ...normalizePrefs(undefined).notices, question: { on: true, sound: 'default' } },
         setupDismissed: false,
         usageRange: '14d',

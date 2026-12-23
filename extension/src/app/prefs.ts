@@ -32,6 +32,8 @@ export interface NoticePref {
 
 export interface Prefs {
   notices: Readonly<Record<NoticeKind, NoticePref>>;
+  /** Every notification is silent, whatever its kind's sounds; those are kept for when it is turned off. */
+  muted: boolean;
   theme: Theme;
   density: Density;
   /** The figure that comes first at the foot of the list, and so the one the collapsed rail shows. */
@@ -45,6 +47,7 @@ export interface Prefs {
 }
 
 const DEFAULTS: Omit<Prefs, 'notices'> = {
+  muted: false,
   theme: 'system',
   density: 'comfortable',
   figure: 'cpu',
@@ -83,6 +86,7 @@ export function normalizePrefs(stored: unknown): Prefs {
   const p = record(stored);
   return {
     notices: noticePrefs(p),
+    muted: p.muted === true,
     theme: THEMES.includes(p.theme as Theme) ? (p.theme as Theme) : DEFAULTS.theme,
     density: DENSITIES.includes(p.density as Density) ? (p.density as Density) : DEFAULTS.density,
     figure: typeof p.figure === 'string' && Object.hasOwn(FIGURES, p.figure) ? (p.figure as FigureId) : DEFAULTS.figure,
