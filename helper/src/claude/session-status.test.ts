@@ -78,6 +78,7 @@ describe('readSessionStatus', () => {
       error: null,
       claudeSessionId: ID_NEW,
       startedAt: '2026-01-02T00:00:00Z',
+      turnOver: false,
       browserAt: null,
       compactedAt: null,
       cwd: null,
@@ -93,6 +94,7 @@ describe('readSessionStatus', () => {
       error: null,
       claudeSessionId: ID_OLD,
       startedAt: '2026-01-01T00:00:00Z',
+      turnOver: false,
       browserAt: null,
       compactedAt: null,
       cwd: null,
@@ -113,6 +115,22 @@ describe('readSessionStatus', () => {
     const result = readSessionStatus(dir);
     expect(result.get('ws-a')?.waiting).toEqual({ type: 'permission_prompt', message: 'Claude needs your permission to use Bash' });
     expect(result.get('ws-b')?.waiting).toBeNull();
+  });
+
+  it('says a turn is over when claude stopped at the end of one, not when it has only started or still has a subagent running', () => {
+    const at = new Date().toISOString();
+    const dir = stateDir({
+      'a.json': { session_id: ID_OLD, cw_workspace_id: 'ws-a', status: 'idle', last_event: 'Stop' },
+      'b.json': { session_id: ID_NEW, cw_workspace_id: 'ws-b', status: 'idle', last_event: 'SessionStart' },
+      'c.json': { session_id: ID_GONE, cw_workspace_id: 'ws-c', status: 'idle', last_event: 'Stop' },
+      [`${ID_GONE}.events.jsonl`]: `${JSON.stringify({ at, event: 'SubagentStart', agentId: 'a1' })}\n${JSON.stringify({ at, event: 'Stop' })}`,
+      'd.json': { session_id: 'id-d', cw_workspace_id: 'ws-d', status: 'working', last_event: 'Stop' },
+    });
+    const result = readSessionStatus(dir);
+    expect(result.get('ws-a')).toMatchObject({ status: 'idle', turnOver: true });
+    expect(result.get('ws-b')).toMatchObject({ status: 'idle', turnOver: false });
+    expect(result.get('ws-c')).toMatchObject({ status: 'working', turnOver: false });
+    expect(result.get('ws-d')).toMatchObject({ status: 'working', turnOver: false });
   });
 
   it('reports when the session last compacted its conversation by itself', () => {
@@ -421,6 +439,7 @@ describe('sameStatuses', () => {
     error: null,
     claudeSessionId: ID_OLD,
     startedAt: null,
+    turnOver: false,
     browserAt: null,
     compactedAt: null,
     cwd: '/repo',
@@ -444,6 +463,8 @@ describe('sameStatuses', () => {
     const waiting = (message: string) => session({ status: 'needs_input', waiting: { type: 'permission_prompt', message } });
     expect(sameStatuses(readings(['ws-a', waiting('one')]), readings(['ws-a', waiting('two')]))).toBe(false);
     expect(sameStatuses(readings(['ws-a', session()]), new Map())).toBe(false);
+    // A fresh session read again only after its first turn: idle both times, but now with a turn that is over.
+    expect(sameStatuses(readings(['ws-a', session({ status: 'idle' })]), readings(['ws-a', session({ status: 'idle', turnOver: true })]))).toBe(false);
     expect(sameStatuses(readings(['ws-a', session()]), readings(['ws-b', session()]))).toBe(false);
   });
 });

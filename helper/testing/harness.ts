@@ -229,7 +229,7 @@ export async function startHarness(): Promise<Harness> {
       return fakes.repoDir;
     },
     commit: 'abc1234',
-    status: (id) => ({ status: fakes.statuses[id] ?? null, claudeSessionId: null }),
+    status: (id) => ({ status: fakes.statuses[id] ?? null, waiting: fakes.waiting[id] ?? null, claudeSessionId: null }),
     transcript: (id) => fakes.transcripts[id] ?? null,
     archived: () => fakes.archived,
     runShell: async (command) => ({ output: `ran: ${command}`, ok: true }),

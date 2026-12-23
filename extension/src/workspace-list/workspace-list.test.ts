@@ -910,6 +910,15 @@ describe('redrawing on a state message', () => {
     expect(rows()[1]!.getAttribute('aria-label')).toBe('acme/b, needs input');
   });
 
+  it('gives a workspace whose turn is over the finished dot at once, and counts it', async () => {
+    await build();
+    state([ws('a'), ws('b')], { a: 'idle', b: 'idle' }, { a: { type: 'turn_over', message: '' } });
+    const badges = rows().map((row) => row.querySelector<HTMLElement>('.badge')!.dataset.status);
+    expect(badges).toEqual(['finished', 'idle']);
+    expect(rows()[0]!.getAttribute('aria-label')).toBe('acme/a, finished');
+    expect($('list-title').title).toBe('1 finished');
+  });
+
   it('redraws a row when what it waits on, its loop or its name changes, and every row whose number moved', async () => {
     await build();
     const statuses: Record<string, WorkspaceStatus> = { b: 'needs_input' };

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminAction, ControlToHelper } from '../../../shared/protocol/protocol';
-import type { SystemProcess } from '../../../shared/protocol/system';
+import type { SystemProcess, SystemSession } from '../../../shared/protocol/system';
 import { installChrome } from '../../testing/chrome-mock';
 import { makeSession, makeSnapshot } from '../../testing/fixtures';
 import { createArming } from '../ui/dom';
@@ -132,6 +132,24 @@ describe('workspacesCard', () => {
       const node = workspacesCard(ctx, state, makeSnapshot({ sessions: [makeSession({ status: 'needs_input', cwdMissing: true })] }));
       expect(text('.session-chip', node)).toEqual(['needs input', 'directory missing']);
       expect(node.querySelector('.session-chip')!.className).toBe('session-chip needs_input');
+    });
+
+    it('chips a status as the list shows it: a finished turn, a permission, an error and its words', () => {
+      const { ctx } = fakeContext();
+      const chip = (session: Partial<SystemSession>) =>
+        workspacesCard(ctx, state, makeSnapshot({ sessions: [makeSession(session)] })).querySelector<HTMLElement>('.session-chip')!;
+      const over = chip({ status: 'idle', waiting: { type: 'turn_over', message: '' } });
+      expect([over.textContent, over.className, over.title]).toEqual(['finished', 'session-chip finished', '']);
+      const nudged = chip({ status: 'needs_input', waiting: { type: 'idle_prompt', message: 'Claude is waiting for your input' } });
+      expect([nudged.textContent, nudged.className, nudged.title]).toEqual(['finished', 'session-chip finished', 'Claude is waiting for your input']);
+      const asked = chip({ status: 'needs_input', waiting: { type: 'permission_prompt', message: 'Claude needs your permission to use Bash' } });
+      expect([asked.textContent, asked.className, asked.title]).toEqual([
+        'needs permission',
+        'session-chip needs_input',
+        'Claude needs your permission to use Bash',
+      ]);
+      expect(chip({ status: 'needs_input', waiting: { type: 'api_error', message: 'API Error: 500' } }).textContent).toBe('stopped on an error');
+      expect(chip({ status: 'idle' }).className).toBe('session-chip idle');
     });
 
     it('shows the new tokens with the cost, explaining cache reads and the estimate in the title', () => {

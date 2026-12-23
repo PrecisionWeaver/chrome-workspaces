@@ -120,6 +120,7 @@ export async function buildSnapshot(context: SnapshotContext, extra: { reviews: 
       name: ws.name,
       pid,
       status: status.status,
+      waiting: status.waiting,
       cwd: ws.cwd,
       cwdMissing: !existsSync(ws.cwd),
       claudeSessionId: status.claudeSessionId,

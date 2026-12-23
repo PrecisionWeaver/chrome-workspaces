@@ -114,13 +114,11 @@ export function createPaletteItems({
       },
     ];
     for (const ws of state.workspaces) {
-      const status = state.statuses[ws.id];
+      const status = statusLabel(state.statuses[ws.id], state.waiting[ws.id]);
       items.push({
         kind: 'Workspace',
         label: ws.name,
-        hint: [ws.id === shown?.id ? 'current' : '', status === 'idle' ? '' : statusLabel(status, state.waiting[ws.id]), homePath(ws.cwd)]
-          .filter(Boolean)
-          .join(' · '),
+        hint: [ws.id === shown?.id ? 'current' : '', status === 'idle' ? '' : status, homePath(ws.cwd)].filter(Boolean).join(' · '),
         run: () => openWorkspace(ws),
       });
     }

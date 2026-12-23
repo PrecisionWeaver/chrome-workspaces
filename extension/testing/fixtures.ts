@@ -120,6 +120,7 @@ export function makeSession(overrides: Partial<SystemSession> = {}): SystemSessi
     name: 'acme/app',
     pid: 100,
     status: null,
+    waiting: null,
     cwd: '/Users/me/acme',
     cwdMissing: false,
     claudeSessionId: null,

@@ -13,6 +13,7 @@ const session = (status: WorkspaceStatus, claudeSessionId = OLD, over: Partial<W
   error: null,
   claudeSessionId,
   startedAt: null,
+  turnOver: false,
   browserAt: null,
   compactedAt: null,
   cwd: null,
@@ -129,5 +130,24 @@ describe('createRunStatus', () => {
     runs.delete('ws-a');
     expect(status.statuses()).toEqual({ 'ws-a': 'idle', 'ws-b': 'needs_input' });
     expect(Object.keys(status.waiting())).toEqual(['ws-b']);
+  });
+
+  it('says an idle workspace’s turn is over, unless it has taken none or a loop has more to send', () => {
+    const { sessions, runs, status } = world();
+    const over = { type: 'turn_over', message: '' };
+    sessions.set('ws-a', session('idle', OLD, { turnOver: true }));
+    sessions.set('ws-b', session('idle'));
+    expect(status.statuses()).toEqual({ 'ws-a': 'idle', 'ws-b': 'idle' });
+    expect(status.waiting()).toEqual({ 'ws-a': over });
+    // Between a loop's steps the turn is over too, but the next one is on its way.
+    runs.set('ws-a', run('running'));
+    expect(status.waiting()).toEqual({});
+    // At a gate the loop's own wait is what is told.
+    runs.set('ws-a', run('gate', 2));
+    expect(status.waiting()['ws-a']?.type).toBe('loop_gate');
+    runs.delete('ws-a');
+    expect(status.waiting()).toEqual({ 'ws-a': over });
+    // Loops read the status the hooks gave, which this does not change.
+    expect(status.hookStatus('ws-a')).toBe('idle');
   });
 });

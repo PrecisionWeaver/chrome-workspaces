@@ -1,6 +1,6 @@
 import type { GuardrailWarning } from '../usage/guardrails';
 import type { PlayableSound } from '../workspaces/notification-sounds';
-import type { WorkspaceStatus } from './workspace';
+import type { WaitingOn, WorkspaceStatus } from './workspace';
 
 // What Settings shows: sessions, processes, usage, plan limits and updates. Shared by the helper and the extension bundle — keep this free of Node imports.
 
@@ -74,6 +74,8 @@ export interface SystemSession {
   /** The shell's pid; null when no session is running for the workspace. */
   pid: number | null;
   status: WorkspaceStatus;
+  /** What it waits on, as the list's `state` has it, so both name and colour the status alike; null when nothing. */
+  waiting: WaitingOn | null;
   cwd: string;
   cwdMissing: boolean;
   claudeSessionId: string | null;

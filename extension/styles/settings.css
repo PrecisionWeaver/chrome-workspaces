@@ -940,6 +940,10 @@
   color: var(--working);
 }
 
+.session-chip.finished {
+  color: var(--accent);
+}
+
 .session-chip.needs_input,
 .session-chip.bad {
   color: var(--needs-input);

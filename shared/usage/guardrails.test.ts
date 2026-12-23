@@ -17,6 +17,7 @@ const session = (name: string, processes: SystemProcess[]): SystemSession => ({
   name,
   pid: 1,
   status: null,
+  waiting: null,
   cwd: '/tmp',
   cwdMissing: false,
   claudeSessionId: null,

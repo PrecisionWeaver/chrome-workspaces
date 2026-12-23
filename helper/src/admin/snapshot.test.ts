@@ -159,3 +159,19 @@ describe('usage and cost', () => {
     expect(snapshot.sessions.map((x) => x.id)).not.toContain('w-gone');
   });
 });
+
+describe('session status', () => {
+  it('gives each session its status and what it waits on, as the list is told them', async () => {
+    const done = h.store.create({ name: 'done', cwd: h.defaultCwd });
+    const fresh = h.store.create({ name: 'fresh', cwd: h.defaultCwd });
+    h.statuses[done.id] = 'idle';
+    h.waiting[done.id] = { type: 'turn_over', message: '' };
+    h.statuses[fresh.id] = 'idle';
+    const { ws, reply } = await ask({ type: 'system' }, 'system');
+    ws.close();
+    if (reply.type !== 'system' || !reply.snapshot) throw new Error('no snapshot');
+    const row = (id: string) => reply.snapshot!.sessions.find((x) => x.id === id);
+    expect(row(done.id)).toMatchObject({ status: 'idle', waiting: { type: 'turn_over', message: '' } });
+    expect(row(fresh.id)).toMatchObject({ status: 'idle', waiting: null });
+  });
+});
