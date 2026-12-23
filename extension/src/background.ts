@@ -105,6 +105,12 @@ function handle(message: ControlToClient): void {
     case 'browser':
       browserCall({ workspaceId: message.id, at: message.at });
       break;
+    case 'loopFinished':
+      void attention.notifyLoopFinished(message);
+      break;
+    case 'compacted':
+      void attention.notifyCompacted(message);
+      break;
   }
 }
 

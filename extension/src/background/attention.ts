@@ -1,4 +1,4 @@
-import { type AttentionEvent, attentionCounts, attentionEvents, describeWaiting } from '../../../shared/workspaces/attention';
+import { type AttentionEvent, attentionCounts, attentionEvents, describeWaiting, type SessionNotice } from '../../../shared/workspaces/attention';
 import { type ReviewEvent, reviewEvents, type SeenReviews } from '../../../shared/workspaces/review-events';
 import type { ReviewsState } from '../../../shared/protocol/pull-requests';
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
@@ -20,6 +20,9 @@ const FINISHED = '#6fa3ff';
 
 /** A pull request's notification is named by its kind and link, so a click still finds it after the worker has restarted. */
 const PR_NOTICE = /^pr-[a-z]+-(https:\/\/.+)$/;
+
+/** A workspace's notifications are named by its id: `ws-` for a change of status, and the kind for what it reports besides, so one does not replace the other. */
+const WORKSPACE_NOTICE = /^(ws|loopFinished|compacted)-/;
 
 function describeWorkspace({ kind }: AttentionEvent, name: string, waiting: WaitingOn | undefined): { title: string; message: string } {
   if (kind === 'finished') return { title: `${name} finished`, message: 'Claude is idle again.' };
@@ -53,9 +56,17 @@ export function installAttention({ workspaces, open, send }: AttentionDeps) {
       void openPr(url);
       return;
     }
-    const workspace = find(notificationId.replace(/^ws-/, ''));
+    const workspace = find(notificationId.replace(WORKSPACE_NOTICE, ''));
     if (workspace) open(workspace);
   });
+
+  /** Notifies of something a workspace reports that is no change of status, if that kind is on. */
+  async function report(kind: SessionNotice, id: string, describe: (name: string) => { title: string; message: string }): Promise<void> {
+    const workspace = find(id);
+    if (!workspace) return;
+    const { on, sound } = (await loadPrefs()).notices[kind];
+    if (on) showNotification(`${kind}-${id}`, { ...describe(workspace.name), sound }, send);
+  }
 
   return {
     /** Shows how many workspaces need the user (red), or when none do, how many finished (blue), and notifies of what changed, for the kinds that are on. */
@@ -91,6 +102,19 @@ export function installAttention({ workspaces, open, send }: AttentionDeps) {
         const { on, sound } = notices[event.kind];
         if (on) showNotification(`pr-${event.kind}-${event.item.url}`, { ...describeReview(event), sound }, send);
       }
+    },
+
+    /** Notifies that a workspace's loop had its last step answered. */
+    notifyLoopFinished(message: Extract<ControlToClient, { type: 'loopFinished' }>): Promise<void> {
+      return report('loopFinished', message.id, (name) => ({ title: `${name} finished ${message.loop}`, message: 'The loop ran all of its steps.' }));
+    },
+
+    /** Notifies that a workspace's claude compacted its conversation by itself. */
+    notifyCompacted(message: Extract<ControlToClient, { type: 'compacted' }>): Promise<void> {
+      return report('compacted', message.id, (name) => ({
+        title: `${name} compacted its conversation`,
+        message: 'Earlier messages were summarised to make room.',
+      }));
     },
 
     /** Says whether text sent to a workspace's terminal arrived. */

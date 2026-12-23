@@ -124,6 +124,10 @@ export type ControlToClient =
   | { type: 'closeTabs'; windowId: number; groupId: number | null }
   /** The workspace's claude used Claude in Chrome at `at` (epoch ms). */
   | { type: 'browser'; id: string; at: number }
+  /** The workspace's claude compacted its conversation by itself at `at` (epoch ms). */
+  | { type: 'compacted'; id: string; at: number }
+  /** The loop running in the workspace had its last step answered. Not sent for a run that was stopped or whose workspace was removed. */
+  | { type: 'loopFinished'; id: string; loop: string }
   /** Reply to `listPrompts`, sent only to the client that asked. */
   | { type: 'prompts'; prompts: Prompt[]; error: string | null }
   /** Reply to `listCommands`, sent only to the client that asked. */

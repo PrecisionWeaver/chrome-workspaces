@@ -14,6 +14,7 @@ const session = (status: WorkspaceStatus, claudeSessionId = OLD, over: Partial<W
   claudeSessionId,
   startedAt: null,
   browserAt: null,
+  compactedAt: null,
   cwd: null,
   transcriptPath: null,
   ...over,

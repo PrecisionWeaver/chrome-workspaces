@@ -218,7 +218,9 @@ The sections below the list (**Activity**, **Source control**, **Files** and **R
 The list header counts the workspaces that want you, in the colors of their dots: **needs you** in red for a question, a permission, an error or a loop gate, and **finished** in blue for a turn that is done. A narrow list shows the numbers alone. The toolbar icon shows the red count, or the blue one when nothing needs you. Settings' **Notifications** card turns on a desktop notification for each thing worth one, all off at first:
 
 - **Claude asks a question**, **Claude needs permission**, **Claude stops on an error** (a usage limit, a server error, a sign-in that ran out) and **A loop stops at a gate** (a [loop](#loops) step that waits for you to press Enter, not every step that finishes).
+- **A loop finishes**, when the last step of a [loop](#loops) is answered, by the loop's name; not when you stop the run or archive its workspace.
 - **Claude finishes**, and **Still waiting after a minute** when you have not replied since.
+- **Claude compacts the conversation**, when it summarises earlier messages by itself to make room; not for a `/compact` you typed. Neither this nor a loop finishing changes a dot or the counts.
 - **Your review is requested**, **Checks fail on your PR** (again for each push that fails) and **Your PR can merge**, as the [review list](#review-requests) finds them, so up to `reviewPollMinutes` late.
 
 Clicking a notification switches to the workspace, or opens the pull request in a tab.

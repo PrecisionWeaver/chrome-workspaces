@@ -147,6 +147,7 @@ const loops = new LoopEngine({
       outcome,
       reply: trimReply(session?.transcriptPath ? lastReply(session.transcriptPath, startedAt) : null),
     });
+    if (outcome === 'finished') control.send({ type: 'loopFinished', id, loop: run.loop });
   },
   log: console.log,
 });
@@ -340,8 +341,11 @@ const stopWatching = watchSessionStatus(SESSIONS_DIR, () => {
   // Every tool call touches the folder, but `state` only carries each status and what it waits on.
   if (!sameStatuses(previous, sessionState)) control.broadcastState();
   control.pushActivity();
-  for (const [id, { browserAt }] of sessionState) {
-    if (browserAt !== null && browserAt !== previous.get(id)?.browserAt) control.send({ type: 'browser', id, at: browserAt });
+  for (const [id, { browserAt, compactedAt }] of sessionState) {
+    const before = previous.get(id);
+    if (browserAt !== null && browserAt !== before?.browserAt) control.send({ type: 'browser', id, at: browserAt });
+    // Only of a session that was already being read, so a helper that starts does not tell of a compaction long past.
+    if (before && compactedAt !== null && compactedAt !== before.compactedAt) control.send({ type: 'compacted', id, at: compactedAt });
   }
 });
 

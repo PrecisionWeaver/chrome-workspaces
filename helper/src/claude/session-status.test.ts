@@ -79,6 +79,7 @@ describe('readSessionStatus', () => {
       claudeSessionId: ID_NEW,
       startedAt: '2026-01-02T00:00:00Z',
       browserAt: null,
+      compactedAt: null,
       cwd: null,
       transcriptPath: null,
     });
@@ -93,6 +94,7 @@ describe('readSessionStatus', () => {
       claudeSessionId: ID_OLD,
       startedAt: '2026-01-01T00:00:00Z',
       browserAt: null,
+      compactedAt: null,
       cwd: null,
       transcriptPath: null,
     });
@@ -111,6 +113,21 @@ describe('readSessionStatus', () => {
     const result = readSessionStatus(dir);
     expect(result.get('ws-a')?.waiting).toEqual({ type: 'permission_prompt', message: 'Claude needs your permission to use Bash' });
     expect(result.get('ws-b')?.waiting).toBeNull();
+  });
+
+  it('reports when the session last compacted its conversation by itself', () => {
+    const dir = stateDir({
+      'a.json': {
+        session_id: ID_OLD,
+        cw_workspace_id: 'ws-1',
+        status: 'working',
+        started_at: '2026-01-01T00:00:00Z',
+        compacted_at: '2026-01-01T00:07:00.000Z',
+      },
+      'b.json': { session_id: ID_NEW, cw_workspace_id: 'ws-2', status: 'working', started_at: '2026-01-01T00:00:00Z', compacted_at: 'not a date' },
+    });
+    expect(readSessionStatus(dir).get('ws-1')?.compactedAt).toBe(Date.parse('2026-01-01T00:07:00.000Z'));
+    expect(readSessionStatus(dir).get('ws-2')?.compactedAt).toBeNull();
   });
 
   it('reports when the session last used Claude in Chrome', () => {
@@ -405,6 +422,7 @@ describe('sameStatuses', () => {
     claudeSessionId: ID_OLD,
     startedAt: null,
     browserAt: null,
+    compactedAt: null,
     cwd: '/repo',
     transcriptPath: null,
     ...over,

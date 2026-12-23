@@ -108,19 +108,34 @@ try {
     event && !(input.agent_id && event !== 'Notification') && (event !== 'Notification' || notificationWaits(input.notification_type))
       ? STATUS_BY_EVENT[event]
       : undefined;
+  // A compaction claude chose to make is kept for a notification; one the person asked for with /compact is not news to them.
+  const compacted = event === 'PreCompact' && !input.agent_id && input.trigger !== 'manual';
   // The id becomes a file name, so only a plain one is accepted.
   if (event && (status || subagentToolCall || ACTIVITY_EVENTS.has(event)) && input.session_id && /^[A-Za-z0-9_-]+$/.test(input.session_id)) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const file = join(dir, `${input.session_id}.json`);
     const now = new Date().toISOString();
 
-    if (status || subagentToolCall) {
+    if (status || subagentToolCall || compacted) {
       withLock(file, () => {
         let state: SessionFile = {};
         try {
           state = JSON.parse(readFileSync(file, 'utf8')) as SessionFile;
         } catch {
           // A first event, or a file that is not readable: start again.
+        }
+        const save = () => {
+          const tmp = `${file}.${process.pid}.tmp`;
+          writeFileSync(tmp, JSON.stringify(state, null, 2), { mode: 0o600 });
+          renameSync(tmp, file);
+        };
+        // A compaction changes no status: claude is still doing what it was. A session with no record yet has nobody to tell.
+        if (compacted) {
+          if (state.session_id) {
+            state.compacted_at = now;
+            save();
+          }
+          return;
         }
         // A subagent's tool call changes nothing unless it answers the prompt that subagent raised.
         if (!status && !(state.status === 'needs_input' && state.waiting_agent_id === input.agent_id)) return;
@@ -156,11 +171,7 @@ try {
         state.status_since = now;
         state.last_event = event;
 
-        if (!untouched) {
-          const tmp = `${file}.${process.pid}.tmp`;
-          writeFileSync(tmp, JSON.stringify(state, null, 2), { mode: 0o600 });
-          renameSync(tmp, file);
-        }
+        if (!untouched) save();
       });
     }
 
