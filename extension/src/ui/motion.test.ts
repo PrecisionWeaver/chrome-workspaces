@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enter, reducedMotion, slide, sliding } from './motion';
+import { carry, enter, reducedMotion, slide, slideFold, sliding } from './motion';
 
 let root: HTMLDivElement;
 let reduce: boolean;
@@ -77,6 +77,70 @@ describe('slide', () => {
     const page = card('page');
     enter(page);
     expect(page.animate).not.toHaveBeenCalled();
+  });
+});
+
+describe('what is inside something that moves', () => {
+  /** A card whose size and contents matter, and which can be hidden as a folded section's body is. */
+  const box = (key: string, rect: () => { top: number; height: number } | null, ...children: HTMLElement[]) => {
+    const node = card(key);
+    node.append(...children);
+    node.checkVisibility = () => rect() !== null;
+    node.getBoundingClientRect = () => {
+      const { top, height } = rect()!;
+      return { left: 0, top, height, bottom: top + height } as DOMRect;
+    };
+    return node;
+  };
+
+  it('is carried by it, and fades in when it had been folded away', () => {
+    let open = false;
+    const row = box('row', () => (open ? { top: 50, height: 10 } : null));
+    const body = box('body', () => (open ? { top: 50, height: 60 } : null), row);
+    const head = box('head', () => ({ top: open ? 20 : 80, height: 20 }));
+    root.append(box('section', () => (open ? { top: 20, height: 100 } : { top: 80, height: 20 }), head, body));
+    slideFold(() => (open = true));
+    expect(animated('section').map(([frames]) => frames)).toEqual([
+      [{ transform: 'translate(0px, 60px)' }, { transform: 'none' }],
+      // Uncovered as it grows, so its foot is not drawn over what is below it.
+      [{ clipPath: 'inset(-8px -8px 80px)' }, { clipPath: 'inset(-8px -8px 0)' }],
+    ]);
+    expect(animated('head')).toHaveLength(0);
+    expect(animated('body')[0][0]).toEqual([{ opacity: 0, transform: 'translateY(-4px)' }, {}]);
+    expect(animated('row')).toHaveLength(0);
+  });
+
+  it('is left alone off screen', () => {
+    let top = innerHeight + 100;
+    root.append(box('far', () => ({ top, height: 10 })));
+    slideFold(() => (top += 50));
+    expect(animated('far')).toHaveLength(0);
+  });
+});
+
+describe('carry', () => {
+  it('only redraws on its own, and carries on a slide under way without fading anything in', () => {
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(1000);
+    tops = { a: 0 };
+    root.append(card('a'));
+    carry(() => (tops = { a: 10 }));
+    expect(animated('a')).toHaveLength(0);
+    slideFold(() => (tops = { a: 50 }));
+    expect(animated('a')).toHaveLength(1);
+    carry(() => {
+      tops = { a: 80 };
+      root.append(card('b'));
+    });
+    expect(animated('a')[1][0]).toEqual([{ transform: 'translate(0px, -30px)' }, { transform: 'none' }]);
+    expect(animated('b')).toHaveLength(0);
+  });
+
+  it('is part of a slide when its redraw makes it', () => {
+    tops = { a: 0 };
+    root.append(card('a'));
+    slideFold(() => carry(() => (tops = { a: 50 })));
+    expect(animated('a')).toHaveLength(1);
   });
 });
 

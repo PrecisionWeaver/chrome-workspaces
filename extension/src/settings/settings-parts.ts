@@ -19,6 +19,7 @@ export const card = (title: string, ...children: Node[]): HTMLElement => {
   const node = el('section', '', 'settings-card');
   // Matches a card across renders; the count after a "·" changes from poll to poll.
   node.dataset.key = title.split(' · ')[0];
+  node.dataset.flip = `card:${node.dataset.key}`;
   node.append(el('h3', title), ...children);
   return node;
 };

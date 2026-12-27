@@ -1,4 +1,7 @@
 :root {
+  /* How everything that opens, folds or moves does it; the same as SLIDE_MS and EASE in src/ui/motion.ts. */
+  --slide-ms: 200ms;
+  --slide-ease: cubic-bezier(0.2, 0, 0, 1);
   /* Surfaces step up from the terminal's own background. */
   --bg: #1e2025;
   --list-bg: #18191d;

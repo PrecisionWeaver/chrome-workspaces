@@ -7,6 +7,7 @@ import type { Workspace } from '../../../shared/protocol/workspace';
 import { collapsible } from '../ui/collapsible';
 import { $, caret, el, fileIconEl } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
+import { carry, slideFold } from '../ui/motion';
 import { fileRow, LETTER_TONE } from './git-diff';
 import { statusLetter } from './status-letter';
 
@@ -71,7 +72,7 @@ export function createFileTree(options: FileTreeOptions): FileTree {
   function toggle(path: string): void {
     if (expanded.has(path)) expanded.delete(path);
     else expanded.add(path);
-    render();
+    slideFold(render);
   }
 
   function treeRows(nodes: TreeNode[], depth: number, into: HTMLElement[]): void {
@@ -83,6 +84,7 @@ export function createFileTree(options: FileTreeOptions): FileTree {
       row.setAttribute('role', 'treeitem');
       row.dataset.path = node.path;
       row.dataset.focus = node.path;
+      row.dataset.flip = `file:${node.path}`;
       row.title = node.path;
       if (node.kind === 'dir') {
         row.setAttribute('aria-expanded', String(expandedDir));
@@ -113,7 +115,7 @@ export function createFileTree(options: FileTreeOptions): FileTree {
 
   /** Draws the tree. Every status poll does, so the row the keyboard is on keeps it. */
   function render(): void {
-    keepFocus(body, draw);
+    carry(() => keepFocus(body, draw));
   }
 
   function draw(): void {
@@ -156,7 +158,7 @@ export function createFileTree(options: FileTreeOptions): FileTree {
   refreshButton.addEventListener('click', refresh);
   $<HTMLButtonElement>('files-collapse').addEventListener('click', () => {
     expanded.clear();
-    render();
+    slideFold(render);
   });
   collapsible({
     section,

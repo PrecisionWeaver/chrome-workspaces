@@ -1027,7 +1027,7 @@ body.peek #list {
   box-shadow: 4px 0 16px var(--shadow);
   /* The width itself moves, so the edge, its shadow and the row highlights go together; everything in it hangs from the left and stays put. */
   overflow: hidden;
-  transition: width 0.18s cubic-bezier(0.2, 0, 0, 1);
+  transition: width var(--slide-ms) var(--slide-ease);
 }
 
 body.peek-closing #list {

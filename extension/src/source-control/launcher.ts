@@ -3,6 +3,7 @@ import type { Workspace } from '../../../shared/protocol/workspace';
 import type { CiState, MergeState, MyReview, ReviewRequest, ReviewsState } from '../../../shared/protocol/pull-requests';
 import { $, el } from '../ui/dom';
 import { collapsible } from '../ui/collapsible';
+import { carry, slideFold } from '../ui/motion';
 import { ref, relative, byline } from './pr-view';
 
 export interface LauncherOptions {
@@ -105,7 +106,7 @@ export function createLauncher({ send, create, closeCreate, selectedUrl, openWor
     button.addEventListener('click', () => {
       const facet = button.dataset.facet as Facet;
       openFacet = openFacet === facet ? null : facet;
-      renderReviews(lastReviews, lastWorkspaces);
+      slideFold(() => renderReviews(lastReviews, lastWorkspaces));
     });
   }
 
@@ -176,7 +177,7 @@ export function createLauncher({ send, create, closeCreate, selectedUrl, openWor
   function renderIfChanged(state: ReviewsState, workspaces: readonly Workspace[]): void {
     const key = `${JSON.stringify(state)}|${workspaces.map((ws) => `${ws.id}=${ws.pr ?? ''}=${ws.name}`).join(',')}|${selectedUrl() ?? ''}`;
     if (key === drawnKey) return;
-    renderReviews(state, workspaces);
+    carry(() => renderReviews(state, workspaces));
     drawnKey = key;
   }
 

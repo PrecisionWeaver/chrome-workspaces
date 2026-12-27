@@ -325,11 +325,13 @@ Settings has **Theme** (system, dark or light), **Density** (comfortable or comp
 
 ## Collapse
 
-`‹` shrinks the list to a narrow rail of workspace badges, with the terminal, system monitor, loops and settings buttons moved to its bottom, and one of the figures below them (the CPU, until you click it for the next); Activity, Source control, Files and Review requests are hidden until it is widened again. Rest the pointer on the rail and it widens over the terminal, which keeps its size, as Chrome's collapsed vertical tabs do: every badge and button stays where it is and its name appears to the right, and the rest of the [figures at the foot of the list](#system-monitor) come beside the one it shows. It narrows when the pointer leaves (a menu opened from it, or a name being typed, holds it open); **Expand list** opens the whole list for good.
+`‹` shrinks the list to a narrow rail of workspace badges, with the terminal, system monitor, loops and settings buttons moved to its bottom, and one of the figures below them (the CPU, until you click it for the next); Activity, Source control, Files and Review requests are hidden until it is widened again. Rest the pointer on the rail and it widens over the terminal, which keeps its size, as Chrome's collapsed vertical tabs do: every badge and button stays where it is and its name appears to the right, and the rest of the [figures at the foot of the list](#system-monitor) come beside the one it shows. It narrows when the pointer leaves (a menu opened from it, or a name being typed, holds it open); **Expand list** opens the whole list for good. Collapsing and expanding are the same slide: the terminal takes its new width once, and the list slides over it.
 
 The terminal, system monitor, loops, settings and **New workspace** buttons stay highlighted while their view is open, in the list or the rail; clicking one again closes its view.
 
 Activity, Source control, Files and Review requests each fold to their header from the caret or a click anywhere on the header (its own buttons excepted), and stay as you left them.
+
+Everything that folds moves the same way: what it holds fades in and what is after it slides to make room. That goes for the sections, archived and nested workspaces, Source control's groups, folders in Files, the review requests' filters, a pull request's files, commits and comments, a loop's recent runs, and a session's processes and activity in Settings. With **Reduce motion** on in macOS, these and the list open and fold at once.
 
 ## Command line
 

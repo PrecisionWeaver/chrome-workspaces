@@ -47,8 +47,8 @@ function drawChanges(ctx: GitViewContext): void {
     changesEl.append(heading);
     if (ctx.folded.has(key)) return;
     changesEl.append(
-      ...shown.map((f) =>
-        fileRow(
+      ...shown.map((f) => {
+        const row = fileRow(
           letterOf(f),
           f.path,
           f.from,
@@ -56,8 +56,10 @@ function drawChanges(ctx: GitViewContext): void {
           ctx.fresh.has(f.path),
           each(f),
           () => openTab(ctx, f.path, true),
-        ),
-      ),
+        );
+        row.dataset.flip = `git:${key}:${f.path}`;
+        return row;
+      }),
     );
   };
   const stage = (paths: string[], on: boolean) => ctx.workspaceId && ctx.send({ type: 'gitStage', id: ctx.workspaceId, paths, stage: on });
