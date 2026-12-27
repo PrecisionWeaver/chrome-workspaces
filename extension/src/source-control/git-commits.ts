@@ -78,6 +78,7 @@ export function renderCommits(ctx: GitViewContext): void {
 
       const row = el('button', '', 'git-commit');
       row.type = 'button';
+      row.dataset.flip = `commit:${commit.sha}`;
       row.title = `${commit.short} · ${commit.author} · ${new Date(commit.date).toLocaleString()}\n${commit.subject}`;
       const text = el('span', '', 'git-commit-text');
       text.append(el('span', commit.subject, 'git-subject'));

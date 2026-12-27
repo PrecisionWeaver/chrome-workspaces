@@ -4,6 +4,7 @@ import { formatUsd } from '../../../shared/usage/pricing';
 import type { SystemProcess, SystemSession, SystemSnapshot, TokenTotals } from '../../../shared/protocol/system';
 import { caret, el } from '../ui/dom';
 import { clock, cpuShare, formatCpu, formatKb, formatTokens, newTokens, resourceTitle, resourceTotal } from '../ui/format';
+import { slideFold } from '../ui/motion';
 import { card, guarded, type SettingsContext, shortId } from './settings-parts';
 import { coresChart, resourcesChart } from './settings-resources';
 import { resourceChart } from '../ui/sparkline';
@@ -123,6 +124,7 @@ function sessionRow(ctx: SettingsContext, state: SessionsState, session: SystemS
   const running = session.pid !== null;
   const open = state.expanded.has(session.id) && running;
   const wrapper = el('div', '', 'session');
+  wrapper.dataset.flip = `session:${session.id}`;
 
   const head = el('div', '', 'session-head');
   const toggle = el('button', '', 'session-toggle');
@@ -132,7 +134,7 @@ function sessionRow(ctx: SettingsContext, state: SessionsState, session: SystemS
   toggle.addEventListener('click', () => {
     if (open) state.expanded.delete(session.id);
     else state.expanded.add(session.id);
-    ctx.render();
+    slideFold(ctx.render);
   });
   const memory = session.processes.reduce((sum, p) => sum + p.rssKb, 0);
   const cpu = session.processes.reduce((sum, p) => sum + p.cpu, 0);
@@ -169,6 +171,7 @@ function sessionRow(ctx: SettingsContext, state: SessionsState, session: SystemS
   // A fixed box, so processes starting and stopping do not move what is below; a long list scrolls inside it.
   const list = el('div', '', 'procs fixed');
   list.dataset.session = session.id;
+  list.dataset.flip = `procs:${session.id}`;
   list.addEventListener('scroll', () => state.procScroll.set(session.id, list.scrollTop));
   list.append(...session.processes.map((proc, index) => processRow(ctx, session, proc, index === 0)));
   wrapper.append(list);
@@ -186,9 +189,10 @@ function sessionRow(ctx: SettingsContext, state: SessionsState, session: SystemS
       state.activityOpen.add(session.id);
       ctx.send({ type: 'timeline', id: session.id });
     }
-    ctx.render();
+    slideFold(ctx.render);
   });
   const line = el('div', '', 'session-actions');
+  line.dataset.flip = `session-actions:${session.id}`;
   line.append(link);
   const { claudeSessionId } = session;
   if (claudeSessionId) {
@@ -208,12 +212,17 @@ function sessionRow(ctx: SettingsContext, state: SessionsState, session: SystemS
     guarded(ctx, `restart-${session.id}`, 'Restart', 'End its shell?', () => ctx.request({ action: 'restartSession', id: session.id })),
   );
   wrapper.append(line);
-  if (shown) wrapper.append(activityList(state, session));
+  if (shown) {
+    const activity = activityList(state, session);
+    activity.dataset.flip = `session-activity:${session.id}`;
+    wrapper.append(activity);
+  }
   return wrapper;
 }
 
 function memoryLine(label: string, kb: number, cpu: number | undefined, title: string, className = ''): HTMLElement {
   const line = el('div', '', `memory-line${className ? ` ${className}` : ''}`);
+  line.dataset.flip = `memory:${label}`;
   line.append(el('span', label, 'k'), el('span', `${formatKb(kb)} · ${formatCpu(cpu)}`, 'v'));
   line.title = title;
   return line;

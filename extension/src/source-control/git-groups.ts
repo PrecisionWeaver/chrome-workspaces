@@ -1,5 +1,6 @@
 import { fuzzyScore } from '../../../shared/lib/fuzzy';
 import { caret, el } from '../ui/dom';
+import { slideFold } from '../ui/motion';
 import type { GitViewContext } from './git-view';
 
 /** The blocks of the Source control pane that fold, as an editor's source control view folds its groups. */
@@ -18,7 +19,7 @@ export function toggleFold(ctx: GitViewContext, group: GitGroup): void {
   if (ctx.folded.has(group)) ctx.folded.delete(group);
   else ctx.folded.add(group);
   void chrome.storage.local.set({ [STORAGE_KEY]: [...ctx.folded] });
-  ctx.render();
+  slideFold(ctx.render);
 }
 
 /**
@@ -28,6 +29,7 @@ export function toggleFold(ctx: GitViewContext, group: GitGroup): void {
 export function groupHeading(ctx: GitViewContext, group: GitGroup, title: string, shown: number, total: number): HTMLHeadingElement {
   const folded = ctx.folded.has(group);
   const heading = el('h3', '', folded ? 'folded' : '');
+  heading.dataset.flip = `git:${group}`;
   heading.tabIndex = 0;
   heading.setAttribute('role', 'button');
   heading.setAttribute('aria-expanded', String(!folded));

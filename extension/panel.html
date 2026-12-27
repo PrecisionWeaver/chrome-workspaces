@@ -147,8 +147,8 @@
         <button type="button" id="collapse" class="icon-btn" title="Collapse list" aria-label="Collapse list">
           <svg class="icon"><use href="#i-chevron-left" /></svg>
         </button>
-        <span id="list-title" class="section-title"></span>
-        <div id="list-actions">
+        <span id="list-title" data-flip="list-title" class="section-title"></span>
+        <div id="list-actions" data-flip="list-actions">
           <button type="button" id="notifications-toggle" class="icon-btn" role="switch" aria-checked="true" title="Notifications" aria-label="Notifications">
             <svg class="icon"><use href="#i-bell" /></svg>
           </button>
@@ -168,7 +168,7 @@
       </div>
       <input id="list-search" type="search" placeholder="Filter workspaces" aria-label="Filter workspaces" autocomplete="off" hidden />
       <ul id="workspaces"></ul>
-      <button type="button" id="new" title="New workspace (⌘K opens the command palette)"><span class="plus">+</span><span class="label">New workspace</span></button>
+      <button type="button" id="new" data-flip="new" title="New workspace (⌘K opens the command palette)"><span class="plus">+</span><span class="label">New workspace</span></button>
       <section id="activity" class="section">
         <div class="v-resizer resizer horizontal" data-resize="activity" title="Drag to resize, double-click to reset"></div>
         <div id="activity-header" class="section-header">
@@ -178,7 +178,7 @@
           <span id="activity-title" class="section-title">Activity</span>
           <span id="activity-state"></span>
         </div>
-        <div id="activity-body"></div>
+        <div id="activity-body" data-flip="activity-body"></div>
       </section>
       <section id="git" class="section">
         <div class="v-resizer resizer horizontal" data-resize="git" title="Drag to resize, double-click to reset"></div>
@@ -193,16 +193,16 @@
             </button>
           </div>
         </div>
-        <div id="git-body">
+        <div id="git-body" data-flip="git-body">
           <div id="git-branch"></div>
           <div id="git-error" hidden></div>
           <input id="git-search" type="search" placeholder="Filter changes and commits" aria-label="Filter changes and commits" autocomplete="off" spellcheck="false" />
           <div id="git-changes"></div>
-          <div id="git-save" hidden>
+          <div id="git-save" data-flip="git-save" hidden>
             <textarea id="git-message" rows="2" aria-label="Commit message" placeholder="Commit message (⌘⏎)" spellcheck="true"></textarea>
             <button type="button" id="git-save-btn" class="settings-btn">Commit</button>
           </div>
-          <div id="git-commits"></div>
+          <div id="git-commits" data-flip="git-commits"></div>
         </div>
       </section>
       <section id="files" class="section">
@@ -221,8 +221,8 @@
             </button>
           </div>
         </div>
-        <input id="files-search" type="search" placeholder="Search files" aria-label="Search files" autocomplete="off" spellcheck="false" />
-        <div id="files-body" role="tree" aria-label="Files"></div>
+        <input id="files-search" data-flip="files-search" type="search" placeholder="Search files" aria-label="Search files" autocomplete="off" spellcheck="false" />
+        <div id="files-body" data-flip="files-body" role="tree" aria-label="Files"></div>
       </section>
       <section id="reviews" class="section">
         <div class="v-resizer resizer horizontal" data-resize="reviews" title="Drag to resize, double-click to reset"></div>
@@ -237,16 +237,16 @@
             </button>
           </div>
         </div>
-        <div id="reviews-tools">
+        <div id="reviews-tools" data-flip="reviews-tools">
           <input id="reviews-search" type="search" placeholder="Search" aria-label="Search review requests" autocomplete="off" />
           <button type="button" class="settings-btn facet" data-facet="author">Authors</button>
           <button type="button" class="settings-btn facet" data-facet="repo">Repos</button>
           <button type="button" class="settings-btn facet" data-facet="status">Status</button>
           <button type="button" class="settings-btn facet" data-facet="mine">My review</button>
         </div>
-        <div id="reviews-facet" hidden></div>
-        <div id="reviews-error" hidden></div>
-        <ul id="reviews-list"></ul>
+        <div id="reviews-facet" data-flip="reviews-facet" hidden></div>
+        <div id="reviews-error" data-flip="reviews-error" hidden></div>
+        <ul id="reviews-list" data-flip="reviews-list"></ul>
       </section>
       <div id="list-usage" hidden></div>
     </nav>

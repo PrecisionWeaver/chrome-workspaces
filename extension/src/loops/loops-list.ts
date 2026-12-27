@@ -14,6 +14,7 @@ import {
   stepPlaces,
   wantsPullRequest,
 } from '../../../shared/workspaces/loops';
+import { foldDetails } from '../ui/collapsible';
 import { confirmButton, el } from '../ui/dom';
 import { isTextField } from '../ui/focus';
 import { button, checkbox } from '../ui/form';
@@ -216,6 +217,7 @@ export function createLoopsList(
       list.append(row);
     }
     details.append(list);
+    foldDetails(details, `loop-history:${loop.name}`);
     // Folded, the run that has just ended is pointed out on the summary instead.
     if (fresh) {
       details.classList.add('fresh');
@@ -358,7 +360,9 @@ export function createLoopsList(
     if (live.length + resting.length > 0) card.append(runList(live, resting));
     const past = runsOfLoop(current.history ?? {}, loop.name);
     if (past.length) card.append(historyList(loop, past, live));
-    card.append(askingPr?.name === loop.name ? prPrompt(loop) : actions);
+    const foot = askingPr?.name === loop.name ? prPrompt(loop) : actions;
+    foot.dataset.flip = `loop-foot:${loop.name}`;
+    card.append(foot);
     return card;
   }
 

@@ -2,6 +2,7 @@ import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/
 import type { SystemSnapshot } from '../../../shared/protocol/system';
 import { $, createArming, el, isShortcut, wireBack } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
+import { carry } from '../ui/motion';
 import { type CardLayout, columnCountFor, flowCards, keysOf, layoutCards, layoutFromKeys, placeCards } from './settings-layout';
 import { configCard, dataCard } from './settings-data';
 import { type ConfigEditor, createConfigEditor } from './settings-config-edit';
@@ -113,6 +114,10 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
   const place = (layout: CardLayout, held: HTMLElement | null): void => keepFocus(grid, () => placeCards(grid, layout, held));
 
   function render(): void {
+    carry(draw);
+  }
+
+  function draw(): void {
     const scroll = body.scrollTop;
     const soundsScroll = grid.querySelector('.own-sounds')?.scrollTop ?? 0;
     updatedEl.textContent = snapshot ? `updated ${new Date(snapshot.takenAt).toLocaleTimeString()}` : '';

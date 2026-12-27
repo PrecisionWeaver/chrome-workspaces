@@ -1,4 +1,5 @@
 import { PR_COMMITS_SHOWN, PR_FILES_SHOWN, type PrDetails, type PrThread, type ReviewRequest } from '../../../shared/protocol/pull-requests';
+import { foldDetails } from '../ui/collapsible';
 import { caret, el } from '../ui/dom';
 import { renderMarkdown } from '../ui/markdown-view';
 import { openLink } from '../ui/open-link';
@@ -107,11 +108,12 @@ export function renderDetails(pr: PrDetails): Node[] {
  * A collapsed <details> section: a heading led by the shared caret in place of the browser's own triangle,
  * then its body. Every list in the card (files, commits, review comments) is one of these.
  */
-function fold(heading: string, body: Node, ...badges: Node[]): HTMLDetailsElement {
+function fold(key: string, heading: string, body: HTMLElement, ...badges: Node[]): HTMLDetailsElement {
   const details = el('details', '', 'glance');
   const summary = el('summary', '');
   summary.append(caret(false), heading, ...badges);
   details.append(summary, body);
+  foldDetails(details, `glance:${key}`);
   return details;
 }
 
@@ -142,7 +144,7 @@ function glanceLists(pr: PrDetails): Node[] {
     }
     const more = pr.changedFiles - Math.min(pr.files.length, PR_FILES_SHOWN);
     if (more > 0) list.append(el('li', `…and ${more} more`, 'glance-more'));
-    lists.push(fold(`${pr.changedFiles} file${pr.changedFiles === 1 ? '' : 's'} changed`, list));
+    lists.push(fold('files', `${pr.changedFiles} file${pr.changedFiles === 1 ? '' : 's'} changed`, list));
   }
 
   if (pr.commits.length) {
@@ -155,7 +157,7 @@ function glanceLists(pr: PrDetails): Node[] {
     }
     const more = pr.commitCount - Math.min(pr.commits.length, PR_COMMITS_SHOWN);
     if (more > 0) list.append(el('li', `…and ${more} more`, 'glance-more'));
-    lists.push(fold(`${pr.commitCount} commit${pr.commitCount === 1 ? '' : 's'}`, list));
+    lists.push(fold('commits', `${pr.commitCount} commit${pr.commitCount === 1 ? '' : 's'}`, list));
   }
   return lists;
 }
@@ -187,10 +189,10 @@ export function renderThreads(threads: readonly PrThread[], total: number): Node
   };
 
   const body = foldBody(...open.map(card));
-  if (resolved.length) body.append(fold(`${resolved.length} resolved thread${resolved.length === 1 ? '' : 's'}`, foldBody(...resolved.map(card))));
+  if (resolved.length) body.append(fold('resolved', `${resolved.length} resolved thread${resolved.length === 1 ? '' : 's'}`, foldBody(...resolved.map(card))));
   if (total > threads.length) body.append(el('div', `Showing ${threads.length} of ${total} threads.`, 'threads-empty'));
 
   const badges = [el('span', open.length ? `${open.length} open` : 'all resolved', `thread-count${open.length ? ' open' : ''}`)];
   if (resolved.length) badges.push(el('span', `${resolved.length} resolved`, 'thread-count'));
-  return [fold('Review comments', body, ...badges)];
+  return [fold('comments', 'Review comments', body, ...badges)];
 }

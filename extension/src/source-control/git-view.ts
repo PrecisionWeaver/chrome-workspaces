@@ -4,6 +4,7 @@ import type { BranchPr, GitBranch, GitFile, GitState } from '../../../shared/pro
 import type { PrDetails } from '../../../shared/protocol/pull-requests';
 import { $, type Arming, createArming, el, wireBack } from '../ui/dom';
 import { collapsible } from '../ui/collapsible';
+import { carry } from '../ui/motion';
 import { commit, renderChanges, renderSave, stagedFiles } from './git-changes';
 import { renderCommits, showBranches } from './git-commits';
 import { listDiffFiles, renderDiff } from './git-diff';
@@ -229,6 +230,10 @@ export function createGitView(options: GitViewOptions): GitView {
   }
 
   function render(): void {
+    carry(draw);
+  }
+
+  function draw(): void {
     errorEl.hidden = error === null;
     errorEl.textContent = error ?? '';
     renderStatus(ctx);

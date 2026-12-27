@@ -5,6 +5,7 @@ import { drawTurn, legend, type View, windowOf, zoomed } from './activity-chart'
 import { $, el } from '../ui/dom';
 import { clock } from '../ui/format';
 import { collapsible } from '../ui/collapsible';
+import { carry } from '../ui/motion';
 
 export interface ActivitySectionOptions {
   send(message: ControlToHelper): boolean;
@@ -204,7 +205,7 @@ export function createActivitySection({ send }: ActivitySectionOptions): Activit
     render();
   }
 
-  collapsible({
+  const change = collapsible({
     section,
     toggle: $<HTMLButtonElement>('activity-toggle'),
     header: $<HTMLDivElement>('activity-header'),
@@ -227,16 +228,14 @@ export function createActivitySection({ send }: ActivitySectionOptions): Activit
     setActivity(message) {
       if (message.id !== workspace?.id) return;
       activity = { id: message.id, items: message.items, error: message.error };
-      render();
+      carry(render);
     },
     reconnected() {
       if (followingId) send({ type: 'activity', id: followingId });
     },
     expand() {
       if (!collapsed()) return;
-      section.classList.remove('collapsed');
-      void chrome.storage.local.set({ activityCollapsed: false });
-      follow();
+      change(false);
     },
   };
 }

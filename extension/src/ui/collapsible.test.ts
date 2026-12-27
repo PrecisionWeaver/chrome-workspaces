@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installChrome } from '../../testing/chrome-mock';
-import { collapsible } from './collapsible';
+import { collapsible, foldDetails } from './collapsible';
 
 let section: HTMLElement;
 let toggle: HTMLButtonElement;
@@ -56,5 +56,34 @@ describe('collapsible', () => {
     await flush();
     expect(section.classList.contains('collapsed')).toBe(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('hands the change to `animate`, but not the saved state, and can be worked from elsewhere', async () => {
+    await chrome.storage.local.set({ activityCollapsed: true });
+    const animate = vi.fn((apply: () => void) => apply());
+    const change = collapsible({ section, toggle, storageKey: 'activityCollapsed', animate });
+    await flush();
+    expect(section.classList.contains('collapsed')).toBe(true);
+    expect(animate).not.toHaveBeenCalled();
+    change(false);
+    expect(animate).toHaveBeenCalledWith(expect.any(Function), false);
+    expect(section.classList.contains('collapsed')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
+describe('foldDetails', () => {
+  it('opens and folds from the summary, with a key on it and on what it holds', () => {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    const body = document.createElement('ul');
+    details.append(summary, body);
+    document.body.append(details);
+    foldDetails(details, 'glance:files');
+    expect([details.dataset.flip, body.dataset.flip]).toEqual(['glance:files', 'glance:files:0']);
+    summary.click();
+    expect(details.open).toBe(true);
+    summary.click();
+    expect(details.open).toBe(false);
   });
 });

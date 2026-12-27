@@ -300,8 +300,13 @@ function openWorkspace(ws: Workspace): void {
 
 newButton.addEventListener('click', () => (creator.isOpen ? creator.close() : creator.show()));
 
-collapsible({ section: document.body, toggle: $<HTMLButtonElement>('collapse'), storageKey: 'listCollapsed', onChange: session.fit });
-installRailPeek($<HTMLElement>('list'), $<HTMLButtonElement>('collapse'));
+collapsible({
+  section: document.body,
+  toggle: $<HTMLButtonElement>('collapse'),
+  storageKey: 'listCollapsed',
+  onChange: session.fit,
+  animate: installRailPeek($<HTMLElement>('list')),
+});
 
 const listResizer = createListResizer($<HTMLDivElement>('list-resizer'), session.fit);
 
