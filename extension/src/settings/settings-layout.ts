@@ -69,6 +69,17 @@ export function layoutCards(cards: readonly HTMLElement[], count: number, height
   return { top, columns };
 }
 
+/**
+ * What a filter or a search leaves, across the rows instead: the first card in the first column, the next beside it, in
+ * the order one column has them. Nothing leads or follows, which would stack a few results on one side, and there are no
+ * more columns than cards, so a row of them takes the whole width.
+ */
+export function flowCards(cards: readonly HTMLElement[], count: number): CardLayout {
+  const columns: HTMLElement[][] = Array.from({ length: Math.max(1, Math.min(count, cards.length)) }, () => []);
+  for (const [i, card] of layoutCards(cards, 1).columns.flat().entries()) columns[i % columns.length]!.push(card);
+  return { top: [], columns };
+}
+
 /** The layout a previous one chose, as the key of each card in each column, applied to the cards of this refresh. */
 export function keysOf(layout: CardLayout): string[][] {
   return layout.columns.map((column) => column.map((card) => card.dataset.key ?? ''));

@@ -49,6 +49,16 @@ function figuresOf(snapshot: SystemSnapshot, coreReadings: readonly number[][]):
       },
     ];
   });
+  // Claude reports a session only while one runs, and the last report lapses at its reset, so with none there is nothing used.
+  if (!plan.some(({ id }) => id === 'session')) {
+    plan.unshift({
+      ...PLAN_FIGURES.five_hour!,
+      value: '0%',
+      className: 'plan',
+      title: 'Current session: no use reported since the last 5-hour window ended\nThe next message to claude starts another',
+      picture: miniRing(0),
+    });
+  }
   return [
     { id: 'cpu', label: 'CPU', value: percent, className: 'cpu', title: cpuTitle, picture: coreLines(coreReadings) ?? trendPending() },
     { id: 'memory', label: 'Memory', value: memory, className: 'memory', title, picture: memoryLine ?? trendPending() },
@@ -59,7 +69,7 @@ function figuresOf(snapshot: SystemSnapshot, coreReadings: readonly number[][]):
 /**
  * The figures at the foot of the list: the whole Mac's CPU over lines of its cores' average and the busiest of them, the
  * helper's and every workspace's memory over a line of how the workspaces' has moved, then how much of the plan's limits
- * is used, each in a ring.
+ * is used, each in a ring; the 5-hour one is always there, at 0% between sessions.
  *
  * The collapsed rail has room for the first alone. Clicking it brings on the next, the rest following round, and clicking
  * another brings that one to the front, so the one in the rail is in the same place at any width. The choice is a preference.

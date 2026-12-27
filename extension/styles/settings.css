@@ -33,7 +33,41 @@
 
 #settings-search {
   display: block;
-  max-width: 420px;
+}
+
+#settings-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 1px;
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-filter {
+  padding: 3px 5px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.settings-filter:hover {
+  color: var(--text);
+}
+
+.settings-filter[aria-pressed='true'] {
+  border-color: var(--border-strong);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.settings-empty .settings-btn {
+  display: block;
+  margin-top: 8px;
 }
 
 #settings-cards {
