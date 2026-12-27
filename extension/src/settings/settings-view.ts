@@ -2,14 +2,14 @@ import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/
 import type { SystemSnapshot } from '../../../shared/protocol/system';
 import { $, createArming, el, isShortcut, wireBack } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
-import { type CardLayout, columnCountFor, keysOf, layoutCards, layoutFromKeys, placeCards } from './settings-layout';
+import { type CardLayout, columnCountFor, flowCards, keysOf, layoutCards, layoutFromKeys, placeCards } from './settings-layout';
 import { configCard, dataCard } from './settings-data';
 import { type ConfigEditor, createConfigEditor } from './settings-config-edit';
-import type { PrefsHandle, SettingsContext } from './settings-parts';
+import { type PrefsHandle, plain, type SettingsContext } from './settings-parts';
 import { setupCard, setupChecklist, shownWarnings, warningsCard } from './settings-attention';
 import { notificationsCard, type SoundSearch, soundsCard } from './settings-notifications';
 import { preferencesCard, SHORTCUTS, shortcutsCard } from './settings-preferences';
-import { searchCards } from './settings-search';
+import { FILTERS, filterCards, searchCards, type SettingsFilter } from './settings-search';
 import { helperCard, type HelperState, newHelperState, updateAnswered } from './settings-helper';
 import { newSessionsState, type SessionsState, workspacesCard } from './settings-sessions';
 import { planCard, usageCard } from './settings-usage';
@@ -51,9 +51,12 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
   const body = $<HTMLDivElement>('settings-body');
   const grid = $<HTMLDivElement>('settings-cards');
   const search = $<HTMLInputElement>('settings-search');
+  const filters = $<HTMLFieldSetElement>('settings-filters');
   const updatedEl = $<HTMLSpanElement>('settings-updated');
 
   let isOpen = false;
+  /** The group of cards picked under the search; null is all of them. */
+  let filter: SettingsFilter | null = null;
   let snapshot: SystemSnapshot | null = null;
   let error: string | null = null;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
@@ -133,16 +136,27 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
       dataCard(ctx, snapshot),
       configCard(snapshot, () => configEditor.open(snapshot?.helper.configPath ?? '')),
     ];
-    const cards = searchCards(all, search.value);
+    const cards = searchCards(filterCards(all, filter), search.value);
     if (cards.length === 0) {
-      grid.replaceChildren(el('div', 'No settings match.', 'settings-empty'));
+      const none = el('div', filter ? `No settings match in ${filter}.` : 'No settings match.', 'settings-empty');
+      if (filter) {
+        const everywhere = plain('Search all settings', () => {
+          pickFilter(null);
+          search.focus();
+        });
+        everywhere.dataset.focus = 'search-all';
+        none.append(everywhere);
+      }
+      keepFocus(grid, () => grid.replaceChildren(none));
       return;
     }
     columnsNow = columnCountFor(body.clientWidth);
     // Where the cards were put last time stays put while the cards and columns are the same, so a refresh never shuffles them.
     const signature = `${columnsNow}|${snapshot.sessions.length}|${cards.map((card) => card.dataset.key).join(',')}`;
-    const settled = placement?.signature === signature;
-    const layout = settled && placement ? layoutFromKeys(cards, placement.keys) : layoutCards(cards, columnsNow);
+    // A few results are read across; only the whole page is packed into columns of even height.
+    const narrowed = filter !== null || search.value.trim() !== '';
+    const settled = narrowed || placement?.signature === signature;
+    const layout = narrowed ? flowCards(cards, columnsNow) : settled && placement ? layoutFromKeys(cards, placement.keys) : layoutCards(cards, columnsNow);
     // Detaching a focused dropdown closes it, so its card stays put, a poll behind, until focus leaves.
     const active = document.activeElement;
     const held = active instanceof HTMLSelectElement && grid.contains(active) ? active.closest<HTMLElement>('.settings-card') : null;
@@ -189,6 +203,27 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
     if (helper.logText !== null) send({ type: 'systemLog' });
   }
 
+  const filterButtons = [null, ...(Object.keys(FILTERS) as SettingsFilter[])].map((name) => {
+    const button = el('button', name ?? 'All', 'settings-filter');
+    button.type = 'button';
+    // Picking the one that is on goes back to everything.
+    button.addEventListener('click', () => pickFilter(name === filter ? null : name));
+    return { name, button };
+  });
+  filters.append(...filterButtons.map(({ button }) => button));
+
+  function setFilter(name: SettingsFilter | null): void {
+    filter = name;
+    for (const each of filterButtons) each.button.setAttribute('aria-pressed', String(each.name === filter));
+  }
+
+  function pickFilter(name: SettingsFilter | null): void {
+    setFilter(name);
+    render();
+    body.scrollTop = 0;
+  }
+  setFilter(null);
+
   search.addEventListener('input', () => {
     render();
     // What was found starts at the top, wherever the page was scrolled.
@@ -212,6 +247,7 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
   function show(): void {
     isOpen = true;
     search.value = '';
+    setFilter(null);
     soundSearch.query = '';
     // Heights may have changed while it was closed, so the columns are evened out again.
     placement = null;

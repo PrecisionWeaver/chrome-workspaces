@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { columnCountFor, keysOf, layoutCards, layoutFromKeys, placeCards } from './settings-layout';
+import { columnCountFor, flowCards, keysOf, layoutCards, layoutFromKeys, placeCards } from './settings-layout';
 
 const card = (key: string) => {
   const node = document.createElement('section');
@@ -135,6 +135,29 @@ describe('layoutCards', () => {
     const again = layoutFromKeys(KEYS.map(card), keysOf(first));
     expect(again.columns.map(keys)).toEqual(first.columns.map(keys));
     expect(keys(again.top)).toEqual(['Getting started', 'Needs attention']);
+  });
+});
+
+describe('flowCards', () => {
+  const flow = (names: string[], count: number) => {
+    const { top, columns } = flowCards(names.map(card), count);
+    expect(top).toEqual([]);
+    return columns.map(keys);
+  };
+
+  it('fills each row before the next, apart from what the whole page keeps together', () => {
+    expect(flow(['Notifications', 'Your sounds'], 3)).toEqual([['Notifications'], ['Your sounds']]);
+    expect(flow(['Plan usage', 'Usage'], 2)).toEqual([['Usage'], ['Plan usage']]);
+    expect(flow(['Getting started', 'Preferences', 'Helper', 'Data', 'Configuration'], 3)).toEqual([
+      ['Getting started', 'Data'],
+      ['Preferences', 'Configuration'],
+      ['Helper'],
+    ]);
+  });
+
+  it('has no more columns than cards, so one takes the width, and one column on a narrow panel', () => {
+    expect(flow(['Workspaces'], 3)).toEqual([['Workspaces']]);
+    expect(flow(['Helper', 'Data', 'Configuration'], 1)).toEqual([['Helper', 'Data', 'Configuration']]);
   });
 });
 

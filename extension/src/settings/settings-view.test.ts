@@ -5,6 +5,7 @@ import type { SystemSnapshot, UpdateStatus, UsageDay, UsageHour } from '../../..
 import type { TimelineEvent } from '../../../shared/sessions/timeline';
 import { formatBytes, formatDuration, formatKb, formatTokens, newTokens } from '../ui/format';
 import { normalizePrefs, savePrefs } from '../app/prefs';
+import { FILTERS } from './settings-search';
 import { createSettingsView, type SettingsView } from './settings-view';
 import { installChrome } from '../../testing/chrome-mock';
 import { isolateDocumentListeners, loadPanelHtml, makeSession, makeSnapshot, makeUsageDay, makeUsageHours, lastToast } from '../../testing/fixtures';
@@ -1392,6 +1393,66 @@ describe('searching', () => {
     expect(search().value).toBe('');
     press('Escape');
     expect(view.isOpen).toBe(false);
+  });
+
+  const filter = (name: string) => button(name, $('settings-filters'));
+  const names = () => cards().map((node) => node.dataset.key);
+  const pressed = () => text('[aria-pressed="true"]', $('settings-filters'));
+
+  it('narrows the page to a group of cards, and back by All or the same filter again', async () => {
+    await open(makeSnapshot({ sounds: ['Glass'] }));
+    const all = names();
+    expect(pressed()).toEqual(['All']);
+    filter('Notifications').click();
+    expect(names()).toEqual(['Notifications', 'Your sounds']);
+    expect(pressed()).toEqual(['Notifications']);
+    view.setSystem({ type: 'system', snapshot: makeSnapshot({ sounds: ['Glass'] }), error: null });
+    expect(names()).toEqual(['Notifications', 'Your sounds']);
+    filter('Notifications').click();
+    expect(names()).toEqual(all);
+    filter('Usage').click();
+    filter('All').click();
+    expect(names()).toEqual(all);
+  });
+
+  it('lays what is left across the rows of a wide panel, and puts the page back as it was', async () => {
+    Object.defineProperty($('settings-body'), 'clientWidth', { configurable: true, value: 1100 });
+    const columns = () =>
+      [...document.querySelectorAll('#settings-cards > .settings-column')].map((c) => [...c.children].map((n) => (n as HTMLElement).dataset.key));
+    await open(makeSnapshot({ sounds: ['Glass'] }));
+    const before = columns();
+    filter('System').click();
+    expect(columns()).toEqual([['Helper'], ['Data'], ['Configuration']]);
+    filter('Notifications').click();
+    expect(columns()).toEqual([['Notifications'], ['Your sounds']]);
+    filter('All').click();
+    expect(columns()).toEqual(before);
+    type('density');
+    expect(columns()).toEqual([['Preferences']]);
+  });
+
+  it('searches within the filter, and offers the rest when nothing there matches', async () => {
+    await open();
+    filter('Usage').click();
+    type('density');
+    expect(cards()).toEqual([]);
+    expect($('settings-cards').textContent).toContain('No settings match in Usage.');
+    button('Search all settings').click();
+    expect(names()).toEqual(['Preferences']);
+    expect(pressed()).toEqual(['All']);
+    expect(document.activeElement).toBe(search());
+  });
+
+  it('starts unfiltered when opened again, and has every card in a filter but those that want attention', async () => {
+    await open();
+    const all = names();
+    const filtered = Object.values(FILTERS).flat() as string[];
+    expect(all.filter((name) => !filtered.includes(name!)).filter((name) => name !== 'Getting started' && name !== 'Needs attention')).toEqual([]);
+    filter('System').click();
+    expect(names()).not.toEqual(all);
+    view.close();
+    await open();
+    expect(names()).toEqual(all);
   });
 
   it('is where the find shortcut goes while Settings is open', async () => {

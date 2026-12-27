@@ -80,10 +80,24 @@ describe('the figures', () => {
     figures.show({ ...snapshot, sessions: [session, { ...session, processes: [{ ...session.processes[0]!, cpu: 3, rssKb: 1024 * 1024 }] }] });
     // Helper 50 MB + 2 MB + 1 GB, and 1.5% + 0.1% + 3%.
     expect($('list-usage').hidden).toBe(false);
-    expect($('list-usage').textContent).toBe('5%1.1 GB');
+    expect($('list-usage').textContent).toBe('5%1.1 GB0%');
     expect(cpuTitle()).toContain('Helper 50.0 MB + workspaces 1.00 GB');
     figures.show(null);
     expect($('list-usage').hidden).toBe(true);
+  });
+});
+
+describe('the 5-hour limit', () => {
+  it('is at 0% while no session is reported, before the week, and at its figure once one is', () => {
+    const limit = (id: string, percent: number) => ({ id, label: id, percent, resetsAt: '2026-03-10T14:10:00.000Z' });
+    const shown = () => [...$('list-usage').children].slice(2).map((node) => `${(node as HTMLElement).dataset.label} ${node.textContent}`);
+    figures.show(makeSnapshot());
+    expect(shown()).toEqual(['5h 0%']);
+    figures.show(makeSnapshot({ plan: { limits: [limit('seven_day', 23)], updatedAt: null } }));
+    expect(shown()).toEqual(['5h 0%', 'Week 23%']);
+    expect(($('list-usage').children[2] as HTMLElement).title).toContain('no use reported');
+    figures.show(makeSnapshot({ plan: { limits: [limit('five_hour', 8), limit('seven_day', 23)], updatedAt: null } }));
+    expect(shown()).toEqual(['5h 8%', 'Week 23%']);
   });
 });
 
@@ -133,7 +147,7 @@ describe('cycling', () => {
     await savePrefs({ figure: 'week' });
     await flush();
     figures.show(makeSnapshot());
-    expect(order()).toEqual(['cpu', 'memory']);
+    expect(order()).toEqual(['cpu', 'memory', 'session']);
     figures.show(withPlan());
     expect(order()[0]).toBe('week');
   });
