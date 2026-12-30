@@ -29,6 +29,7 @@ import { createSettingsView } from './settings/settings-view';
 import { createFileTree } from './source-control/file-tree-view';
 import { createGitView } from './source-control/git-view';
 import { createLauncher } from './source-control/launcher';
+import { followFootHeight } from './terminal/foot-height';
 import { createTerminalSearch } from './terminal/terminal-search';
 import { createSessionTerminal, shiftEnterNewline } from './terminal/terminal-session';
 import { terminalTheme } from './terminal/terminal-theme';
@@ -59,6 +60,7 @@ const { term } = terminal;
 const search = new SearchAddon();
 term.loadAddon(search);
 terminal.open(terminalEl);
+followFootHeight(term);
 const finder = createTerminalSearch(search, () => term.focus());
 const session = createSessionAttachment({ terminal, terminalEl, windowId: () => state.windowId, showNotice: failed });
 
