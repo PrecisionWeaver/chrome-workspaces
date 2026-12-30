@@ -5,6 +5,7 @@ import type { HistoryEntry, WaitingOn, Workspace, WorkspaceStatus } from '../../
 import type { LoopRun } from '../../../shared/workspaces/loops';
 import { installChrome } from '../../testing/chrome-mock';
 import { isolateDocumentListeners, loadPanelHtml, makeHistoryEntry, makeWorkspace } from '../../testing/fixtures';
+import { closeMenu } from '../ui/menu';
 import { createWorkspaceList, type WorkspaceList, type WorkspaceListOptions } from './workspace-list';
 
 isolateDocumentListeners();
@@ -526,6 +527,205 @@ describe('the context menu', () => {
     swatches()[2]!.click();
     await flush();
     expect(sentOfType('mark').at(-1)).toEqual({ type: 'mark', id: 'a', color: 'blue' });
+  });
+});
+
+describe('selecting several', () => {
+  const click = (index: number, init: MouseEventInit = {}) =>
+    rows()[index]!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+  const rightClick = (index: number) => rows()[index]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  const press = (target: Element, key: string, shiftKey = false) => {
+    const event = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const selected = () =>
+    rows()
+      .filter((row) => row.classList.contains('selected'))
+      .map((row) => row.dataset.id);
+  const menuButtons = () => [...document.querySelectorAll<HTMLButtonElement>('.ctx-menu > button')];
+  const choose = (label: string) =>
+    menuButtons()
+      .find((b) => b.textContent === label)!
+      .click();
+  const four = () => [ws('a'), ws('b'), ws('c'), ws('d')];
+  // A menu a test leaves open takes the next one's Escape.
+  beforeEach(closeMenu);
+
+  it('picks rows with ⌘-click without opening them, and a plain click ends it', async () => {
+    await build();
+    state(four());
+    click(1, { metaKey: true });
+    click(3, { metaKey: true });
+    expect(selected()).toEqual(['b', 'd']);
+    expect(rows()[1]!.getAttribute('aria-description')).toBe('Selected');
+    expect(actions).not.toHaveBeenCalled();
+    click(1, { metaKey: true });
+    expect(selected()).toEqual(['d']);
+    expect(rows()[1]!.hasAttribute('aria-description')).toBe(false);
+    click(2);
+    expect(selected()).toEqual([]);
+    expect(actions).toHaveBeenLastCalledWith('open', 'c');
+  });
+
+  it('ends with a click on the empty space of the list, but not a ⌘- or Shift-click that misses a row', async () => {
+    await build();
+    state(four());
+    click(1, { metaKey: true });
+    click(2, { metaKey: true });
+    const miss = (init: MouseEventInit = {}) => $('workspaces').dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }));
+    miss({ metaKey: true });
+    miss({ shiftKey: true });
+    expect(selected()).toEqual(['b', 'c']);
+    miss();
+    expect(selected()).toEqual([]);
+    expect(actions).not.toHaveBeenCalled();
+  });
+
+  it('picks a range with Shift-click, from the workspace in view or the last one clicked', async () => {
+    await build();
+    state(four());
+    click(2, { shiftKey: true });
+    expect(selected()).toEqual(['a', 'b', 'c']);
+    click(3);
+    click(2, { shiftKey: true });
+    expect(selected()).toEqual(['c', 'd']);
+  });
+
+  it('keeps the selection through a redraw, and drops a workspace the filter hides', async () => {
+    await build();
+    state(four());
+    click(1, { metaKey: true });
+    click(2, { metaKey: true });
+    state(four(), { b: 'working' });
+    expect(selected()).toEqual(['b', 'c']);
+    $<HTMLInputElement>('list-search').value = 'acme/b';
+    $('list-search').dispatchEvent(new Event('input'));
+    $<HTMLInputElement>('list-search').value = '';
+    $('list-search').dispatchEvent(new Event('input'));
+    expect(selected()).toEqual(['b']);
+  });
+
+  it('offers what fits them all, counted, and archives each', async () => {
+    await build();
+    state(four());
+    click(1, { metaKey: true });
+    click(2, { metaKey: true });
+    rightClick(2);
+    expect(menuButtons().map((b) => b.textContent)).toEqual(['Pin 2 to top', 'Archive 2', 'Archive 2 & close tabs']);
+    choose('Archive 2');
+    expect(sentOfType('remove')).toEqual([
+      { type: 'remove', id: 'b' },
+      { type: 'remove', id: 'c' },
+    ]);
+    expect(selected()).toEqual([]);
+  });
+
+  it('leaves out one that went while the menu was open, and closes tabs when asked', async () => {
+    await build();
+    state(four());
+    click(1, { metaKey: true });
+    click(2, { metaKey: true });
+    rightClick(1);
+    state([ws('a'), ws('c'), ws('d')]);
+    choose('Archive 2 & close tabs');
+    expect(sentOfType('remove')).toEqual([{ type: 'remove', id: 'c', closeTabs: true }]);
+  });
+
+  it('pins those that are not pinned, and unpins when all are', async () => {
+    await build();
+    state([ws('a', { pinned: true }), ws('b')]);
+    click(0, { metaKey: true });
+    click(1, { metaKey: true });
+    rightClick(0);
+    choose('Pin 2 to top');
+    expect(sentOfType('mark')).toEqual([{ type: 'mark', id: 'b', pinned: true }]);
+    sent = [];
+    state([ws('a', { pinned: true }), ws('b', { pinned: true })]);
+    click(0, { metaKey: true });
+    click(1, { metaKey: true });
+    rightClick(0);
+    choose('Unpin 2');
+    expect(sentOfType('mark')).toEqual([
+      { type: 'mark', id: 'b', pinned: false },
+      { type: 'mark', id: 'a', pinned: false },
+    ]);
+  });
+
+  it('colours them all, marking a colour only when they share it', async () => {
+    await build();
+    state([ws('a', { color: 'red' }), ws('b', { color: 'red' }), ws('c')]);
+    const swatches = () => [...document.querySelectorAll<HTMLButtonElement>('.ctx-swatches .swatch')];
+    const marked = () =>
+      swatches()
+        .filter((s) => s.classList.contains('selected'))
+        .map((s) => s.title);
+    click(0, { metaKey: true });
+    click(1, { metaKey: true });
+    rightClick(0);
+    expect(marked()).toEqual(['red']);
+    click(2, { metaKey: true });
+    rightClick(0);
+    expect(marked()).toEqual([]);
+    swatches()
+      .find((s) => s.title === 'blue')!
+      .click();
+    expect(sentOfType('mark')).toEqual(['a', 'b', 'c'].map((id) => ({ type: 'mark', id, color: 'blue' })));
+  });
+
+  it('gives a row outside the selection its own menu, and ends the selection', async () => {
+    await build();
+    state(four());
+    click(1, { metaKey: true });
+    click(2, { metaKey: true });
+    rightClick(3);
+    expect(menuButtons().map((b) => b.textContent)).toContain('Rename');
+    expect(selected()).toEqual([]);
+  });
+
+  it('gives a lone selected row the full menu', async () => {
+    await build();
+    state(four());
+    click(1, { metaKey: true });
+    rightClick(1);
+    expect(menuButtons().map((b) => b.textContent)).toContain('Rename');
+  });
+
+  it('works from the keyboard: Shift+Space, Shift with the arrows, and Escape', async () => {
+    await build();
+    state(four());
+    history([makeHistoryEntry({ id: 'h1' })]);
+    document.querySelector<HTMLElement>('.archived-toggle')!.click();
+    rows()[1]!.focus();
+    press(rows()[1]!, 'ArrowDown', true);
+    press(rows()[2]!, 'ArrowDown', true);
+    expect(selected()).toEqual(['b', 'c', 'd']);
+    expect(document.activeElement).toBe(rows()[3]!);
+    // The archived ones below are not part of it.
+    press(rows()[3]!, 'ArrowDown', true);
+    expect(document.activeElement).toBe(rows()[3]!);
+    press(rows()[3]!, 'ArrowUp', true);
+    expect(selected()).toEqual(['b', 'c']);
+    press(rows()[0]!, ' ', true);
+    expect(selected()).toEqual(['a', 'b', 'c']);
+    expect(actions).not.toHaveBeenCalled();
+    const outside = vi.fn();
+    document.body.addEventListener('keydown', outside);
+    press(rows()[0]!, 'Escape');
+    expect(selected()).toEqual([]);
+    expect(outside).not.toHaveBeenCalled();
+    press(rows()[0]!, 'Escape');
+    expect(outside).toHaveBeenCalledTimes(1);
+    document.body.removeEventListener('keydown', outside);
+  });
+
+  it('does not take two quick ⌘-clicks on a name for a rename', async () => {
+    await build();
+    state(four());
+    rows()[1]!
+      .querySelector('.name')!
+      .dispatchEvent(new MouseEvent('dblclick', { bubbles: true, metaKey: true }));
+    expect(document.querySelector('input.rename')).toBeNull();
   });
 });
 

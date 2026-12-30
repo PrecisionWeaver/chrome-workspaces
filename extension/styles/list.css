@@ -253,16 +253,31 @@ body.collapsed:not(.peek) #new .label {
   border-radius: var(--radius);
   cursor: pointer;
   white-space: nowrap;
+  /* A Shift-click picks rows, not their text. */
+  user-select: none;
 }
 
 .ws:hover {
   background: var(--surface);
 }
 
+/* Picked with ⌘ or Shift for one action on several: outlined, so the one in view, tinted too, does not pass for one of them. */
+.ws.selected {
+  --pick: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
+  background: var(--accent-soft);
+  box-shadow: var(--pick);
+}
+
 .ws.current {
   background: var(--active);
   color: var(--text);
   box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.ws.current.selected {
+  box-shadow:
+    inset 2px 0 0 var(--accent),
+    var(--pick);
 }
 
 /* A workspace another one started, e.g. a review a watcher spawned, sits under it on a tree line, its badge a plain square. */
@@ -779,8 +794,9 @@ body.collapsed:not(.peek) #new .label {
 
 /*
  * CPU, memory and the plan's limits, from whichever was clicked to the front, named and set apart by a line at the foot of the list, whatever order its sections
- * are in and below the rail's buttons. Spread over its width, each growing with it from
- * the width of the rail, which shows the first alone, to a size that still reads as a footer.
+ * are in and below the rail's buttons. As tall as the terminal's own foot (the lines under claude's input box, measured by
+ * foot-height.ts) whatever the list's width. Spread over its width, each figure growing with it a little from the width of
+ * the rail, which shows the first alone.
  */
 #list-usage {
   /* One figure's width, which everything in it is sized from. */
@@ -790,8 +806,10 @@ body.collapsed:not(.peek) #new .label {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: calc(var(--figure) * 0.75);
-  padding: var(--header-pad-y) 0;
+  box-sizing: border-box;
+  /* Three lines under the input box until it has been measured; never too short for the rings. */
+  height: max(48px, var(--foot-h, 57px));
+  padding: 0;
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: calc(var(--figure) * 0.198);
@@ -804,8 +822,8 @@ body.collapsed:not(.peek) #new .label {
 /* Room at the sides of the open list. Not of the rail, wide or narrow, whose one figure is centred in it and stays put. */
 @container list (min-width: 180px) {
   body:not(.collapsed) #list-usage {
-    /* A share of the open list's width: no smaller than the rail's, and no bigger than reads at a glance. */
-    --figure: clamp(48px, 30px + 9cqi, 66px);
+    /* A share of the open list's width: no smaller than the rail's, and no bigger than fits the foot's height. */
+    --figure: clamp(48px, 30px + 9cqi, 60px);
     padding-inline: 8px;
   }
 }

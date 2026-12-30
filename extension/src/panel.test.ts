@@ -25,6 +25,7 @@ class FakeTerminal {
     terms.push(this);
   }
   loadAddon() {}
+  onRender() {}
   open() {}
   reset() {
     this.resets++;

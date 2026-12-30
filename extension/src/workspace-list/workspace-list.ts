@@ -10,6 +10,7 @@ import { slide } from '../ui/motion';
 import { closeMenu, menuItem, openMenu } from '../ui/menu';
 import { createWorkspaceDrag } from './workspace-drag';
 import { startRename } from './workspace-rename';
+import { createWorkspaceSelection } from './workspace-selection';
 
 // An archive button asks twice; the first click disarms after this long.
 const ARM_MS = 3000;
@@ -82,6 +83,23 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
   // Archiving asks twice; the first click stays armed through the state updates that redraw the list.
   // The first click repaints its button in place, so disarming draws every row afresh rather than trusting what was drawn.
   const arming = createArming(() => redrawAll(), ARM_MS);
+
+  // The workspaces picked with ⌘ or Shift, which the right-click menu then acts on together.
+  const selection = createWorkspaceSelection();
+  /** Marks the selected rows in place, so picking one does not draw its row again. */
+  function paintSelection(): void {
+    for (const row of listEl.querySelectorAll<HTMLElement>('.ws[data-id]:not(.closed)')) {
+      const on = selection.has(row.dataset.id as string);
+      if (row.classList.contains('selected') === on) continue;
+      row.classList.toggle('selected', on);
+      if (on) row.setAttribute('aria-description', 'Selected');
+      else row.removeAttribute('aria-description');
+    }
+  }
+  function clearSelection(anchor?: string): void {
+    selection.clear(anchor);
+    paintSelection();
+  }
 
   // Parents whose nested workspaces are folded away.
   const folded = new Set<string>();
@@ -161,7 +179,9 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       next.set(id, { key, row });
       return row;
     };
-    const rows = filterList(workspaces, statuses, listSearch.value, wanted, folded).map((row) => {
+    const listed = filterList(workspaces, statuses, listSearch.value, wanted, folded);
+    selection.show(listed.map(({ ws }) => ws.id));
+    const rows = listed.map((row) => {
       const { ws, number, nested, children } = row;
       // Everything workspaceRow reads; a row's listeners use only these and the live state.
       const inputs = [
@@ -211,6 +231,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       });
     // Rows slide to a new order and a new one fades in; not while filtering, where every key press would set the list moving.
     if (!same) listSearch.value ? place() : slide(listEl, place);
+    paintSelection();
     // One row is a tab stop (the current one, else the first), and the arrow keys move among the rest.
     const stops = [...listEl.querySelectorAll<HTMLElement>('.ws[data-id]')];
     const stop = stops.find((row) => row.classList.contains('current')) ?? stops[0];
@@ -241,12 +262,41 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
   // A list, not a listbox: an option's children are presentational, which hid each row's buttons from a screen reader.
   listEl.setAttribute('role', 'list');
   listEl.setAttribute('aria-label', 'Workspaces');
+  // The empty space under the rows ends a selection; a ⌘- or Shift-click that lands between two rows is a miss, not that.
+  listEl.addEventListener('click', (event) => {
+    if (event.target === listEl && !event.metaKey && !event.shiftKey) clearSelection();
+  });
   listEl.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement;
     // Typing in the rename box must not move focus away.
     if (target.tagName === 'INPUT') return;
     const rows = [...listEl.querySelectorAll<HTMLElement>('.ws[data-id]')];
     const at = rows.indexOf(target.closest<HTMLElement>('.ws[data-id]') as HTMLElement);
+    // A live workspace's row, not an archived one's.
+    const focused = at >= 0 && !rows[at].classList.contains('closed') ? (rows[at].dataset.id as string) : undefined;
+    if (event.key === 'Escape' && selection.ids().length) {
+      // It clears the selection alone, not the view beside the list, which Escape closes too.
+      event.stopPropagation();
+      clearSelection();
+      return;
+    }
+    if (event.key === ' ' && event.shiftKey && focused && !target.closest('button')) {
+      event.preventDefault();
+      selection.toggle(focused);
+      paintSelection();
+      return;
+    }
+    if (event.shiftKey && focused && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      const to = rows[at + (event.key === 'ArrowDown' ? 1 : -1)];
+      if (!to || to.classList.contains('closed')) return;
+      // With nothing selected the range starts at the row with focus, wherever the last click was.
+      if (!selection.ids().length) selection.clear(focused);
+      selection.extendTo(to.dataset.id as string, focused);
+      paintSelection();
+      to.focus();
+      return;
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       // A row's own buttons (Archive, the pop-out) press themselves; only the row opens the workspace.
       if (at >= 0 && !target.closest('button')) {
@@ -331,6 +381,8 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     name.title = 'Double-click to rename';
     name.addEventListener('dblclick', (event) => {
       event.stopPropagation();
+      // Two quick clicks that pick rows are not a rename.
+      if (event.metaKey || event.shiftKey) return;
       rename(ws, name);
     });
 
@@ -413,12 +465,26 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
       item.append(pin);
     }
     item.append(popOut, remove);
-    item.addEventListener('click', () => {
+    item.addEventListener('click', (event) => {
+      if (event.metaKey || event.shiftKey) {
+        if (event.metaKey) selection.toggle(ws.id);
+        else selection.extendTo(ws.id, options.current()?.id);
+        paintSelection();
+        return;
+      }
+      clearSelection(ws.id);
       if (ws.id !== here?.id) options.open(ws);
       else options.onReselect();
     });
     item.addEventListener('contextmenu', (event) => {
       event.preventDefault();
+      const picked = selection.ids();
+      if (picked.length > 1 && selection.has(ws.id)) {
+        showSelectionMenu(event.clientX, event.clientY, picked);
+        return;
+      }
+      // The menu is for this row alone, so a selection elsewhere does not stay lit beside it.
+      if (!selection.has(ws.id)) clearSelection(ws.id);
       showContextMenu(event.clientX, event.clientY, ws, name);
     });
     drag.attach(item, ws);
@@ -444,37 +510,89 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
     openMenu(menuAt.x, menuAt.y, items.length ? items : [menuItem('No earlier conversation is recorded', () => {}, { disabled: true })], 'ctx-menu');
   }
 
-  function showContextMenu(x: number, y: number, ws: Workspace, nameEl: HTMLElement): void {
-    const ticket = options.ticketLink(ws.ticket);
+  /** The color a workspace shows: its tab group's when it has one, as its badge does, else the one it was marked with. */
+  const shownColor = (ws: Workspace): string | null => (ws.groupId === null ? undefined : groupColors.get(ws.groupId)) ?? ws.color ?? null;
+
+  function setColor(ws: Workspace, color: (typeof WORKSPACE_COLORS)[number] | null): void {
+    options.send({ type: 'mark', id: ws.id, color });
+    // The badge follows the tab group's color when there is one, so recolor the group too, as Chrome's own picker does.
+    if (!color || ws.groupId === null) return;
+    const groupId = ws.groupId;
+    void chrome.tabGroups
+      .update(groupId, { color: color as chrome.tabGroups.Color })
+      .then(() => {
+        groupColors.set(groupId, color);
+        renderList();
+      })
+      .catch(() => {});
+  }
+
+  /** The row of colors at a menu's foot. The one marked is the one every workspace in `targets` shows, if they agree. */
+  function colorSwatches(targets: readonly Workspace[], pick: (color: (typeof WORKSPACE_COLORS)[number] | null) => void): HTMLElement {
     const swatches = el('div', '', 'ctx-swatches');
     for (const color of [null, ...WORKSPACE_COLORS]) {
       const swatch = el('button');
       swatch.type = 'button';
-      // In a tab group the group's color is what the badge shows, so that is the one marked as selected.
-      const shown = (ws.groupId === null ? undefined : groupColors.get(ws.groupId)) ?? ws.color;
-      swatch.className = `swatch${(shown ?? null) === color ? ' selected' : ''}`;
+      const selected = targets.every((ws) => shownColor(ws) === color);
+      swatch.className = `swatch${selected ? ' selected' : ''}`;
       swatch.title = color ?? 'No color';
       swatch.setAttribute('aria-label', color ?? 'No color');
-      swatch.setAttribute('aria-pressed', String((shown ?? null) === color));
+      swatch.setAttribute('aria-pressed', String(selected));
       if (color) swatch.dataset.group = color;
       else swatch.textContent = '×';
       swatch.addEventListener('click', () => {
         closeMenu();
-        options.send({ type: 'mark', id: ws.id, color });
-        // The badge follows the tab group's color when there is one, so recolor the group too, as Chrome's own picker does.
-        if (color && ws.groupId !== null) {
-          const groupId = ws.groupId;
-          void chrome.tabGroups
-            .update(groupId, { color: color as chrome.tabGroups.Color })
-            .then(() => {
-              groupColors.set(groupId, color);
-              renderList();
-            })
-            .catch(() => {});
-        }
+        pick(color);
       });
       swatches.append(swatch);
     }
+    return swatches;
+  }
+
+  /** The menu for several selected workspaces: only what makes sense for them all, each item saying how many it is for. */
+  function showSelectionMenu(x: number, y: number, ids: readonly string[]): void {
+    const live = () => options.state().workspaces.filter((ws) => ids.includes(ws.id));
+    /** Does `act` to each that is still there, as one may have gone while the menu was open, and ends the selection. */
+    const each =
+      (act: (ws: Workspace) => void, order: 'down' | 'up' = 'down') =>
+      () => {
+        const targets = order === 'up' ? live().reverse() : live();
+        clearSelection();
+        for (const ws of targets) act(ws);
+      };
+    const targets = live();
+    const count = targets.length;
+    const pinned = targets.every((ws) => ws.pinned);
+    openMenu(
+      x,
+      y,
+      [
+        menuItem(
+          pinned ? `Unpin ${count}` : `Pin ${count} to top`,
+          each(
+            (ws) => {
+              if (ws.pinned === pinned) options.send({ type: 'mark', id: ws.id, pinned: !pinned });
+              // The helper puts each it unpins first among the rest, so the last goes first and they keep their order.
+            },
+            pinned ? 'up' : 'down',
+          ),
+        ),
+        menuItem(
+          `Archive ${count}`,
+          each((ws) => options.send({ type: 'remove', id: ws.id })),
+        ),
+        menuItem(
+          `Archive ${count} & close tabs`,
+          each((ws) => options.send({ type: 'remove', id: ws.id, closeTabs: true })),
+        ),
+        colorSwatches(targets, (color) => each((ws) => setColor(ws, color))()),
+      ],
+      'ctx-menu',
+    );
+  }
+
+  function showContextMenu(x: number, y: number, ws: Workspace, nameEl: HTMLElement): void {
+    const ticket = options.ticketLink(ws.ticket);
     openMenu(
       x,
       y,
@@ -524,7 +642,7 @@ export function createWorkspaceList(options: WorkspaceListOptions): WorkspaceLis
               title: 'Ends this conversation and starts a new one with Code Mode on, picking up from this one',
             }),
         ...(ticket ? [menuItem(`Open ${ws.ticket}`, () => void chrome.tabs.create({ url: ticket }))] : []),
-        swatches,
+        colorSwatches([ws], (color) => setColor(ws, color)),
       ],
       'ctx-menu',
     );
