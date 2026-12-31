@@ -96,6 +96,7 @@ function storedPins(value: unknown): string[] {
     .filter((pin) => pin !== '' && pin.length <= MAX_PIN_LENGTH && !/[\r\n]/.test(pin))
     .slice(0, MAX_REPLIES);
 }
+
 /** Stored preferences with anything missing or invalid replaced by its default, since storage can hold anything. */
 export function normalizePrefs(stored: unknown): Prefs {
   const p = record(stored);

@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { RESTORED_NOTE } from '../../../shared/sessions/screen';
 import { TERMINAL_ID } from '../../../shared/protocol/protocol';
 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -9,8 +10,7 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
  * (the alternate screen, a hidden cursor, mouse reporting, bracketed paste), since the program that would have turned
  * them off is gone, and a dim line says where the old output ends.
  */
-export const RESTORED_MARK =
-  '\x1b[?1049l\x1b[!p\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[0m\r\n\x1b[2m── the helper restarted; the output above is from before ──\x1b[0m\r\n';
+export const RESTORED_MARK = `\x1b[?1049l\x1b[!p\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[0m\r\n\x1b[2m${RESTORED_NOTE}; the output above is from before ──\x1b[0m\r\n`;
 
 /**
  * Terminal scrollback kept across a helper restart: saved when the helper stops, and read once by the session that

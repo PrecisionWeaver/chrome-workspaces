@@ -17,3 +17,6 @@ export const KEYS: Readonly<Record<string, string>> = {
 export const MAX_KEYS = 20;
 export const DEFAULT_SCREEN_LINES = 40;
 export const MAX_SCREEN_LINES = 400;
+
+/** How the line starts that ends a terminal's restored output, from before the helper restarted. */
+export const RESTORED_NOTE = '── the helper restarted';

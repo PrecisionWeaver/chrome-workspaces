@@ -14,7 +14,8 @@ Opening a Jira ticket, a PR or a workspace's tabs is ordinary browsing in Chrome
 ## What it reads on your machine
 
 - The session files its own hook writes to `~/.chrome-workspaces/sessions/` (a status file, and an event log holding each prompt and a one-line summary of each tool call, never a tool's whole input or output), and the Claude Code transcripts they point to, for status, activity, token counts and costs. The transcripts are read, never written or copied.
-- Claude Code's prompt history, `~/.claude/history.jsonl`, to learn which reply usually comes next for the [quick replies](features.md#quick-replies). It is read, never written, and what is learned is kept in memory only.- Git repositories that workspaces are in, and the folders in `repoRoots`.
+- Claude Code's prompt history, `~/.claude/history.jsonl`, to learn which reply usually comes next for the [quick replies](features.md#quick-replies). It is read, never written, and what is learned is kept in memory only.
+- Git repositories that workspaces are in, and the folders in `repoRoots`.
 - Your prompts file.
 
 ## What it keeps

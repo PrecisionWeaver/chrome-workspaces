@@ -130,13 +130,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         (m.parent === undefined || m.parent === null)
       );
     case 'sendText':
-      return (
-        typeof m.id === 'string' &&
-        typeof m.text === 'string' &&
-        m.text.length > 0 &&
-        m.text.length <= MAX_SEND_TEXT &&
-        (m.submit === undefined || typeof m.submit === 'boolean')
-      );
+      return typeof m.id === 'string' && typeof m.text === 'string' && m.text.length > 0 && m.text.length <= MAX_SEND_TEXT;
     case 'order':
       return Array.isArray(m.ids) && m.ids.length <= 500 && m.ids.every((id) => typeof id === 'string');
     case 'move':
@@ -208,6 +202,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
       return typeof m.id === 'string' && typeof m.message === 'string' && m.message.length <= 10_000;
     case 'gitSwitch':
       return typeof m.id === 'string' && typeof m.branch === 'string' && m.branch.length > 0 && m.branch.length <= 255;
+    case 'pressEnter':
     case 'listReplies':
     case 'listCommands':
       return typeof m.id === 'string';

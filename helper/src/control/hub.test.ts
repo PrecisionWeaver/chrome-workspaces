@@ -198,26 +198,34 @@ describe('control channel', () => {
     ws.close();
   });
 
-  it('submits text when asked to, but not while claude is at a prompt', async () => {
+  it('presses Enter on what was pasted, but not while claude is at a prompt', async () => {
     const workspace = h.store.create({ name: 'reply', cwd: h.defaultCwd });
+    const idle = h.store.create({ name: 'closed', cwd: h.defaultCwd });
     const session = h.sessions.create({ id: workspace.id, command: '/bin/cat', args: [], cwd: h.defaultCwd });
     const { ws, messages } = connectControl(h);
     await opened(ws);
-    const replies = () => messages.filter((m) => m.type === 'sent');
+    const answers = () => messages.filter((m) => m.type === 'sent');
+    const press = (id: string) => ws.send(JSON.stringify({ type: 'pressEnter', id }));
+    // cat repeats a line only once Enter is pressed.
+    const shown = () => session.snapshot().split('keep going').length - 1;
+    ws.send(JSON.stringify({ type: 'sendText', id: workspace.id, text: 'keep going' }));
+    await waitFor(() => shown() === 1);
     h.statuses[workspace.id] = 'needs_input';
     h.waiting[workspace.id] = { type: 'permission_prompt', message: '' };
-    ws.send(JSON.stringify({ type: 'sendText', id: workspace.id, text: 'refused', submit: true }));
-    await waitFor(() => replies().length === 1);
-    expect(replies()[0]).toMatchObject({ ok: false, message: expect.stringContaining('waiting on a prompt') });
-    expect(session.snapshot()).not.toContain('refused');
+    press(workspace.id);
+    press(idle.id);
+    await waitFor(() => answers().length === 3);
+    expect(answers()[1]).toMatchObject({ ok: false, message: expect.stringContaining('waiting on a prompt') });
+    expect(answers()[2]).toMatchObject({ ok: false, message: expect.stringContaining('no running terminal') });
+    expect(shown()).toBe(1);
 
     h.statuses[workspace.id] = 'idle';
     delete h.waiting[workspace.id];
-    ws.send(JSON.stringify({ type: 'sendText', id: workspace.id, text: 'keep going', submit: true }));
-    await waitFor(() => session.snapshot().split('keep going').length === 3);
-    expect(replies()[1]).toMatchObject({ ok: true });
+    press(workspace.id);
+    await waitFor(() => shown() === 2);
     ws.close();
   });
+
   it('suggests what usually comes next in the conversation, without commands the directory lacks', async () => {
     const workspace = h.store.create({ name: 'replies', cwd: h.defaultCwd });
     const fresh = h.store.create({ name: 'fresh', cwd: h.defaultCwd });

@@ -237,7 +237,11 @@ describe('quick replies', () => {
     expect(sentOfType('listReplies')).toEqual([{ type: 'listReplies', id: 'a' }]);
     onControlMessage({ type: 'replies', id: 'a', suggestions: ['post it'] });
     replies()[2]!.click();
-    expect(sentOfType('sendText')).toEqual([{ type: 'sendText', id: 'a', text: 'post it', submit: true }]);
+    expect(sentOfType('sendText')).toEqual([{ type: 'sendText', id: 'a', text: 'post it' }]);
+    // The box on this screen stays empty, so the paste is never seen in it and Enter is not pressed.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sentOfType('pressEnter')).toEqual([]);
+    expect(lastToast()?.text).toContain('“post it” was not sent');
   });
 
   it('goes with the terminal when a view covers it', async () => {

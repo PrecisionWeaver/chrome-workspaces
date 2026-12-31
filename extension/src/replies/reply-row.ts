@@ -2,38 +2,46 @@ import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/
 import type { WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import { MAX_PIN_LENGTH, MAX_REPLIES, type RepliesMode, repliesMode, replyKey, shownSuggestions } from '../../../shared/workspaces/quick-replies';
 import { loadPrefs, onPrefsChange, type Prefs, savePrefs } from '../app/prefs';
-import type { InputBox } from '../terminal/input-box';
 import { $, el } from '../ui/dom';
-import { isTextField } from '../ui/focus';
+import { isTextField, keepFocus } from '../ui/focus';
 import { button, textInput } from '../ui/form';
 import { menuItem, openMenu } from '../ui/menu';
 
 export interface ReplyRowOptions {
   send(message: ControlToHelper): unknown;
-  /** Claude's input box as it is this moment; null when the terminal is scrolled back. */
-  readBox(): InputBox | null;
+  /** What is in claude's input box this moment, without its spaces; null when the box is not on screen. */
+  readBox(): string | null;
   focusTerminal(): void;
+  showNotice(text: string): void;
 }
 
 export interface ReplyRow {
   /** Shows the row for the workspace whose terminal is in view; hidden when no terminal is showing. */
   render(workspace: Workspace | undefined, status: WorkspaceStatus | undefined, waiting: WaitingOn | undefined): void;
-  setBox(box: InputBox): void;
+  /** Whether claude's input box is on screen. */
+  setBox(present: boolean): void;
   setSuggestions(message: Extract<ControlToClient, { type: 'replies' }>): void;
   setConnected(connected: boolean): void;
 }
 
 /** A second click this soon is the end of a double click, not another reply. */
 const REPEAT_MS = 500;
+/** How long after a paste Enter is pressed at the soonest: claude reads one that comes with the paste as part of it. */
+const ENTER_MS = 300;
+/** How often after that the box is looked at for the pasted text, and when to stop looking. */
+const LOOK_MS = 50;
+const GIVE_UP_MS = 1500;
+/** How long the key of a suggestion that has just gone is still kept from the terminal. */
+const VACATED_MS = 1000;
 
 /** The row of quick replies under the terminal: the pinned ones, then what is usually said next. */
-export function createReplyRow({ send, readBox, focusTerminal }: ReplyRowOptions): ReplyRow {
+export function createReplyRow({ send, readBox, focusTerminal, showNotice }: ReplyRowOptions): ReplyRow {
   const row = $<HTMLDivElement>('replies');
   let on = false;
   let pins: readonly string[] = [];
   let id: string | undefined;
   let mode: RepliesMode = 'off';
-  let box: InputBox = 'absent';
+  let box = false;
   let connected = false;
   let suggestions: readonly string[] = [];
   // Asked for once as a turn ends, so they do not change under the pointer.
@@ -43,22 +51,45 @@ export function createReplyRow({ send, readBox, focusTerminal }: ReplyRowOptions
   let slots: string[] = [];
   // What is drawn, so a render that changes nothing leaves the buttons, and the focus on them, alone.
   let drawn = '';
-  let sentAt = Number.NEGATIVE_INFINITY;
+  // A reply is on its way, so another click or key does nothing.
+  let busy = false;
+  // How many replies there were before some last went, and when that was.
+  let vacated = { count: 0, at: Number.NEGATIVE_INFINITY };
 
-  const enabled = (): boolean => connected && box !== 'absent' && mode !== 'off' && mode !== 'blocked';
+  const enabled = (): boolean => connected && box && mode !== 'off' && mode !== 'blocked';
 
+  /** Pastes a reply, and sends it unless it is only to be filled in or there is a draft for it to join. */
   function deliver(text: string, fill: boolean): void {
-    if (!id || !enabled()) return;
-    // Read again now: the row follows the screen a moment behind.
-    const now = readBox() ?? box;
-    if (now === 'absent') return;
-    const submit = !fill && now === 'empty';
-    if (submit) {
-      if (performance.now() - sentAt < REPEAT_MS) return;
-      sentAt = performance.now();
-    }
-    send({ type: 'sendText', id, text, ...(submit ? { submit } : {}) });
+    if (!id || busy || !enabled()) return;
+    // Read now: the row follows the screen a moment behind.
+    const draft = readBox();
+    if (draft === null) return;
+    busy = true;
+    send({ type: 'sendText', id, text });
     focusTerminal();
+    if (fill || draft !== '') setTimeout(() => (busy = false), REPEAT_MS);
+    else submit(id, text);
+  }
+
+  /**
+   * Presses Enter once the input box holds the pasted reply and nothing else. A dialog can open between the two, before
+   * the helper hears of it, and there Enter would choose an option.
+   */
+  function submit(to: string, text: string): void {
+    const wanted = text.replace(/\s/g, '');
+    const since = performance.now();
+    const look = (): void => {
+      const waited = performance.now() - since;
+      if (id === to && enabled() && readBox() === wanted) {
+        send({ type: 'pressEnter', id: to });
+        setTimeout(() => (busy = false), Math.max(0, REPEAT_MS - waited));
+      } else if (id === to && waited < GIVE_UP_MS) setTimeout(look, LOOK_MS);
+      else {
+        busy = false;
+        showNotice(`“${text}” was not sent. If it is in Claude's input box, press Enter to send it.`);
+      }
+    };
+    setTimeout(look, ENTER_MS);
   }
 
   const savePins = (next: readonly string[]): void => void savePrefs({ pins: [...next] });
@@ -110,7 +141,8 @@ export function createReplyRow({ send, readBox, focusTerminal }: ReplyRowOptions
     const node = el('button', '', suggested ? 'reply suggested' : 'reply');
     node.type = 'button';
     node.append(el('span', text, 'reply-text'), el('kbd', `⌥${slot + 1}`));
-    node.title = `${text}\nClick to send, ⌥-click to fill it in`;
+    node.dataset.focus = `reply:${text}`;
+    node.title = `${text} (⌥${slot + 1})\nClick to send, ⌥-click to fill it in`;
     // Not `disabled`, which would also stop the right-click menu.
     node.setAttribute('aria-disabled', String(!enabled()));
     node.addEventListener('click', (event) => deliver(text, event.altKey));
@@ -133,23 +165,28 @@ export function createReplyRow({ send, readBox, focusTerminal }: ReplyRowOptions
     const key = JSON.stringify([pins, suggested, enabled(), mode]);
     if (key === drawn && !force) return;
     drawn = key;
+    const count = slots.length;
     slots = [...pins, ...suggested];
     row.classList.toggle('working', mode === 'working');
     const buttons = slots.map((text, slot) => replyButton(text, slot, slot >= pins.length));
     const add = el('button', '+', 'icon-btn reply-add');
     add.type = 'button';
+    add.dataset.focus = 'reply:add';
     add.disabled = pins.length >= MAX_REPLIES;
     add.title = add.disabled ? `${MAX_REPLIES} replies is the most` : 'Add a reply';
     add.setAttribute('aria-label', 'Add a reply');
     add.addEventListener('click', () => edit(null));
-    row.replaceChildren(...buttons, add);
-    // Too narrow for all: the last suggestions go first, and only then do the pins shorten.
+    keepFocus(row, () => row.replaceChildren(...buttons, add));
+    // Too narrow for all: the last suggestions go first, and only then do the pins lose their keys and shorten.
+    row.classList.remove('tight');
     row.classList.add('measuring');
     while (slots.length > pins.length && row.scrollWidth > row.clientWidth) {
       buttons.pop()?.remove();
       slots.pop();
     }
+    row.classList.toggle('tight', row.scrollWidth > row.clientWidth);
     row.classList.remove('measuring');
+    if (slots.length < count) vacated = { count, at: performance.now() };
   }
 
   function forgetSuggestions(): void {
@@ -182,11 +219,16 @@ export function createReplyRow({ send, readBox, focusTerminal }: ReplyRowOptions
       const { target } = event;
       // xterm's own text field is the terminal; any other is somewhere to type.
       if (isTextField(target) && !target.classList.contains('xterm-helper-textarea')) return;
-      const text = slots[Number(digit[1]) - 1];
-      if (text === undefined) return;
+      // Some layouts type what is needed at a prompt with these keys, such as # with ⌥3 on a British one and @ with ⌥2 on a Spanish one.
+      if (/^[!-~]$/.test(event.key) && event.key !== digit[1]) return;
+      const slot = Number(digit[1]);
+      const text = slots[slot - 1];
+      // Meant for a suggestion that went as the key was pressed, so it must not type into the terminal instead.
+      const missed = slot <= vacated.count && performance.now() - vacated.at < VACATED_MS;
+      if (text === undefined && !missed) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) deliver(text, event.shiftKey);
+      if (text !== undefined && !event.repeat) deliver(text, event.shiftKey);
     },
     true,
   );

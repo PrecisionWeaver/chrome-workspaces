@@ -133,7 +133,8 @@ export type ControlToClient =
   /** Reply to `listCommands`, sent only to the client that asked. */
   | { type: 'commands'; id: string; commands: SlashCommand[]; error: string | null }
   /** Reply to `listReplies`, sent only to the client that asked: what is usually said next in the workspace's conversation, likeliest first. */
-  | { type: 'replies'; id: string; suggestions: string[] } /** Reply to `listCommandsIn`, sent only to the client that asked; `cwd` as it was asked. */
+  | { type: 'replies'; id: string; suggestions: string[] }
+  /** Reply to `listCommandsIn`, sent only to the client that asked; `cwd` as it was asked. */
   | { type: 'commandsIn'; cwd: string; commands: SlashCommand[]; error: string | null }
   /** The team's templates from `templatesFile`, read-only in the panel. */
   | { type: 'templates'; templates: Template[]; error: string | null }
@@ -244,8 +245,11 @@ export type ControlToHelper =
   | { type: 'forget'; historyId: string }
   /** Forgets every archived workspace. */
   | { type: 'forgetAll' }
-  /** Pastes text into the workspace's terminal, and with `submit` presses Enter after it; answered with `sent`. */
-  | { type: 'sendText'; id: string; text: string; submit?: boolean } /** What is usually said next, for the quick replies; answered with `replies`. */
+  /** Pastes text into the workspace's terminal without submitting it; answered with `sent`. */
+  | { type: 'sendText'; id: string; text: string }
+  /** Presses Enter in the workspace's terminal, once the panel has seen that the input box holds what it pasted; refused at a prompt, and answered with `sent`. */
+  | { type: 'pressEnter'; id: string }
+  /** What is usually said next, for the quick replies; answered with `replies`. */
   | { type: 'listReplies'; id: string }
   | { type: 'listSessions'; id: string }
   /** Searches what was said in every workspace's conversations, archived ones and earlier sessions included; answered with `conversationResults`. */

@@ -1,25 +1,33 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ControlToHelper } from '../../../shared/protocol/protocol';
 import { installChrome } from '../../testing/chrome-mock';
 import { isolateDocumentListeners, loadPanelHtml, makeWorkspace } from '../../testing/fixtures';
-import type { InputBox } from '../terminal/input-box';
 import { createReplyRow, type ReplyRow } from './reply-row';
 
 isolateDocumentListeners();
 
 const workspace = makeWorkspace({ id: 'ws-0000000a' });
 const TURN_OVER = { type: 'turn_over', message: '' };
-const send = vi.fn();
+/** Claude's input box: what is pasted shows in it, unless `echo` is off, and Enter empties it. */
+let box: string | null;
+let echo: boolean;
+const send = vi.fn((message: ControlToHelper) => {
+  if (message.type === 'sendText' && echo) box += message.text.replace(/\s/g, '');
+  if (message.type === 'pressEnter') box = '';
+});
+const showNotice = vi.fn();
 const focusTerminal = vi.fn();
 let fake: ReturnType<typeof installChrome>;
-let box: InputBox | null;
 let row: ReplyRow;
 
 const el = () => document.getElementById('replies') as HTMLDivElement;
 const replies = () => [...el().querySelectorAll<HTMLButtonElement>('.reply')];
 const texts = () => replies().map((node) => node.querySelector('.reply-text')!.textContent);
-const settle = () => new Promise((done) => setTimeout(done, 0));
-const texted = () => send.mock.calls.map(([message]) => message).filter((message) => message.type === 'sendText');
+const settle = () => vi.advanceTimersByTimeAsync(0);
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+/** What was pasted, and where Enter was pressed, in order. */
+const acts = () => send.mock.calls.flatMap(([m]) => (m.type === 'sendText' ? [m.text] : m.type === 'pressEnter' ? ['⏎'] : []));
 const press = (code: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) => {
   const event = new KeyboardEvent('keydown', { code, altKey: true, bubbles: true, cancelable: true, ...init });
   target.dispatchEvent(event);
@@ -30,14 +38,15 @@ const rightClick = (node: HTMLElement) => node.dispatchEvent(new MouseEvent('con
 
 async function start(prefs: object = {}): Promise<void> {
   fake.storage.local.prefs = prefs;
-  row = createReplyRow({ send, readBox: () => box, focusTerminal });
+  row = createReplyRow({ send, readBox: () => box, focusTerminal, showNotice });
   await settle();
   row.setConnected(true);
-  row.setBox('empty');
+  row.setBox(true);
 }
 const ready = () => row.render(workspace, 'idle', TURN_OVER);
 
 beforeEach(() => {
+  vi.useFakeTimers();
   fake = installChrome();
   vi.stubGlobal(
     'ResizeObserver',
@@ -48,8 +57,11 @@ beforeEach(() => {
   loadPanelHtml();
   send.mockClear();
   focusTerminal.mockClear();
-  box = 'empty';
+  showNotice.mockClear();
+  box = '';
+  echo = true;
 });
+afterEach(() => void vi.useRealTimers());
 
 describe('the reply row', () => {
   it('shows the pins, then what is usually said next, asked for once a turn', async () => {
@@ -88,43 +100,84 @@ describe('the reply row', () => {
 });
 
 describe('sending', () => {
-  it('sends on a click, once for a double click, and hands the keyboard to the terminal', async () => {
+  it('pastes, presses Enter once the box holds the reply, and hands the keyboard to the terminal', async () => {
     await start();
     ready();
-    replies()[0]!.click();
-    replies()[0]!.click();
-    expect(texted()).toEqual([{ type: 'sendText', id: workspace.id, text: 'yes', submit: true }]);
-    expect(focusTerminal).toHaveBeenCalled();
-  });
-
-  it('fills on an ⌥-click, and when something is typed already', async () => {
-    await start();
-    ready();
-    replies()[0]!.dispatchEvent(new MouseEvent('click', { altKey: true, bubbles: true }));
-    box = 'text';
     replies()[1]!.click();
-    expect(texted()).toEqual([
-      { type: 'sendText', id: workspace.id, text: 'yes' },
-      { type: 'sendText', id: workspace.id, text: 'keep going' },
-    ]);
+    expect(focusTerminal).toHaveBeenCalled();
+    await pass(299);
+    expect(acts()).toEqual(['keep going']);
+    await pass(1);
+    expect(acts()).toEqual(['keep going', '⏎']);
+    expect(send).toHaveBeenLastCalledWith({ type: 'pressEnter', id: workspace.id });
+    expect(showNotice).not.toHaveBeenCalled();
   });
 
-  it('goes by the last box seen while the terminal is scrolled back', async () => {
+  it('sends once for a double click, also when the first has reached the box by the second', async () => {
     await start();
     ready();
-    row.setBox('text');
-    box = null;
     replies()[0]!.click();
-    expect(texted()).toEqual([{ type: 'sendText', id: workspace.id, text: 'yes' }]);
+    replies()[0]!.click();
+    await pass(200);
+    replies()[0]!.click();
+    press('Digit2', { shiftKey: true });
+    await pass(1000);
+    expect(acts()).toEqual(['yes', '⏎']);
+    replies()[0]!.click();
+    await pass(1000);
+    expect(acts()).toEqual(['yes', '⏎', 'yes', '⏎']);
+  });
+
+  it('waits for a slow screen', async () => {
+    await start();
+    ready();
+    echo = false;
+    replies()[0]!.click();
+    await pass(900);
+    expect(acts()).toEqual(['yes']);
+    box = 'yes';
+    await pass(50);
+    expect(acts()).toEqual(['yes', '⏎']);
+  });
+
+  it.each([
+    ['a dialog opened', () => void (box = null)],
+    ['more was typed', () => void (box = 'yesbut')],
+    ['claude came to a prompt', () => row.render(workspace, 'needs_input', { type: 'permission_prompt', message: '' })],
+    ['another workspace was picked', () => row.render(makeWorkspace({ id: 'ws-0000000b' }), 'idle', TURN_OVER)],
+  ])('presses no Enter when %s after the paste, and says so', async (_what, change) => {
+    await start();
+    ready();
+    replies()[0]!.click();
+    change();
+    await pass(3000);
+    expect(acts()).toEqual(['yes']);
+    expect(showNotice).toHaveBeenCalledTimes(1);
+    expect(showNotice).toHaveBeenCalledWith(expect.stringContaining('“yes” was not sent'));
+  });
+
+  it('only fills on an ⌥-click, once for a double one, and when something is typed already', async () => {
+    await start();
+    ready();
+    const alt = () => replies()[0]!.dispatchEvent(new MouseEvent('click', { altKey: true, bubbles: true }));
+    alt();
+    alt();
+    await pass(3000);
+    replies()[1]!.click();
+    await pass(3000);
+    expect(acts()).toEqual(['yes', 'keep going']);
+    expect(showNotice).not.toHaveBeenCalled();
   });
 
   it('sends while claude works, and after an error', async () => {
     await start();
     row.render(workspace, 'working', undefined);
     replies()[0]!.click();
+    await pass(1000);
     row.render(workspace, 'needs_input', { type: 'api_error', message: '' });
-    expect(replies()[1]!.getAttribute('aria-disabled')).toBe('false');
-    expect(texted()).toHaveLength(1);
+    replies()[1]!.click();
+    await pass(1000);
+    expect(acts()).toEqual(['yes', '⏎', 'keep going', '⏎']);
   });
 
   it('sends nothing at a prompt, behind a dialog, with no claude, or offline', async () => {
@@ -139,16 +192,16 @@ describe('sending', () => {
     row.render(workspace, null, undefined);
     tryIt();
     ready();
-    row.setBox('absent');
+    row.setBox(false);
     tryIt();
-    row.setBox('empty');
+    row.setBox(true);
     row.setConnected(false);
     tryIt();
     row.setConnected(true);
     // A dialog that opened since the screen was last read.
-    box = 'absent';
+    box = null;
     replies()[0]!.click();
-    expect(texted()).toEqual([]);
+    expect(acts()).toEqual([]);
   });
 });
 
@@ -162,13 +215,12 @@ describe('the keys', () => {
     const seen = vi.fn();
     terminal.addEventListener('keydown', seen);
     expect(press('Digit1', { key: '¡' }, terminal).defaultPrevented).toBe(true);
+    await pass(1000);
     press('Digit2', { key: '€', shiftKey: true }, terminal);
+    await pass(1000);
     press('Digit2', { repeat: true }, terminal);
     expect(seen).not.toHaveBeenCalled();
-    expect(texted()).toEqual([
-      { type: 'sendText', id: workspace.id, text: 'yes', submit: true },
-      { type: 'sendText', id: workspace.id, text: 'keep going' },
-    ]);
+    expect(acts()).toEqual(['yes', '⏎', 'keep going']);
   });
 
   it('leaves the key alone in a text field, for an empty slot, and with ⌘ or Ctrl', async () => {
@@ -180,7 +232,46 @@ describe('the keys', () => {
     expect(press('Digit6').defaultPrevented).toBe(false);
     expect(press('Digit1', { metaKey: true }).defaultPrevented).toBe(false);
     expect(press('Digit1', { ctrlKey: true }).defaultPrevented).toBe(false);
-    expect(texted()).toEqual([]);
+    expect(acts()).toEqual([]);
+  });
+
+  it('leaves the characters a layout types with them, such as @', async () => {
+    await start();
+    ready();
+    expect(press('Digit2', { key: '@' }).defaultPrevented).toBe(false);
+    expect(acts()).toEqual([]);
+  });
+
+  it('keeps the key of a suggestion that has just gone from typing into the terminal', async () => {
+    await start();
+    ready();
+    row.setSuggestions({ type: 'replies', id: workspace.id, suggestions: ['post it'] });
+    row.render(workspace, 'working', undefined);
+    expect(press('Digit3', { key: '£' }).defaultPrevented).toBe(true);
+    await pass(1000);
+    expect(press('Digit3', { key: '£' }).defaultPrevented).toBe(false);
+    expect(acts()).toEqual([]);
+  });
+});
+
+describe('the drawing', () => {
+  it('keeps keyboard focus on a reply as claude starts to work', async () => {
+    await start();
+    ready();
+    replies()[1]!.focus();
+    row.render(workspace, 'working', undefined);
+    expect(document.activeElement).toBe(replies()[1]);
+  });
+
+  it('drops suggestions from the right when they do not fit, and their keys with them', async () => {
+    await start();
+    vi.spyOn(el(), 'clientWidth', 'get').mockReturnValue(300);
+    vi.spyOn(el(), 'scrollWidth', 'get').mockImplementation(() => replies().length * 100);
+    ready();
+    row.setSuggestions({ type: 'replies', id: workspace.id, suggestions: ['post it', 'try again'] });
+    expect(texts()).toEqual(['yes', 'keep going', 'post it']);
+    expect(press('Digit4').defaultPrevented).toBe(false);
+    expect(el().classList.contains('tight')).toBe(false);
   });
 });
 

@@ -93,7 +93,7 @@ const control = connectControl(
   },
 );
 const send = control.send.bind(control);
-const replyRow = createReplyRow({ send, readBox: () => readInputBox(term), focusTerminal: () => term.focus() });
+const replyRow = createReplyRow({ send, readBox: () => readInputBox(term), focusTerminal: () => term.focus(), showNotice: failed });
 followInputBox(term, replyRow.setBox);
 const here = () => ({ windowId: state.windowId, workspace: state.current() });
 // Links from the panel (terminal, PR chip, ticket) open in the workspace in view, in its tab group, rather than in a tab of their own.

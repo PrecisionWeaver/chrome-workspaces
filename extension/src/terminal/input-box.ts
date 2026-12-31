@@ -1,51 +1,52 @@
 import type { Terminal } from '@xterm/xterm';
+import { RESTORED_NOTE } from '../../../shared/sessions/screen';
 import { footRows } from './foot-height';
-
-/** Claude's input box as the screen shows it: `absent` behind a dialog or with no claude, `empty` (its dim hint is not text), or holding `text`. */
-export type InputBox = 'absent' | 'empty' | 'text';
 
 const RULE = /^─{8}/;
 /** Claude draws its screen in steps, so it is read once it has been still for this long. */
 const SETTLE_MS = 150;
 
-/** Null when the terminal is scrolled back, since what is on screen is then not the foot. */
-export function readInputBox(term: Pick<Terminal, 'rows' | 'buffer'>): InputBox | null {
+/**
+ * What is typed in claude's input box, without its spaces, since a long line wraps: empty when there is only claude's
+ * hint, which it draws dim. Null when there is no box: behind a dialog or a menu, in a shell, or on a screen left from
+ * before the helper restarted. Read from the foot of the terminal, wherever it is scrolled to.
+ */
+export function readInputBox(term: Pick<Terminal, 'rows' | 'buffer'>): string | null {
   const { active } = term.buffer;
-  if (active.viewportY !== active.baseY) return null;
-  const lines = Array.from({ length: term.rows }, (_, y) => active.getLine(active.viewportY + y));
+  const lines = Array.from({ length: term.rows }, (_, y) => active.getLine(active.baseY + y));
   const rows = lines.map((line) => line?.translateToString(true) ?? '');
   const under = footRows(rows);
-  if (under === null) return 'absent';
+  if (under === null) return null;
   const bottom = rows.length - 1 - under;
+  if (rows.slice(bottom).some((row) => row.startsWith(RESTORED_NOTE))) return null;
   let top = bottom - 1;
   while (top >= 0 && !RULE.test(rows[top])) top--;
-  // A draft taller than the screen has pushed the upper rule off it.
-  if (top < 0) return 'text';
-  const first = rows[top + 1];
-  // `!` is claude's shell mode: a reply sent there would run as a command.
-  if (first.startsWith('!')) return 'text';
-  if (!/^[❯>](\s|$)/.test(first)) return 'absent';
+  // With no upper rule, a draft taller than the screen has pushed it off; what can be seen of it is still a draft.
+  // `!` in place of the prompt is claude's shell mode, and is kept, so the box does not read as empty.
+  const prompt = top < 0 || /^[❯>](\s|$)/.test(rows[top + 1]);
+  if (!prompt && !rows[top + 1].startsWith('!')) return null;
+  let text = top < 0 ? '…' : '';
   for (let y = top + 1; y < bottom; y++) {
     const line = lines[y];
-    for (let x = y === top + 1 ? 1 : 0; line && x < line.length; x++) {
+    for (let x = prompt && top >= 0 && y === top + 1 ? 1 : 0; line && x < line.length; x++) {
       const cell = line.getCell(x);
-      if (cell?.getChars().trim() && !cell.isDim()) return 'text';
+      if (cell && !cell.isDim()) text += cell.getChars().trim();
     }
   }
-  return 'empty';
+  return text;
 }
 
-/** Calls `onChange` with the state of claude's input box whenever it changes; scrolled back, the last one stands. */
-export function followInputBox(term: Terminal, onChange: (box: InputBox) => void): void {
-  let last: InputBox | undefined;
+/** Says whether claude's input box is on screen, whenever that changes. */
+export function followInputBox(term: Terminal, onChange: (present: boolean) => void): void {
+  let last: boolean | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   term.onRender(() => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const box = readInputBox(term);
-      if (box === null || box === last) return;
-      last = box;
-      onChange(box);
+      const present = readInputBox(term) !== null;
+      if (present === last) return;
+      last = present;
+      onChange(present);
     }, SETTLE_MS);
   });
 }

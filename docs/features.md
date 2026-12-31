@@ -283,9 +283,9 @@ The ⚙ in the list header opens an admin view of ten cards, plus **Getting star
 
 A row under the terminal sends what you often type to Claude. Your pinned replies come first ("yes" and "keep going" to start with), then up to three suggestions, dashed: what you usually say next, such as "post it" after "draft an approval comment". There are six places in all, and pins take them first.
 
-Click a reply, or press `⌥1` to `⌥6`, to send it. `⌥`-click it, or press `⌥⇧1` to `⌥⇧6`, to put it in Claude's input box and add to it before sending. If you have already typed something, a click fills it in rather than sending. **+** adds a reply; right-click a pinned one to edit, move or remove it, or a suggestion to pin it. Pins are the same in every workspace.
+Click a reply, or press `⌥1` to `⌥6`, to send it. `⌥`-click it, or press `⌥⇧1` to `⌥⇧6`, to put it in Claude's input box and add to it before sending. If you have already typed something, a click fills it in rather than sending. A key that types an ordinary character on your keyboard layout, such as `#` with `⌥3` on a British one, still types it. **+** adds a reply; right-click a pinned one to edit, move or remove it, or a suggestion to pin it. Pins are the same in every workspace.
 
-While Claude works, the pins stay usable and Claude queues what you send. At a permission prompt, a question or any other dialog the row is off, so a "yes" never picks an option for you.
+While Claude works, the pins stay usable and Claude queues what you send. At a permission prompt, a question or any other dialog the row is off. If one opens just as you click, the panel sees that the reply is not in the input box, does not press Enter, and says it was not sent.
 
 Suggestions are learned on your Mac from Claude Code's own prompt history, across all your projects: a reply is suggested once it has followed the last thing you said at least five times, and at least 15% of the time. `/clear`, `/compact` and `exit` are never suggested, nor are commands that open a menu, but you can pin them. The row is in the side panel's own terminal, not in side-by-side panes, the grid or a pop-out. **Quick replies** in Settings' Preferences turns it off.
 

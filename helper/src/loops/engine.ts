@@ -24,7 +24,7 @@ import {
 } from '../../../shared/workspaces/loops';
 import type { CheckResult } from './check-command';
 import type { PromptValues } from '../../../shared/workspaces/prompts';
-import { asPaste, submitPaste } from '../pty/paste';
+import { asPaste } from '../pty/paste';
 import { loadJson, trySaveJson } from '../store/json-file';
 
 /** What the control hub and the HTTP API ask of the loops. */
@@ -90,6 +90,8 @@ export interface LoopEngineOptions {
 
 // claude can go idle for a moment between a background subagent finishing and its report starting the next turn.
 const SETTLE_MS = 2000;
+// Enter in the same write as a paste is read as part of the pasted text.
+const SUBMIT_DELAY_MS = 300;
 
 /**
  * Runs loops: when a workspace's claude finishes a turn, hands the next step of its run to the terminal. A step is
@@ -103,12 +105,12 @@ export class LoopEngine implements LoopService {
   /** Runs that had a step with claude when the helper last stopped, which ended their terminals; each is dropped once it moves on. */
   private readonly restarted = new Set<string>();
   private readonly settleMs: number;
-  private readonly submitDelayMs: number | undefined;
+  private readonly submitDelayMs: number;
   private readonly now: () => number;
 
   constructor(private readonly options: LoopEngineOptions) {
     this.settleMs = options.settleMs ?? SETTLE_MS;
-    this.submitDelayMs = options.submitDelayMs;
+    this.submitDelayMs = options.submitDelayMs ?? SUBMIT_DELAY_MS;
     this.now = options.now ?? Date.now;
     for (const [id, run] of Object.entries(this.load())) {
       this.active.set(id, run);
@@ -413,8 +415,8 @@ export class LoopEngine implements LoopService {
 
   /** Pastes text, and presses Enter after it when it is to be sent. */
   private type(terminal: { write(data: string): void }, text: string, enter: boolean): void {
-    if (enter) submitPaste(terminal, text, { delayMs: this.submitDelayMs });
-    else terminal.write(asPaste(text));
+    terminal.write(asPaste(text));
+    if (enter) setTimeout(() => terminal.write('\r'), this.submitDelayMs).unref();
   }
 
   private lookIn(id: string, ms: number): void {

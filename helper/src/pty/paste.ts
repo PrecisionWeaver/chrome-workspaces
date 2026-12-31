@@ -24,24 +24,3 @@ export function sanitizePaste(text: string): string {
 export function asPaste(text: string): string {
   return `${BRACKET_START}${sanitizePaste(text)}${BRACKET_END}`;
 }
-
-/** Enter in the same write as a paste is read as part of the pasted text. */
-const SUBMIT_DELAY_MS = 300;
-
-export interface SubmitOptions {
-  delayMs?: number;
-  /** Asked just before Enter is pressed; false leaves the text unsent. */
-  still?: () => boolean;
-}
-
-/** Pastes text, then presses Enter after it. */
-export function submitPaste(
-  terminal: { write(data: string): void },
-  text: string,
-  { delayMs = SUBMIT_DELAY_MS, still = () => true }: SubmitOptions = {},
-): void {
-  terminal.write(asPaste(text));
-  setTimeout(() => {
-    if (still()) terminal.write('\r');
-  }, delayMs).unref();
-}

@@ -96,8 +96,6 @@ describe('isControlToHelper', () => {
 
   it('bounds text sent to a session and the order list', () => {
     ok({ type: 'sendText', id: 'ws1', text: 'ls' });
-    ok({ type: 'sendText', id: 'ws1', text: 'ls', submit: true });
-    bad({ type: 'sendText', id: 'ws1', text: 'ls', submit: 'yes' });
     bad({ type: 'sendText', id: 'ws1', text: '' });
     bad({ type: 'sendText', id: 'ws1', text: 'x'.repeat(100_001) });
     ok({ type: 'order', ids: ['a', 'b'] });
@@ -289,6 +287,7 @@ const CONTROL_SAMPLES: { [T in ControlToHelper['type']]: Extract<ControlToHelper
   forgetSeen: { type: 'forgetSeen', key: 'teams-watch' },
   writeWatcherSettings: { type: 'writeWatcherSettings', cwd: '~/watchers/teams', key: 'teams-watch', loops: ['Deploy check'], prLoops: ['PR review'] },
   listCommands: { type: 'listCommands', id: WS },
+  pressEnter: { type: 'pressEnter', id: WS },
   listReplies: { type: 'listReplies', id: WS },
   join: { type: 'join', id: WS, windowId: 7 },
   listCommandsIn: { type: 'listCommandsIn', cwd: '~/code/app' },
