@@ -794,9 +794,8 @@ body.collapsed:not(.peek) #new .label {
 
 /*
  * CPU, memory and the plan's limits, from whichever was clicked to the front, named and set apart by a line at the foot of the list, whatever order its sections
- * are in and below the rail's buttons. As tall as the terminal's own foot (the lines under claude's input box, measured by
- * foot-height.ts) whatever the list's width. Spread over its width, each figure growing with it a little from the width of
- * the rail, which shows the first alone.
+ * are in and below the rail's buttons. As tall as the quick replies beside it, so the two read as one bar, whatever the
+ * list's width. Spread over that width; the rail shows the first alone.
  */
 #list-usage {
   /* One figure's width, which everything in it is sized from. */
@@ -807,8 +806,7 @@ body.collapsed:not(.peek) #new .label {
   justify-content: space-between;
   align-items: center;
   box-sizing: border-box;
-  /* Three lines under the input box until it has been measured; never too short for the rings. */
-  height: max(48px, var(--foot-h, 57px));
+  height: var(--foot-bar-h);
   padding: 0;
   border-top: 1px solid var(--border);
   color: var(--muted);
@@ -822,8 +820,6 @@ body.collapsed:not(.peek) #new .label {
 /* Room at the sides of the open list. Not of the rail, wide or narrow, whose one figure is centred in it and stays put. */
 @container list (min-width: 180px) {
   body:not(.collapsed) #list-usage {
-    /* A share of the open list's width: no smaller than the rail's, and no bigger than fits the foot's height. */
-    --figure: clamp(48px, 30px + 9cqi, 60px);
     padding-inline: 8px;
   }
 }

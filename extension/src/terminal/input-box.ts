@@ -1,10 +1,23 @@
 import type { Terminal } from '@xterm/xterm';
 import { RESTORED_NOTE } from '../../../shared/sessions/screen';
-import { footRows } from './foot-height';
 
 const RULE = /^─{8}/;
 /** Claude draws its screen in steps, so it is read once it has been still for this long. */
 const SETTLE_MS = 150;
+/** The most rows under claude's input box that are taken for its foot: a status line of a few lines and the mode under it. */
+const MAX_FOOT_ROWS = 6;
+
+/**
+ * How many rows sit under the rule that closes claude's input box, in the rows on screen from top to bottom. Null when
+ * there is none near the bottom: a dialog or a menu is open, or something other than claude is running.
+ */
+export function footRows(rows: readonly string[]): number | null {
+  for (let under = 1; under <= MAX_FOOT_ROWS; under++) {
+    const row = rows[rows.length - 1 - under];
+    if (row !== undefined && /^─{8}/.test(row)) return under;
+  }
+  return null;
+}
 
 /**
  * What is typed in claude's input box, without its spaces, since a long line wraps: empty when there is only claude's

@@ -6,7 +6,7 @@
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  height: var(--bar-h);
+  height: var(--foot-bar-h);
   padding: 0 var(--page-pad);
   overflow: hidden;
   background: var(--list-bg);

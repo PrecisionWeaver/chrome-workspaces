@@ -2,7 +2,7 @@ import headless from '@xterm/headless';
 import type { Terminal } from '@xterm/xterm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RESTORED_NOTE } from '../../../shared/sessions/screen';
-import { followInputBox, readInputBox } from './input-box';
+import { followInputBox, footRows, readInputBox } from './input-box';
 
 const RULE = '─'.repeat(40);
 const HINT = '❯ \x1b[2mTry "write a test"\x1b[0m';
@@ -15,6 +15,21 @@ async function screen(...rows: string[]): Promise<Terminal> {
   return term as unknown as Terminal;
 }
 const boxed = (...inside: string[]) => screen(...Array<string>(8 - inside.length - 3).fill('output'), RULE, ...inside, RULE, FOOT);
+
+const CLAUDE = ['some output', RULE, '> ', RULE, '  app | main', '  42% used', '  auto mode on'];
+
+describe('footRows', () => {
+  it('counts the rows under the input box, not under the rule over it', () => {
+    expect(footRows(CLAUDE)).toBe(3);
+    expect(footRows([RULE, '> ', RULE, '  ? for shortcuts'])).toBe(1);
+  });
+
+  it('finds none when the box is far from the bottom, or is not there', () => {
+    expect(footRows([RULE, ...Array<string>(12).fill('')])).toBeNull();
+    expect(footRows(['$ ls', '└──────────┘', '$'])).toBeNull();
+    expect(footRows([])).toBeNull();
+  });
+});
 
 describe('readInputBox', () => {
   it('takes claude’s dim hint, or nothing at all, as empty', async () => {
