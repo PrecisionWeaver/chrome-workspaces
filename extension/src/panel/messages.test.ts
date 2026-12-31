@@ -40,6 +40,7 @@ const views = {
   workspaceList: { render: vi.fn(), showSessions: vi.fn() },
   loopsView: { setEdit: vi.fn(), setResult: vi.fn(), setRuns: vi.fn(), setCommands: vi.fn() },
   conversations: { receive: vi.fn() },
+  replyRow: { setSuggestions: vi.fn() },
 };
 const session = { attachedId: () => attachedId, detach: vi.fn() };
 const tiling = { workspacesChanged: vi.fn(), reattach: vi.fn() };
@@ -76,6 +77,7 @@ beforeEach(() => {
 describe('routing', () => {
   it.each<[ControlToClient, () => ReturnType<typeof vi.fn>, unknown[]]>([
     [{ type: 'prompts', prompts: [], error: null }, () => views.creator.setPrompts, [[], null]],
+    [{ type: 'replies', id: 'a', suggestions: ['post it'] }, () => views.replyRow.setSuggestions, [{ type: 'replies', id: 'a', suggestions: ['post it'] }]],
     [{ type: 'loopsEdit', edit: null, error: 'bad' }, () => views.loopsView.setEdit, [{ type: 'loopsEdit', edit: null, error: 'bad' }]],
     [{ type: 'loopsResult', ok: true, message: 'Saved.' }, () => views.loopsView.setResult, [{ type: 'loopsResult', ok: true, message: 'Saved.' }]],
     [{ type: 'templates', templates: [], error: 'bad' }, () => views.creator.setTemplates, [[], 'bad']],

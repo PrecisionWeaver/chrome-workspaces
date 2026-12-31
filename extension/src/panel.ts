@@ -25,11 +25,13 @@ import { createPaletteItems, ticketLoopItems } from './panel/palette-items';
 import { createPicker } from './panel/picker';
 import { createPanelState } from './panel/state';
 import { openPopout } from './popout/popout-window';
+import { createReplyRow } from './replies/reply-row';
 import { createSettingsView } from './settings/settings-view';
 import { createFileTree } from './source-control/file-tree-view';
 import { createGitView } from './source-control/git-view';
 import { createLauncher } from './source-control/launcher';
 import { followFootHeight } from './terminal/foot-height';
+import { followInputBox, readInputBox } from './terminal/input-box';
 import { createTerminalSearch } from './terminal/terminal-search';
 import { createSessionTerminal, shiftEnterNewline } from './terminal/terminal-session';
 import { terminalTheme } from './terminal/terminal-theme';
@@ -76,6 +78,7 @@ const control = connectControl(
   (message) => handleMessage(message),
   (connected) => {
     loopsView.setConnected(connected);
+    replyRow.setConnected(connected);
     if (!connected) return notices.showOffline();
     notices.clear();
     // The system snapshot fills the usage in the list header and the gear's warning; asked for here, on every connect,
@@ -90,6 +93,8 @@ const control = connectControl(
   },
 );
 const send = control.send.bind(control);
+const replyRow = createReplyRow({ send, readBox: () => readInputBox(term), focusTerminal: () => term.focus() });
+followInputBox(term, replyRow.setBox);
 const here = () => ({ windowId: state.windowId, workspace: state.current() });
 // Links from the panel (terminal, PR chip, ticket) open in the workspace in view, in its tab group, rather than in a tab of their own.
 setLinkOpener((url) => void openInWorkspace(here().workspace, here().windowId, url));
@@ -259,6 +264,8 @@ function render(): void {
   tilesEl.hidden = overlay || !tiled;
   // The strip belongs to the one terminal: it shows the run of the workspace that terminal is on.
   loopStrip.render(terminalEl.hidden ? undefined : workspace);
+  const replying = terminalEl.hidden ? undefined : workspace;
+  replyRow.render(replying, replying && state.statuses[replying.id], replying && state.waiting[replying.id]);
   if (closed && !terminalEl.hidden) term.focus();
   if (closed && !tilesEl.hidden) tiling.focusTerminal();
   // Panes attach to their own sessions, so the panel's single terminal lets go of its: two views of one session would fight over its size.
@@ -359,7 +366,7 @@ const conversations = createConversationSearch({
 
 handleMessage = createMessageHandler({
   state,
-  views: { creator, git, files, settings, activity, workspaceList, loopsView, conversations },
+  views: { creator, git, files, settings, activity, workspaceList, loopsView, conversations, replyRow },
   session,
   tiling,
   showNotice: failed,
