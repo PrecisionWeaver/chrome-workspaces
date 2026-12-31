@@ -820,6 +820,8 @@ body.collapsed:not(.peek) #new .label {
 /* Room at the sides of the open list. Not of the rail, wide or narrow, whose one figure is centred in it and stays put. */
 @container list (min-width: 180px) {
   body:not(.collapsed) #list-usage {
+    /* Bigger than in the rail: as big as the list's width allows, up to what fits the bar's height. */
+    --figure: clamp(48px, 38px + 9cqi, 60px);
     padding-inline: 8px;
   }
 }
