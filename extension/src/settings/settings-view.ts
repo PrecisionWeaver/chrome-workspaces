@@ -1,5 +1,6 @@
 import type { ControlToClient, ControlToHelper } from '../../../shared/protocol/protocol';
 import type { SystemSnapshot } from '../../../shared/protocol/system';
+import type { Workspace } from '../../../shared/protocol/workspace';
 import { $, createArming, el, isShortcut, wireBack } from '../ui/dom';
 import { keepFocus } from '../ui/focus';
 import { carry } from '../ui/motion';
@@ -15,6 +16,7 @@ import { helperCard, type HelperState, newHelperState, updateAnswered } from './
 import { newSessionsState, type SessionsState, workspacesCard } from './settings-sessions';
 import { planCard, usageCard } from './settings-usage';
 import { warningKey } from '../../../shared/usage/guardrails';
+import { inListOrder } from '../../../shared/workspaces/list-filter';
 import { remaining } from '../../../shared/workspaces/onboarding';
 import { loadPrefs, normalizePrefs, onPrefsChange, savePrefs, type Prefs } from '../app/prefs';
 import { toast } from '../ui/toast';
@@ -30,6 +32,8 @@ export interface SettingsView {
   show(): void;
   close(): void;
   setSystem(message: Extract<ControlToClient, { type: 'system' }>): void;
+  /** The panel's workspaces, whose order the Workspaces card follows. */
+  setWorkspaces(list: readonly Workspace[]): void;
   /** How many warnings the last snapshot had that are not dismissed, for a marker on the settings button. */
   readonly warningCount: number;
   /** How many setup steps are still open, 0 once everything is done or the checklist is dismissed. */
@@ -59,6 +63,7 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
   /** The group of cards picked under the search; null is all of them. */
   let filter: SettingsFilter | null = null;
   let snapshot: SystemSnapshot | null = null;
+  let workspaces: readonly Workspace[] = [];
   let error: string | null = null;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
   let prefs: Prefs = normalizePrefs(undefined);
@@ -131,7 +136,7 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
       ),
       planCard(snapshot),
       usageCard(snapshot, prefs.usageRange, setUsageRange),
-      workspacesCard(ctx, sessions, snapshot),
+      workspacesCard(ctx, sessions, { ...snapshot, sessions: inListOrder(snapshot.sessions, workspaces) }),
       preferencesCard(prefsHandle),
       notificationsCard(ctx, prefsHandle, snapshot.sounds),
       // An older helper keeps no sounds of the user's own.
@@ -286,6 +291,18 @@ export function createSettingsView({ send, onToggle }: SettingsViewOptions): Set
     },
     show,
     close,
+    setWorkspaces(list) {
+      const order = () =>
+        snapshot
+          ? inListOrder(snapshot.sessions, workspaces)
+              .map((session) => session.id)
+              .join()
+          : '';
+      const before = order();
+      workspaces = list;
+      // The panel renders on every state message; only a new order is worth a redraw here.
+      if (isOpen && order() !== before) render();
+    },
     setUpdates(message) {
       helper.updates = { status: message.status, error: message.error, checking: false, applied: null };
       if (isOpen) render();

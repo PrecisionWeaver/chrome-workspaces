@@ -8,7 +8,16 @@ import { normalizePrefs, savePrefs } from '../app/prefs';
 import { FILTERS } from './settings-search';
 import { createSettingsView, type SettingsView } from './settings-view';
 import { installChrome } from '../../testing/chrome-mock';
-import { isolateDocumentListeners, loadPanelHtml, makeSession, makeSnapshot, makeUsageDay, makeUsageHours, lastToast } from '../../testing/fixtures';
+import {
+  isolateDocumentListeners,
+  loadPanelHtml,
+  makeSession,
+  makeSnapshot,
+  makeWorkspace,
+  makeUsageDay,
+  makeUsageHours,
+  lastToast,
+} from '../../testing/fixtures';
 
 isolateDocumentListeners();
 
@@ -879,8 +888,20 @@ describe('the cards', () => {
     const running = makeSession({ id: 'ws-a', name: 'acme/app', pid: 10 });
     const stopped = makeSession({ id: 'ws-b', name: 'acme/api', pid: null, processes: [] });
 
-    it('lists running sessions first, with the count in the title', async () => {
-      await open(makeSnapshot({ sessions: [stopped, running] }));
+    it('follows the order of the workspace list, at once when that changes', async () => {
+      const [app, api] = [makeWorkspace({ id: 'ws-a' }), makeWorkspace({ id: 'ws-b' })];
+      view.setWorkspaces([api, app]);
+      await open(makeSnapshot({ sessions: [running, stopped] }));
+      expect(text('.session-name', card('Workspaces'))).toEqual(['acme/api', 'acme/app']);
+      const drawn = card('Workspaces');
+      view.setWorkspaces([{ ...api }, { ...app }]);
+      expect(card('Workspaces')).toBe(drawn);
+      view.setWorkspaces([app, api]);
+      expect(text('.session-name', card('Workspaces'))).toEqual(['acme/app', 'acme/api']);
+    });
+
+    it('lists every session, with the count of running ones in the title', async () => {
+      await open(makeSnapshot({ sessions: [running, stopped] }));
       expect(card('Workspaces').querySelector('h3')!.textContent).toBe('Workspaces · 1 running');
       expect(text('.session-name', card('Workspaces'))).toEqual(['acme/app', 'acme/api']);
       expect(text('.session-detail', card('Workspaces'))).toEqual(['2.0 MB · 0.1%', 'not running']);

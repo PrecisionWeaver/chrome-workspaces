@@ -71,7 +71,7 @@ describe('workspacesCard', () => {
     expect(workspacesCard(ctx, state, makeSnapshot({ sessions: [makeSession()] })).querySelector('h3')!.textContent).toBe('Workspaces · 1 running');
   });
 
-  it('puts running sessions first, keeping each group in its order', () => {
+  it('lists the sessions in the order given, running or not', () => {
     const { ctx } = fakeContext();
     const sessions = [
       makeSession({ id: 'ws-a', name: 'acme/old', pid: null, processes: [] }),
@@ -79,7 +79,7 @@ describe('workspacesCard', () => {
       makeSession({ id: 'ws-c', name: 'acme/older', pid: null, processes: [] }),
       makeSession({ id: 'ws-d', name: 'acme/api' }),
     ];
-    expect(text('.session-name', workspacesCard(ctx, state, makeSnapshot({ sessions })))).toEqual(['acme/app', 'acme/api', 'acme/old', 'acme/older']);
+    expect(text('.session-name', workspacesCard(ctx, state, makeSnapshot({ sessions })))).toEqual(['acme/old', 'acme/app', 'acme/older', 'acme/api']);
   });
 
   it('says when there are no workspaces, and still totals the helper', () => {

@@ -67,3 +67,10 @@ export function filterList(
     return [row(ws, false), ...under.map((kid) => row(kid, true))];
   });
 }
+
+/** `items` in the order the list shows their workspaces, nested ones under their parent; any the list does not have go last, as they were. */
+export function inListOrder<T extends { id: string }>(items: readonly T[], workspaces: readonly Workspace[]): T[] {
+  const place = new Map(filterList(workspaces, {}, '').map(({ ws }, index) => [ws.id, index]));
+  const at = (item: T) => place.get(item.id) ?? place.size;
+  return [...items].sort((a, b) => at(a) - at(b));
+}
