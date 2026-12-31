@@ -41,6 +41,15 @@ describe('ReplyHistory', () => {
     expect(history.after('unknown', said)).toEqual([]);
   });
 
+  it('gives the newest prompt with its time, and a way of putting things', () => {
+    writeFileSync(file, Array.from({ length: 5 }, () => line('now', 'I merged it')).join(''));
+    const history = new ReplyHistory(file, log);
+    expect(history.newest('now')).toEqual({ key: 'i merged it', at: 1 });
+    expect(history.newest('unknown')).toBeNull();
+    expect(history.wording(/merged/)).toBe('I merged it');
+    expect(history.wording(/conflict/)).toBeNull();
+  });
+
   it('leaves a line that is still being written for the next look', () => {
     const last = line('now', 'draft it');
     writeFileSync(file, routine(5) + last.slice(0, 20));

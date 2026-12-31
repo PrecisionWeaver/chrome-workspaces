@@ -45,7 +45,16 @@ async function start(prefs: object = {}): Promise<void> {
 }
 const ready = () => row.render(workspace, 'idle', TURN_OVER);
 
+/** The row lives as long as its page and never lets go of the window, so one test's row would answer another's focus. */
+let onWindow: [string, EventListenerOrEventListenerObject][];
+
 beforeEach(() => {
+  onWindow = [];
+  const add = window.addEventListener.bind(window);
+  vi.spyOn(window, 'addEventListener').mockImplementation((type: string, listener: EventListenerOrEventListenerObject, options?: unknown) => {
+    onWindow.push([type, listener]);
+    add(type, listener, options as AddEventListenerOptions);
+  });
   vi.useFakeTimers();
   fake = installChrome();
   vi.stubGlobal(
@@ -61,7 +70,11 @@ beforeEach(() => {
   box = '';
   echo = true;
 });
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  for (const [type, listener] of onWindow) window.removeEventListener(type, listener);
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe('the reply row', () => {
   it('shows the pins, then what is usually said next, asked for once a turn', async () => {
@@ -69,13 +82,14 @@ describe('the reply row', () => {
     ready();
     ready();
     expect(send.mock.calls).toEqual([[{ type: 'listReplies', id: workspace.id }]]);
-    row.setSuggestions({ type: 'replies', id: workspace.id, suggestions: ['post it', 'Yes'] });
+    row.setSuggestions({ type: 'replies', id: workspace.id, mode: 'ready', suggestions: ['post it', 'Yes'] });
     expect(texts()).toEqual(['yes', 'keep going', 'post it']);
     row.render(workspace, 'working', undefined);
     expect(texts()).toEqual(['yes', 'keep going']);
     expect(el().classList.contains('working')).toBe(true);
     ready();
-    expect(send).toHaveBeenCalledTimes(2);
+    // Once for each: waiting, at work, waiting again.
+    expect(send).toHaveBeenCalledTimes(3);
   });
 
   it('is hidden with no terminal showing, and when it is turned off', async () => {
@@ -92,10 +106,92 @@ describe('the reply row', () => {
   it('ignores suggestions for another workspace, or that come once claude is working', async () => {
     await start();
     ready();
-    row.setSuggestions({ type: 'replies', id: 'ws-0000000b', suggestions: ['post it'] });
+    row.setSuggestions({ type: 'replies', id: 'ws-0000000b', mode: 'ready', suggestions: ['post it'] });
     row.render(workspace, 'working', undefined);
-    row.setSuggestions({ type: 'replies', id: workspace.id, suggestions: ['post it'] });
+    row.setSuggestions({ type: 'replies', id: workspace.id, mode: 'ready', suggestions: ['post it'] });
     expect(texts()).toEqual(['yes', 'keep going']);
+  });
+});
+
+describe('suggestions as things change', () => {
+  const offer = (mode: 'ready' | 'working', ...suggestions: string[]) => row.setSuggestions({ type: 'replies', id: workspace.id, mode, suggestions });
+  const asks = () => send.mock.calls.flatMap(([m]) => (m.type === 'listReplies' ? [m.again === true] : []));
+
+  it('asks again each minute, and on coming back to the panel, but not while it is hidden', async () => {
+    await start();
+    ready();
+    expect(asks()).toEqual([false]);
+    await pass(5000);
+    window.dispatchEvent(new Event('focus'));
+    expect(asks()).toEqual([false]);
+    await pass(10_000);
+    window.dispatchEvent(new Event('focus'));
+    expect(asks()).toEqual([false, true]);
+    await pass(70_000);
+    expect(asks()).toEqual([false, true, true]);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await pass(200_000);
+    expect(asks()).toHaveLength(3);
+  });
+
+  it('does not ask for a row that is off', async () => {
+    await start({ quickReplies: false });
+    ready();
+    await pass(200_000);
+    expect(asks()).toEqual([]);
+  });
+
+  it('offers to ask after a claude at work, and drops it as the turn ends', async () => {
+    await start();
+    row.render(workspace, 'working', undefined);
+    offer('working', 'hows it going');
+    expect(texts()).toEqual(['yes', 'keep going', 'hows it going']);
+    ready();
+    expect(texts()).toEqual(['yes', 'keep going']);
+    // Worked out while it was still at work.
+    offer('working', 'hows it going');
+    expect(texts()).toEqual(['yes', 'keep going']);
+  });
+
+  it('changes nothing under the pointer until it leaves the row', async () => {
+    await start();
+    ready();
+    el().dispatchEvent(new MouseEvent('mouseenter'));
+    offer('ready', 'mark it ready');
+    expect(texts()).toEqual(['yes', 'keep going', 'mark it ready']);
+    offer('ready', 'merged');
+    expect(texts()).toEqual(['yes', 'keep going', 'mark it ready']);
+    el().dispatchEvent(new MouseEvent('mouseleave'));
+    expect(texts()).toEqual(['yes', 'keep going', 'merged']);
+  });
+
+  it('takes no click or key for a moment after one gave way to another, the pins excepted', async () => {
+    await start();
+    ready();
+    offer('ready', 'mark it ready');
+    offer('ready', 'merged');
+    press('Digit3');
+    replies()[2]!.click();
+    expect(acts()).toEqual([]);
+    press('Digit1');
+    await pass(1000);
+    press('Digit3');
+    await pass(1000);
+    expect(acts()).toEqual(['yes', '⏎', 'merged', '⏎']);
+  });
+
+  it('does so too when the one before went as the turn ended', async () => {
+    await start();
+    row.render(workspace, 'working', undefined);
+    offer('working', 'hows it going');
+    ready();
+    await pass(600);
+    offer('ready', 'post it');
+    replies()[2]!.click();
+    expect(acts()).toEqual([]);
+    await pass(500);
+    replies()[2]!.click();
+    expect(acts()).toEqual(['post it']);
   });
 });
 
@@ -245,7 +341,7 @@ describe('the keys', () => {
   it('keeps the key of a suggestion that has just gone from typing into the terminal', async () => {
     await start();
     ready();
-    row.setSuggestions({ type: 'replies', id: workspace.id, suggestions: ['post it'] });
+    row.setSuggestions({ type: 'replies', id: workspace.id, mode: 'ready', suggestions: ['post it'] });
     row.render(workspace, 'working', undefined);
     expect(press('Digit3', { key: '£' }).defaultPrevented).toBe(true);
     await pass(1000);
@@ -270,7 +366,7 @@ describe('the drawing', () => {
     ready();
     expect(el().querySelector('.reply-add')!.textContent).toBe('+Add a reply');
     expect(el().classList.contains('short')).toBe(false);
-    row.setSuggestions({ type: 'replies', id: workspace.id, suggestions: ['post it'] });
+    row.setSuggestions({ type: 'replies', id: workspace.id, mode: 'ready', suggestions: ['post it'] });
     expect(el().classList.contains('short')).toBe(true);
     expect(texts()).toEqual(['yes', 'keep going', 'post it']);
   });
@@ -280,7 +376,7 @@ describe('the drawing', () => {
     vi.spyOn(el(), 'clientWidth', 'get').mockReturnValue(300);
     vi.spyOn(el(), 'scrollWidth', 'get').mockImplementation(() => replies().length * 100);
     ready();
-    row.setSuggestions({ type: 'replies', id: workspace.id, suggestions: ['post it', 'try again'] });
+    row.setSuggestions({ type: 'replies', id: workspace.id, mode: 'ready', suggestions: ['post it', 'try again'] });
     expect(texts()).toEqual(['yes', 'keep going', 'post it']);
     expect(press('Digit4').defaultPrevented).toBe(false);
     expect(el().classList.contains('tight')).toBe(false);
@@ -340,7 +436,7 @@ describe('the pins', () => {
   it('pins a suggestion', async () => {
     await start();
     ready();
-    row.setSuggestions({ type: 'replies', id: workspace.id, suggestions: ['post it'] });
+    row.setSuggestions({ type: 'replies', id: workspace.id, mode: 'ready', suggestions: ['post it'] });
     rightClick(replies()[2]!);
     choose('Pin');
     await settle();
@@ -351,7 +447,7 @@ describe('the pins', () => {
   it('offers no more once the row is full', async () => {
     await start({ pins: ['a', 'b', 'c', 'd', 'e', 'f'] });
     ready();
-    row.setSuggestions({ type: 'replies', id: workspace.id, suggestions: ['post it'] });
+    row.setSuggestions({ type: 'replies', id: workspace.id, mode: 'ready', suggestions: ['post it'] });
     expect(texts()).toHaveLength(6);
     expect((el().querySelector('.reply-add') as HTMLButtonElement).disabled).toBe(true);
   });

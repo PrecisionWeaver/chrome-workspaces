@@ -12,7 +12,7 @@ import type { AdminService } from '../admin/admin';
 import type { PlayableSound } from '../../../shared/workspaces/notification-sounds';
 import type { Template } from '../../../shared/workspaces/templates';
 import { asPaste, MAX_PASTE_LENGTH } from '../pty/paste';
-import { isOffered, repliesMode } from '../../../shared/workspaces/quick-replies';
+import { repliesMode } from '../../../shared/workspaces/quick-replies';
 import { handoffPrompt } from '../claude/handoff';
 import type { GitService } from '../git/git';
 import type { LoopService } from '../loops/engine';
@@ -25,15 +25,13 @@ import { handleGit, isGitRequest } from './git-handlers';
 import { handlePr, isPrRequest } from './pr-handlers';
 import { handleLoopEdit, isLoopEditRequest, type LoopsEditor } from './loop-handlers';
 import { handleWorkspace, isWorkspaceRequest, restoreWorkspace } from './workspace-handlers';
+import { ReplySuggester } from './reply-suggester';
 import { handleSearch, isSearchRequest } from './search-handlers';
 
 export interface ReviewSource {
   state(): ReviewsState;
   refresh(): Promise<void>;
 }
-
-/** Claude reports the end of a turn a moment (some 130 ms) before its answer is in the transcript, which the suggestions are read from. */
-const REPLIES_DELAY_MS = 500;
 
 export interface ControlHubOptions {
   store: WorkspaceStore;
@@ -49,7 +47,11 @@ export interface ControlHubOptions {
   slashCommands: (cwd: string) => SlashCommand[];
   /** What is likely said next in a workspace's claude session, likeliest first. */
   usualReplies: (sessionId: string, id: string) => string[];
-  /** How long to wait before answering `listReplies`. */
+  /** The newest prompt of a claude session, by `replyKey`, and when it was sent (epoch ms). */
+  newestPrompt: (sessionId: string) => { key: string; at: number } | null;
+  /** The person's own way of saying what a pattern takes; null when they have none. */
+  replyWording: (said: RegExp) => string | null;
+  /** How long to wait for a turn's answer to be written before working out what is said next. */
   repliesDelayMs?: number;
   /** The team's templates; throws when their file cannot be read. */
   templates: () => Template[];
@@ -113,7 +115,10 @@ export class ControlHub implements HubContext {
   /** What each following client was last sent, so an unrelated session's change does not send it the same turns again. */
   private readonly sentActivity = new Map<WebSocket, string>();
 
+  private readonly replies: ReplySuggester;
+
   constructor(readonly options: ControlHubOptions) {
+    this.replies = new ReplySuggester(options);
     options.store.onChange(() => this.broadcastState());
     options.history.onChange(() => this.send(this.historyMessage()));
   }
@@ -171,19 +176,6 @@ export class ControlHub implements HubContext {
       (value) => this.sendTo(ws, ok(value)),
       (error: unknown) => this.sendTo(ws, fail(errorMessage(error))),
     );
-  }
-
-  /** Sends a client what is likely said next in a workspace's conversation, without the commands its directory lacks. */
-  private sendReplies(ws: WebSocket, id: string): void {
-    const workspace = this.options.store.get(id);
-    const session = workspace ? this.options.resumeId(id) : null;
-    const usual = session ? this.options.usualReplies(session, id) : [];
-    // The commands are files read each time, so only when one is to be checked.
-    const commands =
-      workspace && usual.some((text) => text.startsWith('/'))
-        ? this.options.slashCommands(this.options.workingDir(id) ?? workspace.cwd).map((command) => command.name)
-        : [];
-    this.sendTo(ws, { type: 'replies', id, suggestions: usual.filter((text) => isOffered(text, commands)) });
   }
 
   broadcastState(): void {
@@ -377,14 +369,10 @@ export class ControlHub implements HubContext {
         );
         break;
       case 'listReplies':
-        setTimeout(() => {
-          try {
-            this.sendReplies(ws, message.id);
-          } catch (error) {
-            // Out of reach of the catch round this handler, and no suggestion is worth the helper and every terminal.
-            console.error(`control: listReplies failed: ${errorMessage(error)}`);
-          }
-        }, this.options.repliesDelayMs ?? REPLIES_DELAY_MS).unref();
+        this.replies
+          .suggest(message.id, message.again === true, (answer) => this.sendTo(ws, answer))
+          // No suggestion is worth the helper, and every terminal.
+          .catch((error: unknown) => console.error(`control: listReplies failed: ${errorMessage(error)}`));
         break;
       case 'listCommands': {
         const { id } = message;

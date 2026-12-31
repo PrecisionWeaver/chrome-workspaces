@@ -235,7 +235,7 @@ describe('quick replies', () => {
     for (const listener of term().renderListeners) listener();
     await vi.advanceTimersByTimeAsync(150);
     expect(sentOfType('listReplies')).toEqual([{ type: 'listReplies', id: 'a' }]);
-    onControlMessage({ type: 'replies', id: 'a', suggestions: ['post it'] });
+    onControlMessage({ type: 'replies', id: 'a', mode: 'ready', suggestions: ['post it'] });
     replies()[2]!.click();
     expect(sentOfType('sendText')).toEqual([{ type: 'sendText', id: 'a', text: 'post it' }]);
     // The box on this screen stays empty, so the paste is never seen in it and Enter is not pressed.

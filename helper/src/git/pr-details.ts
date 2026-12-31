@@ -1,4 +1,5 @@
 import type { BranchPr } from '../../../shared/protocol/git';
+import type { PrStanding } from '../../../shared/workspaces/reply-situations';
 import {
   MAX_PR_BODY,
   PR_COMMITS_SHOWN,
@@ -72,7 +73,7 @@ export function summarizeChecks(rollup: readonly GhCheck[] | null | undefined): 
 }
 
 /** Runs in a workspace's directory: the pull request for its current branch. */
-export const GH_BRANCH_PR = 'gh pr view --json number,title,url,isDraft,reviewDecision,state,statusCheckRollup';
+export const GH_BRANCH_PR = 'gh pr view --json number,title,url,isDraft,reviewDecision,state,mergeable,mergedAt,statusCheckRollup';
 /** A draft, titled and described from the branch's commits; gh prints the new PR's url. */
 export const GH_PR_CREATE = 'gh pr create --draft --fill';
 
@@ -103,6 +104,20 @@ export function parseBranchChecks(json: string): { pr: BranchPr; checks: PrDetai
       state: parsed.state === 'MERGED' || parsed.state === 'CLOSED' ? parsed.state : 'OPEN',
     },
     checks: summarizeChecks(parsed.statusCheckRollup),
+  };
+}
+
+/** Reads the same output for how the pull request stands; null when there is none. */
+export function parseBranchStanding(json: string): PrStanding | null {
+  const found = parseBranchChecks(json);
+  if (!found) return null;
+  const { mergeable, mergedAt } = JSON.parse(json) as { mergeable?: unknown; mergedAt?: unknown };
+  return {
+    state: found.pr.state,
+    isDraft: found.pr.isDraft,
+    conflicting: mergeable === 'CONFLICTING',
+    mergedAt: typeof mergedAt === 'string' ? mergedAt : null,
+    checks: found.checks,
   };
 }
 

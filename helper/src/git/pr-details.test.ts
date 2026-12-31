@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBranchChecks, parsePrDetails, parsePrThreads, parsePrUrl, summarizeChecks } from './pr-details';
+import { parseBranchChecks, parseBranchStanding, parsePrDetails, parsePrThreads, parsePrUrl, summarizeChecks } from './pr-details';
 
 const GH = {
   number: 3005,
@@ -157,6 +157,23 @@ describe('branch checks', () => {
   it('carries whether the pull request is merged', () => {
     const json = JSON.stringify({ number: 3, url: 'https://github.com/acme/web-app/pull/3', state: 'MERGED' });
     expect(parseBranchChecks(json)?.pr).toMatchObject({ number: 3, state: 'MERGED' });
+  });
+
+  it('reads whether it conflicts, and when it was merged', () => {
+    const read = (over: object) => parseBranchStanding(JSON.stringify({ number: 3, url: 'https://github.com/acme/web-app/pull/3', state: 'OPEN', ...over }));
+    expect(read({ mergeable: 'CONFLICTING', isDraft: true, mergedAt: null })).toEqual({
+      state: 'OPEN',
+      isDraft: true,
+      conflicting: true,
+      mergedAt: null,
+      checks: { passed: 0, failed: 0, pending: 0, failing: [] },
+    });
+    expect(read({ mergeable: 'UNKNOWN', state: 'MERGED', mergedAt: '2026-01-01T10:00:00Z' })).toMatchObject({
+      state: 'MERGED',
+      conflicting: false,
+      mergedAt: '2026-01-01T10:00:00Z',
+    });
+    expect(parseBranchStanding('not json')).toBeNull();
   });
 
   it('has nothing for output that is not a pull request, and counts nothing for no checks', () => {

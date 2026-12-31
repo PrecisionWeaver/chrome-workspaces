@@ -109,6 +109,17 @@ describe('what claude just said', () => {
   });
 });
 
+describe('wording', () => {
+  it('is the commonest way of putting it, once it is one said often', () => {
+    const counts = new ReplyCounts();
+    said(counts, 4, 'hello', 'merged');
+    expect(counts.wording(/^(i )?merged( it)?$/)).toBeNull();
+    said(counts, 7, 'hello', 'I merged it');
+    said(counts, 2, 'hello', 'merged');
+    expect(counts.wording(/^(i )?merged( it)?$/)).toBe('I merged it');
+  });
+});
+
 describe('isOffered', () => {
   it('takes any phrase, and a command that the directory, a plugin or claude itself has', () => {
     expect(isOffered('post it', [])).toBe(true);

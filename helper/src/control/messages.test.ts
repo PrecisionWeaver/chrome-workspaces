@@ -98,6 +98,8 @@ describe('isControlToHelper', () => {
     ok({ type: 'sendText', id: 'ws1', text: 'ls' });
     bad({ type: 'sendText', id: 'ws1', text: '' });
     bad({ type: 'sendText', id: 'ws1', text: 'x'.repeat(100_001) });
+    ok({ type: 'listReplies', id: 'ws1', again: true });
+    bad({ type: 'listReplies', id: 'ws1', again: 'yes' });
     ok({ type: 'order', ids: ['a', 'b'] });
     bad({ type: 'order', ids: ['a', 2] });
     ok({ type: 'move', id: 'ws1', index: 0 });

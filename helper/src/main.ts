@@ -264,6 +264,8 @@ const control = new ControlHub({
       const transcript = sessionState.get(id)?.transcriptPath;
       return transcript ? lastReply(transcript, since) : null;
     }),
+  newestPrompt: (sessionId) => replyHistory.newest(sessionId),
+  replyWording: (said) => replyHistory.wording(said),
   templates,
   prDetails,
   prThreads,
