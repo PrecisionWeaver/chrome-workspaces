@@ -32,6 +32,9 @@ export interface ReviewSource {
   refresh(): Promise<void>;
 }
 
+/** Claude reports the end of a turn a moment (some 130 ms) before its answer is in the transcript, which the suggestions are read from. */
+const REPLIES_DELAY_MS = 500;
+
 export interface ControlHubOptions {
   store: WorkspaceStore;
   sessions: SessionManager;
@@ -44,8 +47,10 @@ export interface ControlHubOptions {
   prompts: () => Prompt[];
   /** The slash commands and skills claude offers in a directory. */
   slashCommands: (cwd: string) => SlashCommand[];
-  /** What usually follows the newest prompt of a claude session, likeliest first. */
-  usualReplies: (sessionId: string) => string[];
+  /** What is likely said next in a workspace's claude session, likeliest first. */
+  usualReplies: (sessionId: string, id: string) => string[];
+  /** How long to wait before answering `listReplies`. */
+  repliesDelayMs?: number;
   /** The team's templates; throws when their file cannot be read. */
   templates: () => Template[];
   loops: LoopService;
@@ -166,6 +171,19 @@ export class ControlHub implements HubContext {
       (value) => this.sendTo(ws, ok(value)),
       (error: unknown) => this.sendTo(ws, fail(errorMessage(error))),
     );
+  }
+
+  /** Sends a client what is likely said next in a workspace's conversation, without the commands its directory lacks. */
+  private sendReplies(ws: WebSocket, id: string): void {
+    const workspace = this.options.store.get(id);
+    const session = workspace ? this.options.resumeId(id) : null;
+    const usual = session ? this.options.usualReplies(session, id) : [];
+    // The commands are files read each time, so only when one is to be checked.
+    const commands =
+      workspace && usual.some((text) => text.startsWith('/'))
+        ? this.options.slashCommands(this.options.workingDir(id) ?? workspace.cwd).map((command) => command.name)
+        : [];
+    this.sendTo(ws, { type: 'replies', id, suggestions: usual.filter((text) => isOffered(text, commands)) });
   }
 
   broadcastState(): void {
@@ -358,19 +376,16 @@ export class ControlHub implements HubContext {
           this.listing(this.options.prompts, [], (prompts, error) => ({ type: 'prompts', prompts, error })),
         );
         break;
-      case 'listReplies': {
-        const { id } = message;
-        const workspace = store.get(id);
-        const session = workspace ? this.options.resumeId(id) : null;
-        const usual = session ? this.options.usualReplies(session) : [];
-        // The commands are files read each time, so only when one is to be checked.
-        const commands =
-          workspace && usual.some((text) => text.startsWith('/'))
-            ? this.options.slashCommands(this.options.workingDir(id) ?? workspace.cwd).map((command) => command.name)
-            : [];
-        this.sendTo(ws, { type: 'replies', id, suggestions: usual.filter((text) => isOffered(text, commands)) });
+      case 'listReplies':
+        setTimeout(() => {
+          try {
+            this.sendReplies(ws, message.id);
+          } catch (error) {
+            // Out of reach of the catch round this handler, and no suggestion is worth the helper and every terminal.
+            console.error(`control: listReplies failed: ${errorMessage(error)}`);
+          }
+        }, this.options.repliesDelayMs ?? REPLIES_DELAY_MS).unref();
         break;
-      }
       case 'listCommands': {
         const { id } = message;
         const workspace = store.get(id);

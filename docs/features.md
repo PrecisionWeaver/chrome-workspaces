@@ -287,7 +287,7 @@ Click a reply, or press `⌥1` to `⌥6`, to send it. `⌥`-click it, or press `
 
 While Claude works, the pins stay usable and Claude queues what you send. At a permission prompt, a question or any other dialog the row is off. If one opens just as you click, the panel sees that the reply is not in the input box, does not press Enter, and says it was not sent.
 
-Suggestions are learned on your Mac from Claude Code's own prompt history, across all your projects: a reply is suggested once it has followed the last thing you said at least five times, and at least 15% of the time. `/clear`, `/compact` and `exit` are never suggested, nor are commands that open a menu, but you can pin them. The row is in the side panel's own terminal, not in side-by-side panes, the grid or a pop-out. **Quick replies** in Settings' Preferences turns it off.
+Suggestions are learned on your Mac from Claude Code's own prompt history, across all your projects: a reply is suggested once it has followed the last thing you said at least five times, and at least 10% of the time. One you say all the time (at least 25 times, and 1% of everything you type) is suggested too when the last paragraph of Claude's answer has its words: "post it" when Claude offers to post something. `/clear`, `/compact` and `exit` are never suggested, nor are commands that open a menu, but you can pin them. The row is in the side panel's own terminal, not in side-by-side panes, the grid or a pop-out. **Quick replies** in Settings' Preferences turns it off.
 
 ## Send to workspace
 

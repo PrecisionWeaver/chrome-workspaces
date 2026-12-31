@@ -28,12 +28,12 @@ describe('ReplyCounts', () => {
     expect(nextAfter(counts, 'Draft it!')).toEqual(['post it', 'try again']);
   });
 
-  it('suggests nothing seen under five times, or under 15% of the time', () => {
+  it('suggests nothing seen under five times, or under 10% of the time', () => {
     const counts = new ReplyCounts();
     said(counts, 4, 'draft it', 'post it');
     expect(nextAfter(counts, 'draft it')).toEqual([]);
     said(counts, 5, 'yes', 'merged');
-    for (let i = 0; i < 40; i++) said(counts, 1, 'yes', `something else ${i}`);
+    for (let i = 0; i < 50; i++) said(counts, 1, 'yes', `something else ${i}`);
     expect(nextAfter(counts, 'yes')).toEqual([]);
   });
 
@@ -51,7 +51,8 @@ describe('ReplyCounts', () => {
 
   it('never suggests what ends or discards something, a paste, several lines or a long text', () => {
     const counts = new ReplyCounts();
-    for (const next of ['/clear', 'exit', '[Pasted text #1 +4 lines]', 'one\ntwo', 'x'.repeat(61)]) said(counts, 9, 'merged', next);
+    for (const next of ['/clear', 'exit', 'post itpost it', 'post it post it', '[Pasted text #1 +4 lines]', 'one\ntwo', 'x'.repeat(61)])
+      said(counts, 9, 'merged', next);
     expect(nextAfter(counts, 'merged')).toEqual([]);
   });
 
@@ -61,6 +62,50 @@ describe('ReplyCounts', () => {
     said(counts, 6, '/plan', '/implement PROJ-123');
     expect(nextAfter(counts, '/implement')).toEqual(['/test']);
     expect(nextAfter(counts, '/plan')).toEqual([]);
+  });
+});
+
+describe('what claude just said', () => {
+  /** "post it" said 30 times among 1000 prompts, with nothing that it regularly follows. */
+  function habit(): ReplyCounts {
+    const counts = new ReplyCounts();
+    for (let i = 0; i < 30; i++) said(counts, 1, `first ${i}`, 'post it');
+    for (let i = 0; i < 940; i++) counts.add(`other ${i}`, `prompt ${i}`);
+    return counts;
+  }
+  const closing = (counts: ReplyCounts, text: string, last = 'have a look') => {
+    counts.add('now', last);
+    return counts.after('now', text);
+  };
+
+  it('suggests a habit whose word is in its last paragraph', () => {
+    expect(closing(habit(), 'The review is drafted.\n\nWant me to post it?')).toEqual(['post it']);
+    expect(closing(habit(), 'Say the word and I will Post this.')).toEqual(['post it']);
+  });
+
+  it('goes by whole words, and by the last paragraph alone', () => {
+    expect(closing(habit(), 'The postage is paid.')).toEqual([]);
+    expect(closing(habit(), 'I could post it.\n\nFirst, which of the two is right?')).toEqual([]);
+    expect(closing(habit(), '')).toEqual([]);
+  });
+
+  it('does not suggest what was only just said', () => {
+    expect(closing(habit(), 'Could not post it.', 'post it')).toEqual([]);
+  });
+
+  it('leaves out a reply that is no habit, or that has no word of its own to look for', () => {
+    const counts = habit();
+    said(counts, 9, 'some prompt', 'push it');
+    said(counts, 30, 'another prompt', 'do it');
+    expect(closing(counts, 'Shall I do it, and push it?')).toEqual([]);
+  });
+
+  it('puts what usually follows first, and names a reply once', () => {
+    const counts = habit();
+    said(counts, 6, 'draft it', 'try again');
+    said(counts, 5, 'draft it', 'post it');
+    counts.add('now', 'draft it');
+    expect(counts.after('now', 'Want me to post it?')).toEqual(['try again', 'post it']);
   });
 });
 

@@ -7,6 +7,8 @@ const NEWLINE = 0x0a;
 /** What is usually said next, learned from the prompt history claude keeps. Only read, and only what was added since the last look. */
 export class ReplyHistory {
   private counts = new ReplyCounts();
+  /** When each session's newest prompt was sent, in epoch ms. */
+  private readonly sentAt = new Map<string, number>();
   private offset = 0;
   private complained = false;
 
@@ -15,10 +17,11 @@ export class ReplyHistory {
     private readonly log: (line: string) => void,
   ) {}
 
-  /** What usually follows the newest prompt of a claude session, most frequent first. */
-  after(sessionId: string): string[] {
+  /** What is likely said next in a claude session, likeliest first. `said` gives claude's newest message since a time (ISO 8601), if there is one. */
+  after(sessionId: string, said: (since: string) => string | null = () => null): string[] {
     this.catchUp();
-    return this.counts.after(sessionId);
+    const at = this.sentAt.get(sessionId);
+    return this.counts.after(sessionId, (at !== undefined && said(new Date(at).toISOString())) || '');
   }
 
   private catchUp(): void {
@@ -51,9 +54,10 @@ export class ReplyHistory {
     let usable = 0;
     for (const line of lines) {
       try {
-        const entry = JSON.parse(line) as { display?: unknown; sessionId?: unknown } | null;
+        const entry = JSON.parse(line) as { display?: unknown; sessionId?: unknown; timestamp?: unknown } | null;
         if (typeof entry?.display !== 'string' || typeof entry.sessionId !== 'string') continue;
         this.counts.add(entry.sessionId, entry.display);
+        if (Number.isSafeInteger(entry.timestamp)) this.sentAt.set(entry.sessionId, entry.timestamp as number);
         usable++;
       } catch {
         // A bad line, or the empty one after the last newline.

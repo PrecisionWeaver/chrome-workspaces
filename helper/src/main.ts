@@ -259,7 +259,11 @@ const control = new ControlHub({
   prompts,
   loops,
   slashCommands: (cwd) => readSlashCommands(cwd, join(homedir(), '.claude')),
-  usualReplies: (sessionId) => replyHistory.after(sessionId),
+  usualReplies: (sessionId, id) =>
+    replyHistory.after(sessionId, (since) => {
+      const transcript = sessionState.get(id)?.transcriptPath;
+      return transcript ? lastReply(transcript, since) : null;
+    }),
   templates,
   prDetails,
   prThreads,

@@ -282,6 +282,7 @@ export async function startHarness(): Promise<Harness> {
     prompts,
     slashCommands: (cwd) => fakes.slashCommands[cwd] ?? [],
     usualReplies: (sessionId) => fakes.usualReplies[sessionId] ?? [],
+    repliesDelayMs: 0,
     playSound: (sound) => void fakes.playedSounds.push(sound),
     templates,
     loops,

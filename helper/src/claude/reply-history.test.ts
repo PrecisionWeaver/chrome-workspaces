@@ -27,6 +27,20 @@ describe('ReplyHistory', () => {
     expect(history.after('now')).toEqual(['post it']);
   });
 
+  it('asks for what claude said since the newest prompt, and suggests a habit it names', () => {
+    const at = Date.parse('2026-01-01T10:00:00Z');
+    writeFileSync(
+      file,
+      Array.from({ length: 30 }, (_, i) => line(`s${i}`, 'post it')).join('') + line('now', 'have a look').replace('"timestamp":1', `"timestamp":${at}`),
+    );
+    const said = vi.fn(() => 'Want me to post it?');
+    const history = new ReplyHistory(file, log);
+    expect(history.after('now', said)).toEqual(['post it']);
+    expect(said).toHaveBeenCalledWith('2026-01-01T10:00:00.000Z');
+    expect(history.after('now', () => null)).toEqual([]);
+    expect(history.after('unknown', said)).toEqual([]);
+  });
+
   it('leaves a line that is still being written for the next look', () => {
     const last = line('now', 'draft it');
     writeFileSync(file, routine(5) + last.slice(0, 20));
