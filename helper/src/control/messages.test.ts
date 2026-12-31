@@ -96,7 +96,8 @@ describe('isControlToHelper', () => {
 
   it('bounds text sent to a session and the order list', () => {
     ok({ type: 'sendText', id: 'ws1', text: 'ls' });
-    bad({ type: 'sendText', id: 'ws1', text: '' });
+    ok({ type: 'sendText', id: 'ws1', text: 'ls', submit: true });
+    bad({ type: 'sendText', id: 'ws1', text: 'ls', submit: 'yes' });    bad({ type: 'sendText', id: 'ws1', text: '' });
     bad({ type: 'sendText', id: 'ws1', text: 'x'.repeat(100_001) });
     ok({ type: 'order', ids: ['a', 'b'] });
     bad({ type: 'order', ids: ['a', 2] });

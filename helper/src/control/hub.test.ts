@@ -198,6 +198,26 @@ describe('control channel', () => {
     ws.close();
   });
 
+  it('submits text when asked to, but not while claude is at a prompt', async () => {
+    const workspace = h.store.create({ name: 'reply', cwd: h.defaultCwd });
+    const session = h.sessions.create({ id: workspace.id, command: '/bin/cat', args: [], cwd: h.defaultCwd });
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    const replies = () => messages.filter((m) => m.type === 'sent');
+    h.statuses[workspace.id] = 'needs_input';
+    h.waiting[workspace.id] = { type: 'permission_prompt', message: '' };
+    ws.send(JSON.stringify({ type: 'sendText', id: workspace.id, text: 'refused', submit: true }));
+    await waitFor(() => replies().length === 1);
+    expect(replies()[0]).toMatchObject({ ok: false, message: expect.stringContaining('waiting on a prompt') });
+    expect(session.snapshot()).not.toContain('refused');
+
+    h.statuses[workspace.id] = 'idle';
+    delete h.waiting[workspace.id];
+    ws.send(JSON.stringify({ type: 'sendText', id: workspace.id, text: 'keep going', submit: true }));
+    await waitFor(() => session.snapshot().split('keep going').length === 3);
+    expect(replies()[1]).toMatchObject({ ok: true });
+    ws.close();
+  });
   it("lists a workspace's earlier conversations, and resumes one by ending the session with a reset", async () => {
     const workspace = h.store.create({ name: 'w', cwd: h.defaultCwd });
     const past = { id: '169128c8-8b10-48e0-993f-a743c8fad9ef', startedAt: '2026-01-01T10:00:00Z', status: null, firstPrompt: 'fix it', codeMode: null };

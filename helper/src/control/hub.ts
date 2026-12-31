@@ -11,7 +11,8 @@ import { isControlToHelper } from './messages';
 import type { AdminService } from '../admin/admin';
 import type { PlayableSound } from '../../../shared/workspaces/notification-sounds';
 import type { Template } from '../../../shared/workspaces/templates';
-import { asPaste, MAX_PASTE_LENGTH } from '../pty/paste';
+import { asPaste, MAX_PASTE_LENGTH, submitPaste } from '../pty/paste';
+import { repliesMode } from '../../../shared/workspaces/quick-replies';
 import { handoffPrompt } from '../claude/handoff';
 import type { GitService } from '../git/git';
 import type { LoopService } from '../loops/engine';
@@ -320,16 +321,22 @@ export class ControlHub implements HubContext {
       case 'sendText': {
         const { id } = message;
         const session = store.get(id) ? this.options.sessions.get(id) : undefined;
+        // Enter at a prompt would choose whatever it has highlighted.
+        const blocked = (): boolean => repliesMode(this.options.statuses()[id], this.options.waiting()[id]) === 'blocked';
         if (!session || session.exited) {
           this.sendTo(ws, { type: 'sent', id, ok: false, message: 'That workspace has no running terminal. Open it first, then send again.' });
+        } else if (message.submit && blocked()) {
+          this.sendTo(ws, { type: 'sent', id, ok: false, message: 'Not sent: Claude is waiting on a prompt. Answer it in the terminal.' });
+        } else if (message.submit) {
+          submitPaste(session, message.text, { still: () => !blocked() });
+          this.sendTo(ws, { type: 'sent', id, ok: true, message: 'Sent.' });
         } else {
           session.write(asPaste(message.text));
           const cut = message.text.length > MAX_PASTE_LENGTH ? `the first ${MAX_PASTE_LENGTH.toLocaleString('en-US')} characters` : 'it';
           this.sendTo(ws, { type: 'sent', id, ok: true, message: `Pasted ${cut} into its terminal, not submitted.` });
         }
         break;
-      }
-      case 'remove':
+      }      case 'remove':
         this.remove(message.id, message.closeTabs === true);
         break;
       // Its arrival is all it is for.

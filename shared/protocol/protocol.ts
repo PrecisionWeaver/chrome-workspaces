@@ -243,9 +243,8 @@ export type ControlToHelper =
   | { type: 'forget'; historyId: string }
   /** Forgets every archived workspace. */
   | { type: 'forgetAll' }
-  /** Pastes text into the workspace's terminal without submitting it; answered with `sent`. */
-  | { type: 'sendText'; id: string; text: string }
-  | { type: 'listSessions'; id: string }
+  /** Pastes text into the workspace's terminal, and with `submit` presses Enter after it; answered with `sent`. */
+  | { type: 'sendText'; id: string; text: string; submit?: boolean }  | { type: 'listSessions'; id: string }
   /** Searches what was said in every workspace's conversations, archived ones and earlier sessions included; answered with `conversationResults`. */
   | { type: 'searchConversations'; query: string }
   /** Ends the workspace's terminal and starts it again on this earlier session. */

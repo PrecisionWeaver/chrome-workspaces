@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { asPaste, MAX_PASTE_LENGTH, sanitizePaste } from './paste';
+import { describe, expect, it, vi } from 'vitest';
+import { asPaste, MAX_PASTE_LENGTH, sanitizePaste, submitPaste } from './paste';
 
 describe('sanitizePaste', () => {
   it('keeps ordinary text, newlines and tabs, and turns carriage returns into newlines', () => {
@@ -31,5 +31,26 @@ describe('asPaste', () => {
   it('wraps the cleaned text in bracketed-paste markers, with no trailing newline that would submit it', () => {
     expect(asPaste('git status')).toBe('\x1b[200~git status\x1b[201~');
     expect(asPaste('a\x1b[201~b')).toBe('\x1b[200~a[201~b\x1b[201~');
+  });
+});
+
+describe('submitPaste', () => {
+  it('presses Enter in a write of its own, after the paste', () => {
+    vi.useFakeTimers();
+    const write = vi.fn();
+    submitPaste({ write }, 'yes', { delayMs: 300 });
+    expect(write.mock.calls).toEqual([[asPaste('yes')]]);
+    vi.advanceTimersByTime(300);
+    expect(write.mock.calls).toEqual([[asPaste('yes')], ['\r']]);
+    vi.useRealTimers();
+  });
+
+  it('leaves the text unsent when a dialog opened meanwhile', () => {
+    vi.useFakeTimers();
+    const write = vi.fn();
+    submitPaste({ write }, 'yes', { delayMs: 300, still: () => false });
+    vi.advanceTimersByTime(300);
+    expect(write).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });
