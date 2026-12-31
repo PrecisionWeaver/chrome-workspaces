@@ -207,6 +207,7 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
       return typeof m.id === 'string' && typeof m.message === 'string' && m.message.length <= 10_000;
     case 'gitSwitch':
       return typeof m.id === 'string' && typeof m.branch === 'string' && m.branch.length > 0 && m.branch.length <= 255;
+    case 'listReplies':
     case 'listCommands':
       return typeof m.id === 'string';
     case 'listCommandsIn':

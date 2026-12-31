@@ -288,6 +288,7 @@ const CONTROL_SAMPLES: { [T in ControlToHelper['type']]: Extract<ControlToHelper
   forgetSeen: { type: 'forgetSeen', key: 'teams-watch' },
   writeWatcherSettings: { type: 'writeWatcherSettings', cwd: '~/watchers/teams', key: 'teams-watch', loops: ['Deploy check'], prLoops: ['PR review'] },
   listCommands: { type: 'listCommands', id: WS },
+  listReplies: { type: 'listReplies', id: WS },
   join: { type: 'join', id: WS, windowId: 7 },
   listCommandsIn: { type: 'listCommandsIn', cwd: '~/code/app' },
   listTemplates: { type: 'listTemplates' },

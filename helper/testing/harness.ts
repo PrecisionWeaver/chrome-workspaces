@@ -49,7 +49,8 @@ export interface Harness {
   promptsError: string | null;
   /** What the fake reader finds in each directory; tests set it. */
   slashCommands: Record<string, SlashCommand[]>;
-  teamTemplates: Template[];
+  /** What usually comes next in each claude session; tests set it. */
+  usualReplies: Record<string, string[]>;  teamTemplates: Template[];
   templatesError: string | null;
   /** What the loops file holds; tests set it. */
   loopsFile: Loop[];
@@ -127,6 +128,7 @@ export async function startHarness(): Promise<Harness> {
     prompts: [] as Prompt[],
     promptsError: null as string | null,
     slashCommands: {} as Record<string, SlashCommand[]>,
+    usualReplies: {} as Record<string, string[]>,
     playedSounds: [] as string[],
     teamTemplates: [] as Template[],
     templatesError: null as string | null,
@@ -278,6 +280,7 @@ export async function startHarness(): Promise<Harness> {
     reviews,
     prompts,
     slashCommands: (cwd) => fakes.slashCommands[cwd] ?? [],
+    usualReplies: (sessionId) => fakes.usualReplies[sessionId] ?? [],
     playSound: (sound) => void fakes.playedSounds.push(sound),
     templates,
     loops,

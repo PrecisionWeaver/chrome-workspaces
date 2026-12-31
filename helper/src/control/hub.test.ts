@@ -218,6 +218,23 @@ describe('control channel', () => {
     expect(replies()[1]).toMatchObject({ ok: true });
     ws.close();
   });
+  it('suggests what usually comes next in the conversation, without commands the directory lacks', async () => {
+    const workspace = h.store.create({ name: 'replies', cwd: h.defaultCwd });
+    const fresh = h.store.create({ name: 'fresh', cwd: h.defaultCwd });
+    h.resumeIds[workspace.id] = 'session-1';
+    h.usualReplies['session-1'] = ['/test', 'post it', '/deploy'];
+    h.slashCommands[h.defaultCwd] = [{ name: 'test', kind: 'command', description: '', argumentHint: '' }];
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'listReplies', id: workspace.id }));
+    ws.send(JSON.stringify({ type: 'listReplies', id: fresh.id }));
+    await waitFor(() => messages.filter((m) => m.type === 'replies').length === 2);
+    expect(messages.filter((m) => m.type === 'replies')).toEqual([
+      { type: 'replies', id: workspace.id, suggestions: ['/test', 'post it'] },
+      { type: 'replies', id: fresh.id, suggestions: [] },
+    ]);
+    ws.close();
+  });
   it("lists a workspace's earlier conversations, and resumes one by ending the session with a reset", async () => {
     const workspace = h.store.create({ name: 'w', cwd: h.defaultCwd });
     const past = { id: '169128c8-8b10-48e0-993f-a743c8fad9ef', startedAt: '2026-01-01T10:00:00Z', status: null, firstPrompt: 'fix it', codeMode: null };

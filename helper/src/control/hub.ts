@@ -12,7 +12,7 @@ import type { AdminService } from '../admin/admin';
 import type { PlayableSound } from '../../../shared/workspaces/notification-sounds';
 import type { Template } from '../../../shared/workspaces/templates';
 import { asPaste, MAX_PASTE_LENGTH, submitPaste } from '../pty/paste';
-import { repliesMode } from '../../../shared/workspaces/quick-replies';
+import { isOffered, repliesMode } from '../../../shared/workspaces/quick-replies';
 import { handoffPrompt } from '../claude/handoff';
 import type { GitService } from '../git/git';
 import type { LoopService } from '../loops/engine';
@@ -44,7 +44,8 @@ export interface ControlHubOptions {
   prompts: () => Prompt[];
   /** The slash commands and skills claude offers in a directory. */
   slashCommands: (cwd: string) => SlashCommand[];
-  /** The team's templates; throws when their file cannot be read. */
+  /** What usually follows the newest prompt of a claude session, likeliest first. */
+  usualReplies: (sessionId: string) => string[];  /** The team's templates; throws when their file cannot be read. */
   templates: () => Template[];
   loops: LoopService;
   /** What the Loops view changes. */
@@ -348,7 +349,19 @@ export class ControlHub implements HubContext {
           this.listing(this.options.prompts, [], (prompts, error) => ({ type: 'prompts', prompts, error })),
         );
         break;
-      case 'listCommands': {
+      case 'listReplies': {
+        const { id } = message;
+        const workspace = store.get(id);
+        const session = workspace ? this.options.resumeId(id) : null;
+        const usual = session ? this.options.usualReplies(session) : [];
+        // The commands are files read each time, so only when one is to be checked.
+        const commands =
+          workspace && usual.some((text) => text.startsWith('/'))
+            ? this.options.slashCommands(this.options.workingDir(id) ?? workspace.cwd).map((command) => command.name)
+            : [];
+        this.sendTo(ws, { type: 'replies', id, suggestions: usual.filter((text) => isOffered(text, commands)) });
+        break;
+      }      case 'listCommands': {
         const { id } = message;
         const workspace = store.get(id);
         const cwd = workspace ? (this.options.workingDir(id) ?? workspace.cwd) : null;
