@@ -71,7 +71,7 @@
   /* The loop strip above the terminal, and the step chips and buttons in it. */
   --bar-h: 40px;
   --chip-h: 22px;
-  /* The figures at the foot of the list and the quick replies beside them, one line across the panel; as tall as the rings need, so the same in both densities. */
+  /* The figures at the foot of the list and the quick replies beside them, one line across the panel; the rings with room around them, so the same in both densities. */
   --foot-bar-h: 52px;
 }
 
