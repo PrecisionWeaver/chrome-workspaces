@@ -283,7 +283,7 @@ The ⚙ in the list header opens an admin view of ten cards, plus **Getting star
 
 A row under the terminal sends what you often type to Claude. Your pinned replies come first ("yes" and "keep going" to start with), then up to three suggestions, dashed: what you usually say next, such as "post it" after "draft an approval comment". There are six places in all, and pins take them first.
 
-Click a reply, or press `⌥1` to `⌥6`, to send it. `⌥`-click it, or press `⌥⇧1` to `⌥⇧6`, to put it in Claude's input box and add to it before sending. If you have already typed something, a click fills it in rather than sending. A key that types an ordinary character on your keyboard layout, such as `#` with `⌥3` on a British one, still types it. **+** adds a reply; right-click a pinned one to edit, move or remove it, or a suggestion to pin it. Pins are the same in every workspace.
+Click a reply, or press `⌥1` to `⌥6`, to send it. `⌥`-click it, or press `⌥⇧1` to `⌥⇧6`, to put it in Claude's input box and add to it before sending. If you have already typed something, a click fills it in rather than sending. A key that types an ordinary character on your keyboard layout, such as `#` with `⌥3` on a British one, still types it. **+ Add a reply** adds one (just the **+** when space is short); right-click a pinned one to edit, move or remove it, or a suggestion to pin it. Pins are the same in every workspace.
 
 While Claude works, the pins stay usable and Claude queues what you send. At a permission prompt, a question or any other dialog the row is off. If one opens just as you click, the panel sees that the reply is not in the input box, does not press Enter, and says it was not sent.
 

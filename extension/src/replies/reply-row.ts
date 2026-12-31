@@ -169,7 +169,8 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
     slots = [...pins, ...suggested];
     row.classList.toggle('working', mode === 'working');
     const buttons = slots.map((text, slot) => replyButton(text, slot, slot >= pins.length));
-    const add = el('button', '+', 'icon-btn reply-add');
+    const add = el('button', '', 'icon-btn reply-add');
+    add.append(el('span', '+', 'plus'), el('span', 'Add a reply', 'label'));
     add.type = 'button';
     add.dataset.focus = 'reply:add';
     add.disabled = pins.length >= MAX_REPLIES;
@@ -177,9 +178,10 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
     add.setAttribute('aria-label', 'Add a reply');
     add.addEventListener('click', () => edit(null));
     keepFocus(row, () => row.replaceChildren(...buttons, add));
-    // Too narrow for all: the last suggestions go first, and only then do the pins lose their keys and shorten.
-    row.classList.remove('tight');
+    // Too narrow for all: the words on the + go first, then the last suggestions, and only then do the pins lose their keys and shorten.
+    row.classList.remove('tight', 'short');
     row.classList.add('measuring');
+    row.classList.toggle('short', row.scrollWidth > row.clientWidth);
     while (slots.length > pins.length && row.scrollWidth > row.clientWidth) {
       buttons.pop()?.remove();
       slots.pop();

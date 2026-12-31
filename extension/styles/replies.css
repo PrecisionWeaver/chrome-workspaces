@@ -69,9 +69,21 @@
   cursor: default;
 }
 
+/* As New workspace is in the list. */
 #replies .reply-add {
   flex: none;
+  gap: 6px;
   margin-left: auto;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+#replies .reply-add .plus {
+  font-size: 16px;
+}
+
+#replies.short .reply-add .label {
+  display: none;
 }
 
 /* Too many pins for the width: their keys go, which leaves the short ones whole. */

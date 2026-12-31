@@ -263,6 +263,18 @@ describe('the drawing', () => {
     expect(document.activeElement).toBe(replies()[1]);
   });
 
+  it('gives up the words on the + before a suggestion', async () => {
+    await start();
+    vi.spyOn(el(), 'clientWidth', 'get').mockReturnValue(300);
+    vi.spyOn(el(), 'scrollWidth', 'get').mockImplementation(() => replies().length * 100 + (el().classList.contains('short') ? 0 : 60));
+    ready();
+    expect(el().querySelector('.reply-add')!.textContent).toBe('+Add a reply');
+    expect(el().classList.contains('short')).toBe(false);
+    row.setSuggestions({ type: 'replies', id: workspace.id, suggestions: ['post it'] });
+    expect(el().classList.contains('short')).toBe(true);
+    expect(texts()).toEqual(['yes', 'keep going', 'post it']);
+  });
+
   it('drops suggestions from the right when they do not fit, and their keys with them', async () => {
     await start();
     vi.spyOn(el(), 'clientWidth', 'get').mockReturnValue(300);
