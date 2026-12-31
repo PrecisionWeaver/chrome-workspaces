@@ -123,11 +123,6 @@ export class ReplyCounts {
     return own ? this.spelling(own[0]) : null;
   }
 
-  /** The session's newest prompt, by `replyKey`. */
-  newest(session: string): string | null {
-    return this.last.get(session) ?? null;
-  }
-
   private spelling(key: string): string {
     return [...(this.spellings.get(key) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? key;
   }

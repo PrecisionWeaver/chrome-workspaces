@@ -185,7 +185,8 @@ describe('suggestions as things change', () => {
     row.render(workspace, 'working', undefined);
     offer('working', 'hows it going');
     ready();
-    await pass(600);
+    // However long GitHub took.
+    await pass(2000);
     offer('ready', 'post it');
     replies()[2]!.click();
     expect(acts()).toEqual([]);

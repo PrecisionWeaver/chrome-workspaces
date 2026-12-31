@@ -291,10 +291,10 @@ Suggestions are learned on your Mac from Claude Code's own prompt history, acros
 
 Two kinds of suggestion go by how things stand instead, in your own words when you have a usual way of putting it:
 
-- **The branch's pull request**, asked of GitHub as a turn ends, then once a minute while Claude waits and the panel is open, and when you come back to the panel. "fix the merge conflicts" and "fix the failing checks" show when there are some, "mark it ready" on a draft whose checks have passed, and "merged" once it is merged, until you say something else. A workspace made to review someone else's pull request gets none of these.
+- **The branch's pull request**, asked of GitHub as a turn ends, then once a minute while Claude waits and the panel is open, and when you come back to the panel (not for a branch that had none, until the next turn ends). "fix the merge conflicts" and "fix the failing checks" show when there are some, "mark it ready" on a draft whose checks have passed, and "merged" when you merge it after Claude's turn. Only your own pull requests count.
 - **A long turn.** "how's it going?" shows once Claude has been working on your last message for three minutes.
 
-Suggestions do not change while the pointer is on the row, and one that has just replaced another takes no click or key for half a second.
+Suggestions that are showing do not change while the pointer is on the row, and one that has just come up takes no click or key for half a second, in case it was meant for another.
 
 ## Send to workspace
 

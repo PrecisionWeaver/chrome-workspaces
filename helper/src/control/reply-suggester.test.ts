@@ -1,25 +1,37 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReviewRequest } from '../../../shared/protocol/pull-requests';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WaitingOn, Workspace, WorkspaceStatus } from '../../../shared/protocol/workspace';
 import { ReplySuggester } from './reply-suggester';
 
 const ID = 'ws-0000000a';
-const AT = Date.parse('2026-01-01T10:00:00Z');
+const NOW = Date.parse('2026-01-01T10:01:00Z');
 const PR_URL = 'https://github.com/acme/app/pull/7';
 
 let status: WorkspaceStatus;
 let waiting: WaitingOn | null;
 let workspace: Partial<Workspace>;
 let usual: string[];
-let newest: { key: string; at: number } | null;
+let turn: { prompt: string; startedAt: string; endedAt: string | null };
 let own: Record<string, string>;
-let reviews: Partial<ReviewRequest>[];
+const viewer = vi.fn(async () => 'Octocat');
 const branchPr = vi.fn<(cwd: string) => Promise<string>>();
 let suggester: ReplySuggester;
 
 const pr = (over: object = {}) =>
-  JSON.stringify({ number: 7, url: PR_URL, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', mergedAt: null, statusCheckRollup: [], ...over });
+  JSON.stringify({
+    number: 7,
+    url: PR_URL,
+    state: 'OPEN',
+    isDraft: false,
+    mergeable: 'MERGEABLE',
+    mergedAt: null,
+    author: { login: 'octocat' },
+    statusCheckRollup: [],
+    ...over,
+  });
 const passed = [{ __typename: 'CheckRun', name: 'Vitest', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+
+/** Long enough that a lookup is not shared with the one before. */
+const later = (ms = 60_000) => vi.setSystemTime(Date.now() + ms);
 
 /** Every answer to one request, by the time it has been dealt with. */
 async function ask(again = false): Promise<unknown[]> {
@@ -30,30 +42,35 @@ async function ask(again = false): Promise<unknown[]> {
 const ready = (...suggestions: string[]) => [{ type: 'replies', id: ID, mode: 'ready', suggestions }];
 
 beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   status = 'idle';
   waiting = null;
   workspace = { id: ID, cwd: '/Users/me/app' };
   usual = [];
-  newest = { key: 'have a look', at: AT };
+  turn = { prompt: 'have a look', startedAt: '2026-01-01T09:59:00Z', endedAt: '2026-01-01T10:00:00Z' };
   own = {};
-  reviews = [];
+  viewer.mockClear();
   branchPr.mockReset();
   branchPr.mockRejectedValue(new Error('no pull requests found for branch "x"'));
   suggester = new ReplySuggester({
     store: { get: (id: string) => (id === ID ? workspace : undefined) },
     statuses: () => ({ [ID]: status }),
     waiting: () => (waiting ? { [ID]: waiting } : {}),
-    reviews: { state: () => ({ items: reviews }) },
+    activity: () => [
+      { kind: 'turn', ...turn },
+      { kind: 'compaction', at: '', trigger: 'auto' },
+    ],
     branchPr,
+    viewer,
     resumeId: () => 'session-1',
     workingDir: () => null,
     slashCommands: () => [{ name: 'test', kind: 'command', description: '', argumentHint: '' }],
     usualReplies: () => usual,
-    newestPrompt: () => newest,
     replyWording: (said: RegExp) => Object.entries(own).find(([key]) => said.test(key))?.[1] ?? null,
     repliesDelayMs: 0,
   } as unknown as ConstructorParameters<typeof ReplySuggester>[0]);
 });
+afterEach(() => void vi.useRealTimers());
 
 describe('a claude waiting for the next message', () => {
   it('is offered what is usually said, without commands the directory lacks', async () => {
@@ -77,47 +94,92 @@ describe('a claude waiting for the next message', () => {
   it('hears of a merge made since', async () => {
     branchPr.mockResolvedValue(pr({ isDraft: true, statusCheckRollup: passed }));
     expect(await ask()).toEqual(ready('mark it ready'));
-    branchPr.mockResolvedValue(pr({ state: 'MERGED', mergedAt: '2026-01-01T10:10:00Z' }));
+    later();
+    branchPr.mockResolvedValue(pr({ state: 'MERGED', mergedAt: '2026-01-01T10:01:30Z' }));
     expect(await ask(true)).toEqual(ready('merged'));
   });
 
-  it('does not ask GitHub again about a branch with no pull request, until a turn ends', async () => {
+  it('does not ask GitHub again about a folder with no pull request, until a turn ends', async () => {
     await ask();
+    later();
     await ask(true);
     expect(branchPr).toHaveBeenCalledTimes(1);
     await ask();
     expect(branchPr).toHaveBeenCalledTimes(2);
+    branchPr.mockRejectedValue(new Error('fatal: not a git repository'));
+    later();
+    await ask();
+    later();
+    await ask(true);
+    expect(branchPr).toHaveBeenCalledTimes(3);
   });
 
-  it('does ask again after a failure that says nothing of the branch', async () => {
+  it('leaves what is shown alone when a later look fails, and GitHub too for a while', async () => {
+    usual = ['post it'];
     branchPr.mockRejectedValue(new Error('could not connect'));
-    await ask();
-    await ask(true);
+    expect(await ask()).toEqual(ready('post it'));
+    later();
+    expect(await ask(true)).toEqual([]);
+    expect(branchPr).toHaveBeenCalledTimes(1);
+    later(5 * 60_000);
+    expect(await ask(true)).toEqual([]);
     expect(branchPr).toHaveBeenCalledTimes(2);
   });
 
-  it('leaves someone else’s pull request alone, and not your own', async () => {
-    workspace = { ...workspace, pr: PR_URL };
+  it('shares one look between panels', async () => {
     branchPr.mockResolvedValue(pr({ mergeable: 'CONFLICTING' }));
-    expect(await ask()).toEqual(ready());
-    expect(branchPr).not.toHaveBeenCalled();
-    reviews = [{ url: PR_URL, found: ['own'] }];
-    expect(await ask()).toEqual(ready('fix the merge conflicts'));
+    expect(await Promise.all([ask(), ask()])).toEqual([ready('fix the merge conflicts'), ready('fix the merge conflicts')]);
+    expect(branchPr).toHaveBeenCalledTimes(1);
+    later();
+    await ask();
+    expect(branchPr).toHaveBeenCalledTimes(2);
+    expect(viewer).toHaveBeenCalledTimes(1);
   });
 
-  it('is answered without a slow GitHub, and again once it has', async () => {
-    vi.useFakeTimers();
-    usual = ['post it'];
-    let arrive = (_json: string) => {};
-    branchPr.mockReturnValue(new Promise((done) => (arrive = done)));
-    const answers: unknown[] = [];
-    const done = suggester.suggest(ID, false, (message) => answers.push(message));
-    await vi.advanceTimersByTimeAsync(1600);
-    expect(answers).toEqual(ready('post it'));
-    arrive(pr({ mergeable: 'CONFLICTING' }));
-    await done;
-    expect(answers).toEqual([...ready('post it'), ...ready('fix the merge conflicts', 'post it')]);
-    vi.useRealTimers();
+  it('leaves someone else’s pull request alone', async () => {
+    branchPr.mockResolvedValue(pr({ mergeable: 'CONFLICTING', author: { login: 'hubot' } }));
+    expect(await ask()).toEqual(ready());
+  });
+
+  describe('when GitHub is slow', () => {
+    let arrive: (json: string) => void;
+    beforeEach(() => {
+      vi.useFakeTimers({ now: NOW });
+      usual = ['post it'];
+      branchPr.mockReturnValue(new Promise((done) => (arrive = done)));
+    });
+    const begin = (again: boolean) => {
+      const answers: unknown[] = [];
+      const done = suggester.suggest(ID, again, (message) => answers.push(message));
+      return { answers, done };
+    };
+
+    it('answers without it, and again once it has', async () => {
+      const { answers, done } = begin(false);
+      await vi.advanceTimersByTimeAsync(1600);
+      expect(answers).toEqual(ready('post it'));
+      arrive(pr({ mergeable: 'CONFLICTING' }));
+      await done;
+      expect(answers).toEqual([...ready('post it'), ...ready('fix the merge conflicts', 'post it')]);
+    });
+
+    it('waits for it when only looking again, so nothing shown comes and goes', async () => {
+      const { answers, done } = begin(true);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(answers).toEqual([]);
+      arrive(pr({ mergeable: 'CONFLICTING' }));
+      await done;
+      expect(answers).toEqual(ready('fix the merge conflicts', 'post it'));
+    });
+
+    it('drops what it says of a turn that another has followed', async () => {
+      const { answers, done } = begin(false);
+      await vi.advanceTimersByTimeAsync(1600);
+      turn = { prompt: 'fix them', startedAt: '2026-01-01T10:01:01Z', endedAt: '2026-01-01T10:01:02Z' };
+      arrive(pr({ mergeable: 'CONFLICTING' }));
+      await done;
+      expect(answers).toEqual(ready('post it'));
+    });
   });
 
   it('is not answered once it has been set to work', async () => {
@@ -137,9 +199,9 @@ describe('a claude at work', () => {
   it('is asked after once it has been at it for a while', async () => {
     usual = ['post it'];
     const working = (...suggestions: string[]) => [{ type: 'replies', id: ID, mode: 'working', suggestions }];
-    newest = { key: 'have a look', at: Date.now() - 60_000 };
+    turn = { ...turn, endedAt: null };
     expect(await ask(true)).toEqual(working());
-    newest = { key: 'have a look', at: Date.now() - 200_000 };
+    later();
     expect(await ask(true)).toEqual(working("how's it going?"));
     own = { 'hows it going': 'hows it going' };
     expect(await ask(true)).toEqual(working('hows it going'));

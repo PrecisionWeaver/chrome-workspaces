@@ -1,5 +1,5 @@
-import { isOffered, repliesMode } from '../../../shared/workspaces/quick-replies';
-import { isLongTurn, type PrStanding, prSituations, SITUATIONS, type Situation } from '../../../shared/workspaces/reply-situations';
+import { isOffered, repliesMode, replyKey } from '../../../shared/workspaces/quick-replies';
+import { isLongTurn, type LastTurn, type PrStanding, prSituations, SITUATIONS, type Situation } from '../../../shared/workspaces/reply-situations';
 import type { ControlToClient } from '../../../shared/protocol/protocol';
 import { parseBranchStanding } from '../git/pr-details';
 import type { ControlHubOptions } from './hub';
@@ -8,6 +8,13 @@ import type { ControlHubOptions } from './hub';
 const TRANSCRIPT_DELAY_MS = 500;
 /** How long an answer waits for GitHub before it goes without the pull request, which then follows on its own. */
 const PR_WAIT_MS = 1500;
+/** A lookup this recent answers for the same folder: two panels on one workspace, or one gone back to. */
+const SHARED_MS = 5000;
+/** How long GitHub is left alone after a failure, until a turn ends. */
+const BACK_OFF_MS = 5 * 60_000;
+
+/** What a lookup found: your pull request, that there is none of yours, or nothing, having failed. */
+type Found = { pr: PrStanding | null } | 'failed';
 
 type Replies = Extract<ControlToClient, { type: 'replies' }>;
 type Answer = (message: Replies) => void;
@@ -16,13 +23,13 @@ type Options = Pick<
   | 'store'
   | 'statuses'
   | 'waiting'
-  | 'reviews'
+  | 'activity'
   | 'branchPr'
+  | 'viewer'
   | 'resumeId'
   | 'workingDir'
   | 'slashCommands'
   | 'usualReplies'
-  | 'newestPrompt'
   | 'replyWording'
   | 'repliesDelayMs'
 >;
@@ -31,8 +38,10 @@ const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(do
 
 /** Works out what a workspace's quick replies suggest: what its pull request calls for, then what is usually said next. */
 export class ReplySuggester {
-  /** Workspaces whose branch had no pull request when last looked up, which is not asked about again until a turn ends. */
-  private readonly without = new Set<string>();
+  private readonly lookups = new Map<string, { at: number; found: Promise<Found> }>();
+  /** Folders not to look up again until a turn ends, or the time (epoch ms) is past, with what was found there. */
+  private readonly quiet = new Map<string, { until: number; found: Found }>();
+  private me: string | null = null;
 
   constructor(private readonly options: Options) {}
 
@@ -40,26 +49,31 @@ export class ReplySuggester {
   async suggest(id: string, again: boolean, answer: Answer): Promise<void> {
     if (!again) await pause(this.options.repliesDelayMs ?? TRANSCRIPT_DELAY_MS);
     const mode = this.mode(id);
+    const turn = this.turn(id);
     if (mode === 'working') {
-      const newest = this.newest(id);
-      return answer({ type: 'replies', id, mode, suggestions: newest && isLongTurn(newest, Date.now()) ? [this.words('checkIn')] : [] });
+      return answer({ type: 'replies', id, mode, suggestions: turn && isLongTurn(turn, Date.now()) ? [this.words('checkIn')] : [] });
     }
     if (mode !== 'ready') return;
-    const lookup = this.standing(id, again);
-    const pr = await Promise.race([lookup, pause(PR_WAIT_MS).then(() => undefined)]);
-    this.send(id, pr ?? null, answer);
-    if (pr !== undefined) return;
+    const lookup = this.lookUp(id, again);
+    // What is shown already stands until there is something newer to show; it does not come and go with GitHub.
+    const quick = again ? await lookup : await Promise.race([lookup, pause(PR_WAIT_MS).then(() => null)]);
+    if (quick !== 'failed' || !again) this.send(id, turn, quick === 'failed' ? null : (quick?.pr ?? null), answer);
+    if (quick !== null) return;
     const late = await lookup;
-    if (late) this.send(id, late, answer);
+    if (late !== 'failed' && late.pr) this.send(id, turn, late.pr, answer);
   }
 
   private mode(id: string) {
     return repliesMode(this.options.statuses()[id], this.options.waiting()[id]);
   }
 
-  private newest(id: string) {
-    const session = this.options.resumeId(id);
-    return session ? this.options.newestPrompt(session) : null;
+  private turn(id: string): LastTurn | null {
+    const turn = this.options
+      .activity(id)
+      ?.filter((item) => item.kind === 'turn')
+      .at(-1);
+    if (!turn) return null;
+    return { key: replyKey(turn.prompt), startedAt: Date.parse(turn.startedAt), endedAt: turn.endedAt === null ? null : Date.parse(turn.endedAt) };
   }
 
   private words(situation: Situation): string {
@@ -67,11 +81,11 @@ export class ReplySuggester {
     return this.options.replyWording(said) ?? plain;
   }
 
-  private send(id: string, pr: PrStanding | null, answer: Answer): void {
-    // Looking GitHub up takes a while, in which claude can have been set to work.
-    if (this.mode(id) !== 'ready') return;
-    const newest = this.newest(id);
-    const called = pr && newest ? prSituations(pr, newest).map((situation) => this.words(situation)) : [];
+  /** `turn` is the one the answer was asked for after. */
+  private send(id: string, turn: LastTurn | null, pr: PrStanding | null, answer: Answer): void {
+    // Looking GitHub up takes a while, in which claude can have been set to work, or have done a whole turn more.
+    if (this.mode(id) !== 'ready' || this.turn(id)?.startedAt !== turn?.startedAt) return;
+    const called = pr && turn ? prSituations(pr, turn).map((situation) => this.words(situation)) : [];
     answer({ type: 'replies', id, mode: 'ready', suggestions: [...new Set([...called, ...this.usual(id)])] });
   }
 
@@ -87,21 +101,34 @@ export class ReplySuggester {
     return usual.filter((text) => isOffered(text, commands));
   }
 
-  /** How the pull request of the workspace's branch stands; null when it has none, it is someone else's, or GitHub cannot be asked. */
-  private async standing(id: string, again: boolean): Promise<PrStanding | null> {
-    const { store, workingDir, branchPr, reviews } = this.options;
-    const workspace = store.get(id);
-    if (!workspace || (again && this.without.has(id))) return null;
-    // A workspace made to review a pull request has nothing to mark ready or fix in it, unless it is your own.
-    if (workspace.pr && !reviews.state().items.some((item) => item.url === workspace.pr && item.found.includes('own'))) return null;
+  private async lookUp(id: string, again: boolean): Promise<Found> {
+    const workspace = this.options.store.get(id);
+    if (!workspace) return { pr: null };
+    const cwd = this.options.workingDir(id) ?? workspace.cwd;
+    const now = Date.now();
+    const quiet = this.quiet.get(cwd);
+    if (again && quiet && now < quiet.until) return quiet.found;
+    const recent = this.lookups.get(cwd);
+    if (recent && now - recent.at < SHARED_MS) return recent.found;
+    const found = this.standing(cwd);
+    this.lookups.set(cwd, { at: now, found });
+    const result = await found;
+    if (result === 'failed') this.quiet.set(cwd, { until: Date.now() + BACK_OFF_MS, found: result });
+    else if (!result.pr) this.quiet.set(cwd, { until: Number.POSITIVE_INFINITY, found: result });
+    else this.quiet.delete(cwd);
+    return result;
+  }
+
+  /** How the pull request of the branch checked out in a folder stands. Someone else's is as none: it is not yours to mark ready or fix. */
+  private async standing(cwd: string): Promise<Found> {
     try {
-      const pr = parseBranchStanding(await branchPr(workingDir(id) ?? workspace.cwd));
-      if (pr) this.without.delete(id);
-      return pr;
+      const [json, me] = await Promise.all([this.options.branchPr(cwd), this.me ?? this.options.viewer()]);
+      this.me = me;
+      const pr = parseBranchStanding(json);
+      return { pr: pr?.author?.toLowerCase() === me.toLowerCase() ? pr : null };
     } catch (error) {
-      // gh fails both for a branch with no pull request and for want of a connection; only the first is an answer.
-      if (/no pull requests? found/i.test(String(error))) this.without.add(id);
-      return null;
+      // gh fails for a folder with no pull request to speak of as it does for want of a connection; only the first is an answer.
+      return /no pull requests? found|not a git repository/i.test(String(error)) ? { pr: null } : 'failed';
     }
   }
 }

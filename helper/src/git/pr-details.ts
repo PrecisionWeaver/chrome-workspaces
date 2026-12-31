@@ -73,7 +73,9 @@ export function summarizeChecks(rollup: readonly GhCheck[] | null | undefined): 
 }
 
 /** Runs in a workspace's directory: the pull request for its current branch. */
-export const GH_BRANCH_PR = 'gh pr view --json number,title,url,isDraft,reviewDecision,state,mergeable,mergedAt,statusCheckRollup';
+export const GH_BRANCH_PR = 'gh pr view --json number,title,url,isDraft,reviewDecision,state,mergeable,mergedAt,author,statusCheckRollup';
+/** The login gh is signed in as. */
+export const GH_VIEWER = 'gh api user --jq .login';
 /** A draft, titled and described from the branch's commits; gh prints the new PR's url. */
 export const GH_PR_CREATE = 'gh pr create --draft --fill';
 
@@ -111,13 +113,14 @@ export function parseBranchChecks(json: string): { pr: BranchPr; checks: PrDetai
 export function parseBranchStanding(json: string): PrStanding | null {
   const found = parseBranchChecks(json);
   if (!found) return null;
-  const { mergeable, mergedAt } = JSON.parse(json) as { mergeable?: unknown; mergedAt?: unknown };
+  const { mergeable, mergedAt, author } = JSON.parse(json) as { mergeable?: unknown; mergedAt?: unknown; author?: { login?: unknown } | null };
   return {
     state: found.pr.state,
     isDraft: found.pr.isDraft,
     conflicting: mergeable === 'CONFLICTING',
     mergedAt: typeof mergedAt === 'string' ? mergedAt : null,
     checks: found.checks,
+    author: typeof author?.login === 'string' ? author.login : null,
   };
 }
 

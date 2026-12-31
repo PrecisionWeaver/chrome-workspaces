@@ -230,9 +230,24 @@ describe('control channel', () => {
     const workspace = h.store.create({ name: 'replies', cwd: h.defaultCwd });
     h.statuses[workspace.id] = 'idle';
     h.resumeIds[workspace.id] = 'session-1';
-    h.newestPrompts['session-1'] = { key: 'have a look', at: 1 };
+    h.activityFiles[workspace.id] = join(mkdtempSync(join(tmpdir(), 'cw-replies-')), 'events.jsonl');
+    writeFileSync(
+      h.activityFiles[workspace.id]!,
+      [
+        { at: '2026-01-01T09:00:00Z', event: 'UserPromptSubmit', promptId: 'p1', summary: 'have a look' },
+        { at: '2026-01-01T09:01:00Z', event: 'Stop', promptId: 'p1' },
+      ]
+        .map((event) => `${JSON.stringify(event)}\n`)
+        .join(''),
+    );
     h.usualReplies['session-1'] = ['post it'];
-    h.branchPrJson = JSON.stringify({ number: 7, url: 'https://github.com/acme/app/pull/7', state: 'MERGED', mergedAt: '2026-01-01T10:00:00Z' });
+    h.branchPrJson = JSON.stringify({
+      number: 7,
+      url: 'https://github.com/acme/app/pull/7',
+      state: 'MERGED',
+      mergedAt: '2026-01-01T10:00:00Z',
+      author: { login: 'octocat' },
+    });
     const { ws, messages } = connectControl(h);
     await opened(ws);
     ws.send(JSON.stringify({ type: 'listReplies', id: workspace.id }));

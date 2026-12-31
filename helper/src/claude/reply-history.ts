@@ -30,14 +30,6 @@ export class ReplyHistory {
     return this.counts.wording(said);
   }
 
-  /** The newest prompt of a claude session, by `replyKey`, and when it was sent (epoch ms). */
-  newest(sessionId: string): { key: string; at: number } | null {
-    this.catchUp();
-    const key = this.counts.newest(sessionId);
-    const at = this.sentAt.get(sessionId);
-    return key === null || at === undefined ? null : { key, at };
-  }
-
   private catchUp(): void {
     let fd: number | undefined;
     try {

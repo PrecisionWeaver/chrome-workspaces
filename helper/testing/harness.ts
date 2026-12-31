@@ -51,8 +51,6 @@ export interface Harness {
   slashCommands: Record<string, SlashCommand[]>;
   /** What usually comes next in each claude session; tests set it. */
   usualReplies: Record<string, string[]>;
-  /** The newest prompt of each claude session; tests set it. */
-  newestPrompts: Record<string, { key: string; at: number }>;
   teamTemplates: Template[];
   templatesError: string | null;
   /** What the loops file holds; tests set it. */
@@ -132,7 +130,6 @@ export async function startHarness(): Promise<Harness> {
     promptsError: null as string | null,
     slashCommands: {} as Record<string, SlashCommand[]>,
     usualReplies: {} as Record<string, string[]>,
-    newestPrompts: {} as Record<string, { key: string; at: number }>,
     playedSounds: [] as string[],
     teamTemplates: [] as Template[],
     templatesError: null as string | null,
@@ -285,7 +282,6 @@ export async function startHarness(): Promise<Harness> {
     prompts,
     slashCommands: (cwd) => fakes.slashCommands[cwd] ?? [],
     usualReplies: (sessionId) => fakes.usualReplies[sessionId] ?? [],
-    newestPrompt: (sessionId) => fakes.newestPrompts[sessionId] ?? null,
     replyWording: (said) => (said.test('merged') ? 'I merged it' : null),
     repliesDelayMs: 0,
     playSound: (sound) => void fakes.playedSounds.push(sound),
@@ -301,6 +297,7 @@ export async function startHarness(): Promise<Harness> {
       if (fakes.branchPrJson === null) throw new Error('no pull requests found for branch "x"');
       return fakes.branchPrJson;
     },
+    viewer: async () => 'octocat',
     createPr: async () => {
       if (fakes.createdPrUrl === null) throw new Error('gh: a pull request for branch "x" already exists');
       return fakes.createdPrUrl;

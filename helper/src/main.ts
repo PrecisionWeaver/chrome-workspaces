@@ -26,7 +26,7 @@ import {
 import { writeHooksFile } from './claude/hooks-config';
 import { writeZshStartupFiles } from './claude/shell-init';
 import { readPlanUsage } from './claude/plan-usage';
-import { GH_BRANCH_PR, GH_PR_CREATE, GH_PR_DETAILS, GH_PR_THREADS, PR_THREADS_QUERY } from './git/pr-details';
+import { GH_BRANCH_PR, GH_PR_CREATE, GH_PR_DETAILS, GH_PR_THREADS, GH_VIEWER, PR_THREADS_QUERY } from './git/pr-details';
 import { readAllPrompts } from './store/prompts';
 import { ReplyHistory } from './claude/reply-history';
 import { readSlashCommands } from './claude/slash-commands';
@@ -264,12 +264,12 @@ const control = new ControlHub({
       const transcript = sessionState.get(id)?.transcriptPath;
       return transcript ? lastReply(transcript, since) : null;
     }),
-  newestPrompt: (sessionId) => replyHistory.newest(sessionId),
   replyWording: (said) => replyHistory.wording(said),
   templates,
   prDetails,
   prThreads,
   branchPr,
+  viewer: async () => (await gh(GH_VIEWER, { stderrAs: 'message' })).trim(),
   createPr,
   repoDirs: config.repoDirs,
   repos: () => listRepos(config.repoRoots),

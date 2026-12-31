@@ -37,8 +37,8 @@ const ASK_AGAIN_MS = 60_000;
 const ASK_ON_FOCUS_MS = 10_000;
 /** How long the key of a suggestion that has just gone is still kept from the terminal. */
 const VACATED_MS = 1000;
-/** How long after a suggestion gave way to another it does nothing. */
-const SWAPPED_MS = 500;
+/** How long a suggestion does nothing after it comes up. */
+const FRESH_MS = 500;
 
 /** The row of quick replies under the terminal: the pinned ones, then what is usually said next. */
 export function createReplyRow({ send, readBox, focusTerminal, showNotice }: ReplyRowOptions): ReplyRow {
@@ -55,7 +55,7 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
   // The pointer is on the row, where a suggestion must not change under it: a newer answer waits here until it leaves.
   let pointed = false;
   let held: readonly string[] | null = null;
-  // When a suggestion last gave way to another, whose click or key may have been meant for the one before.
+  // When a suggestion last came up, where a click or a key may have been meant for one before it.
   let changedAt = Number.NEGATIVE_INFINITY;
   let editing = false;
   // The replies on the row, in the order ⌥1 to ⌥6 reach them.
@@ -71,7 +71,7 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
 
   /** A click or a key on a reply. */
   function press(text: string, suggested: boolean, fill: boolean): void {
-    if (suggested && performance.now() - changedAt < SWAPPED_MS) return;
+    if (suggested && performance.now() - changedAt < FRESH_MS) return;
     deliver(text, fill);
   }
 
@@ -188,8 +188,7 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
 
   function suggest(next: readonly string[]): void {
     held = null;
-    // Those of a moment ago count too, though they had gone in between: a turn that ends takes its own with it.
-    if (suggestions.some((text, at) => next[at] !== text) || performance.now() - vacated.at < VACATED_MS) changedAt = performance.now();
+    if (next.some((text, at) => suggestions[at] !== text)) changedAt = performance.now();
     suggestions = next;
     draw();
   }

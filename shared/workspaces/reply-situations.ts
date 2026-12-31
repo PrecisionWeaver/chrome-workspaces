@@ -12,6 +12,17 @@ export interface PrStanding {
   /** ISO 8601; null until it is merged. */
   mergedAt: string | null;
   checks: Pick<PrDetails['checks'], 'passed' | 'failed' | 'pending'>;
+  author: string | null;
+}
+
+/** The turn a conversation is on, or was last. */
+export interface LastTurn {
+  /** What was asked, by `replyKey`. */
+  key: string;
+  /** Epoch ms. */
+  startedAt: number;
+  /** Null while claude is at it, or when it was stopped. */
+  endedAt: number | null;
 }
 
 /** What each is said with: `said` finds the person's own way of putting it among their replies (by `replyKey`), and `plain` is for one who has none. */
@@ -23,18 +34,18 @@ export const SITUATIONS: Readonly<Record<Situation, { said: RegExp; plain: strin
   },
   ready: { said: /^(mark|put|set) (it|this|the pr) (as |in )?ready( state| for review)?$/, plain: 'mark it ready' },
   merged: { said: /^(ok )?(i )?merged( it)?$/, plain: 'merged' },
-  checkIn: { said: /^how(')?s it going$|^how is it going$/, plain: "how's it going?" },
+  checkIn: { said: /^how('?s| is) it going\??$/, plain: "how's it going?" },
 };
 
 /** How long claude works on a prompt before asking after it is suggested. */
 const CHECK_IN_MS = 3 * 60_000;
 
 /**
- * What is worth saying of a pull request, most pressing first. `newest` is the conversation's newest prompt: what it
- * already said is not suggested again, and a merge is news only until something is said after it.
+ * What is worth saying of a pull request, most pressing first. What the last turn was asked is not suggested again, and
+ * a merge is news only when it came after that turn: one before its end claude made, or has been told of.
  */
-export function prSituations(pr: PrStanding, newest: { key: string; at: number }): Situation[] {
-  if (pr.state === 'MERGED') return pr.mergedAt !== null && Date.parse(pr.mergedAt) > newest.at ? ['merged'] : [];
+export function prSituations(pr: PrStanding, turn: LastTurn): Situation[] {
+  if (pr.state === 'MERGED') return pr.mergedAt !== null && turn.endedAt !== null && Date.parse(pr.mergedAt) > turn.endedAt ? ['merged'] : [];
   if (pr.state === 'CLOSED') return [];
   const { passed, failed, pending } = pr.checks;
   const found: Situation[] = [];
@@ -42,8 +53,8 @@ export function prSituations(pr: PrStanding, newest: { key: string; at: number }
   if (failed > 0) found.push('failing');
   // With none passed, the checks of a push just made have not started.
   if (pr.isDraft && !pr.conflicting && failed === 0 && pending === 0 && passed > 0) found.push('ready');
-  return found.filter((situation) => !SITUATIONS[situation].said.test(newest.key));
+  return found.filter((situation) => !SITUATIONS[situation].said.test(turn.key));
 }
 
-/** Whether claude has been at the newest prompt long enough to ask how it is going. */
-export const isLongTurn = (newest: { at: number }, now: number): boolean => now - newest.at >= CHECK_IN_MS;
+/** Whether claude has been at a turn long enough to ask how it is going. */
+export const isLongTurn = (turn: LastTurn, now: number): boolean => turn.endedAt === null && now - turn.startedAt >= CHECK_IN_MS;

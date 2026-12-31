@@ -161,12 +161,13 @@ describe('branch checks', () => {
 
   it('reads whether it conflicts, and when it was merged', () => {
     const read = (over: object) => parseBranchStanding(JSON.stringify({ number: 3, url: 'https://github.com/acme/web-app/pull/3', state: 'OPEN', ...over }));
-    expect(read({ mergeable: 'CONFLICTING', isDraft: true, mergedAt: null })).toEqual({
+    expect(read({ mergeable: 'CONFLICTING', isDraft: true, mergedAt: null, author: { login: 'octocat' } })).toEqual({
       state: 'OPEN',
       isDraft: true,
       conflicting: true,
       mergedAt: null,
       checks: { passed: 0, failed: 0, pending: 0, failing: [] },
+      author: 'octocat',
     });
     expect(read({ mergeable: 'UNKNOWN', state: 'MERGED', mergedAt: '2026-01-01T10:00:00Z' })).toMatchObject({
       state: 'MERGED',

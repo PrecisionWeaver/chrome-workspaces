@@ -47,8 +47,6 @@ export interface ControlHubOptions {
   slashCommands: (cwd: string) => SlashCommand[];
   /** What is likely said next in a workspace's claude session, likeliest first. */
   usualReplies: (sessionId: string, id: string) => string[];
-  /** The newest prompt of a claude session, by `replyKey`, and when it was sent (epoch ms). */
-  newestPrompt: (sessionId: string) => { key: string; at: number } | null;
   /** The person's own way of saying what a pattern takes; null when they have none. */
   replyWording: (said: RegExp) => string | null;
   /** How long to wait for a turn's answer to be written before working out what is said next. */
@@ -64,6 +62,8 @@ export interface ControlHubOptions {
   prThreads: (parts: { owner: string; repo: string; number: string }) => Promise<string>;
   /** Raw `gh pr view` JSON for the branch checked out in a directory; rejects when it has no pull request. */
   branchPr: (cwd: string) => Promise<string>;
+  /** The login `gh` is signed in as; rejects when it is not. */
+  viewer: () => Promise<string>;
   /** Opens a draft pull request for the branch checked out in a directory and resolves to its url. */
   createPr: (cwd: string) => Promise<string>;
   repoDirs: Record<string, string>;
