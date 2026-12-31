@@ -120,8 +120,9 @@ describe('what is inside something that moves', () => {
 
 describe('carry', () => {
   it('only redraws on its own, and carries on a slide under way without fading anything in', () => {
+    // The slides before this one ended by the real clock, and the fake one starts from nothing: it is put well past them, however slow the machine.
     vi.useFakeTimers();
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(3_600_000);
     tops = { a: 0 };
     root.append(card('a'));
     carry(() => (tops = { a: 10 }));
