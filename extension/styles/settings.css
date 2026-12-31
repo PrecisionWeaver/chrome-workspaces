@@ -849,12 +849,12 @@
   cursor: pointer;
 }
 
-.settings-btn:hover:not(:disabled) {
+.settings-btn:hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--border-strong);
   background: var(--raised);
 }
 
-.settings-btn:disabled {
+.settings-btn:is(:disabled, [aria-disabled='true']) {
   opacity: 0.45;
   cursor: default;
 }

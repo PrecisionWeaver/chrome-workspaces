@@ -14,11 +14,21 @@ describe('normalizePrefs', () => {
       figure: 'cpu',
       setupDismissed: false,
       usageRange: '14d',
+      quickReplies: true,
+      pins: ['yes', 'keep going'],
       dismissedWarnings: [],
     };
     for (const stored of [undefined, null, 'dark', 7, []]) expect(normalizePrefs(stored)).toEqual(defaults);
   });
 
+  it('keeps the pins it can use, an empty list included', () => {
+    const pins = (stored: unknown) => normalizePrefs({ pins: stored }).pins;
+    expect(pins([])).toEqual([]);
+    expect(pins([' post it ', '', 7, 'two\nlines', 'x'.repeat(201)])).toEqual(['post it']);
+    expect(pins(['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toHaveLength(6);
+    expect(pins('yes')).toEqual(['yes', 'keep going']);
+    expect(normalizePrefs({ quickReplies: false }).quickReplies).toBe(false);
+  });
   it('keeps valid values and replaces invalid ones with their defaults, field by field', () => {
     expect(normalizePrefs({ theme: 'light', density: 'compact', setupDismissed: true, usageRange: '30d', usageTrend: false, usageTrendWindow: 14 })).toEqual({
       notices: QUIET,
@@ -28,6 +38,8 @@ describe('normalizePrefs', () => {
       figure: 'cpu',
       setupDismissed: true,
       usageRange: '30d',
+      quickReplies: true,
+      pins: ['yes', 'keep going'],
       dismissedWarnings: [],
     });
     expect(normalizePrefs({ notices: 'all', theme: 'neon', density: 'tiny', usageRange: '90d', usageTrendWindow: 5 })).toEqual({
@@ -38,6 +50,8 @@ describe('normalizePrefs', () => {
       figure: 'cpu',
       setupDismissed: false,
       usageRange: '14d',
+      quickReplies: true,
+      pins: ['yes', 'keep going'],
       dismissedWarnings: [],
     });
     expect(normalizePrefs({ theme: 'dark' })).toEqual({
@@ -48,6 +62,8 @@ describe('normalizePrefs', () => {
       figure: 'cpu',
       setupDismissed: false,
       usageRange: '14d',
+      quickReplies: true,
+      pins: ['yes', 'keep going'],
       dismissedWarnings: [],
     });
   });

@@ -25,7 +25,21 @@ class FakeTerminal {
     terms.push(this);
   }
   loadAddon() {}
-  onRender() {}
+  renderListeners: (() => void)[] = [];
+  onRender(listener: () => void) {
+    this.renderListeners.push(listener);
+  }
+  /** Claude's empty input box at the foot of the screen. */
+  buffer = {
+    active: {
+      viewportY: 0,
+      baseY: 0,
+      getLine: (y: number) => {
+        const text = y === 20 || y === 22 ? '─'.repeat(40) : y === 21 ? '❯ ' : '';
+        return { length: text.length, translateToString: () => text, getCell: (x: number) => ({ getChars: () => text[x], isDim: () => 0 }) };
+      },
+    },
+  };
   open() {}
   reset() {
     this.resets++;
@@ -207,6 +221,37 @@ describe('the list', () => {
     state([ws('a'), ws('b')]);
     await flush();
     expect(rows().map((row) => row.classList.contains('current'))).toEqual([false, true]);
+  });
+});
+
+describe('quick replies', () => {
+  const replies = () => [...document.querySelectorAll<HTMLButtonElement>('#replies .reply')];
+
+  it('sends one to the workspace in view, with what is usually said next beside the pins', async () => {
+    await boot();
+    onConnected(true);
+    state([ws('a')], { a: 'idle' });
+    await flush();
+    for (const listener of term().renderListeners) listener();
+    await vi.advanceTimersByTimeAsync(150);
+    expect(sentOfType('listReplies')).toEqual([{ type: 'listReplies', id: 'a' }]);
+    onControlMessage({ type: 'replies', id: 'a', suggestions: ['post it'] });
+    replies()[2]!.click();
+    expect(sentOfType('sendText')).toEqual([{ type: 'sendText', id: 'a', text: 'post it' }]);
+    // The box on this screen stays empty, so the paste is never seen in it and Enter is not pressed.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sentOfType('pressEnter')).toEqual([]);
+    expect(lastToast()?.text).toContain('“post it” was not sent');
+  });
+
+  it('goes with the terminal when a view covers it', async () => {
+    await boot();
+    onConnected(true);
+    state([ws('a')], { a: 'idle' });
+    await flush();
+    expect($('replies').hidden).toBe(false);
+    $('new').click();
+    expect($('replies').hidden).toBe(true);
   });
 });
 

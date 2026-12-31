@@ -31,7 +31,7 @@ describe('shortcutsCard', () => {
     expect(bound.dataset.key).toBe('Keyboard shortcuts');
     expect(bound.textContent).toContain('Next workspace⌘⇧Y');
     expect(bound.textContent).toContain('Focus the panel⌘⇧K');
-    expect([...bound.querySelectorAll('kbd')].map((key) => key.textContent)).toEqual(['⌘⇧K', '⌘⇧Y', '⌘K', '⌘F', '⌘I', '⇧⏎']);
+    expect([...bound.querySelectorAll('kbd')].map((key) => key.textContent)).toEqual(['⌘⇧K', '⌘⇧Y', '⌘K', '⌘F', '⌘I', '⇧⏎', '⌥1–6']);
     const card = shortcutsCard({});
     expect(card.textContent?.match(/not bound/g)).toHaveLength(4);
     expect(card.querySelectorAll('.kv button')).toHaveLength(0);
@@ -57,13 +57,15 @@ describe('preferencesCard', () => {
     selects[1]!.dispatchEvent(new Event('change'));
     selects[2]!.value = 'week';
     selects[2]!.dispatchEvent(new Event('change'));
-    expect(changes).toEqual([{ theme: 'light' }, { density: 'compact' }, { figure: 'week' }]);
+    selects[3]!.value = 'off';
+    selects[3]!.dispatchEvent(new Event('change'));
+    expect(changes).toEqual([{ theme: 'light' }, { density: 'compact' }, { figure: 'week' }, { quickReplies: false }]);
   });
 
   it('starts each control from the saved value', () => {
     prefs = { ...prefs, theme: 'dark', density: 'compact', figure: 'memory' };
     const card = preferencesCard(handle);
     const selects = [...card.querySelectorAll<HTMLSelectElement>('select')];
-    expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'memory']);
+    expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'memory', 'on']);
   });
 });

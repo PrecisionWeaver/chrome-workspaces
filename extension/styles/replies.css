@@ -1,0 +1,102 @@
+/* The quick replies under the terminal. One height in every state, so the terminal never resizes as claude starts and stops. */
+
+#replies {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: var(--foot-bar-h);
+  padding: 0 var(--page-pad);
+  overflow: hidden;
+  background: var(--list-bg);
+  border-top: 1px solid var(--border);
+}
+
+#replies[hidden] {
+  display: none;
+}
+
+#replies .settings-btn {
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+#replies .reply {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* While the row is measured nothing gives way, so what does not fit shows as overflow. */
+#replies.measuring .reply,
+#replies .reply.suggested {
+  flex-shrink: 0;
+}
+
+#replies .reply.suggested {
+  border-style: dashed;
+}
+
+#replies .reply-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#replies kbd {
+  flex: none;
+  color: var(--muted);
+  font: 10.5px var(--ui);
+}
+
+#replies.working .reply:not([aria-disabled='true']) {
+  opacity: 0.6;
+}
+
+/* As New workspace is in the list. */
+#replies .reply-add {
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+#replies .reply-add .plus {
+  font-size: 16px;
+}
+
+#replies.short .reply-add .label {
+  display: none;
+}
+
+/* Too many pins for the width: their keys go, which leaves the short ones whole. */
+#replies.tight kbd {
+  display: none;
+}
+
+#replies.tight .reply {
+  /* Room for a "yes". */
+  min-width: 42px;
+  max-width: 28%;
+}
+
+#replies input {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--chip-h);
+  padding: 0 8px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font-size: 12px;
+  outline: none;
+}
+
+#replies input:focus {
+  border-color: var(--accent);
+}

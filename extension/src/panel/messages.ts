@@ -1,4 +1,5 @@
 import type { ControlToClient } from '../../../shared/protocol/protocol';
+import type { ReplyRow } from '../replies/reply-row';
 import type { ActivitySection } from '../activity/activity-section';
 import type { CreateView } from '../create/create-view';
 import type { SettingsView } from '../settings/settings-view';
@@ -27,6 +28,7 @@ export interface MessageViews {
   loopsView: Pick<LoopsView, 'setEdit' | 'setResult' | 'setRuns' | 'setCommands'>;
   /** The palette's search of the conversations. */
   conversations: Pick<ConversationSearch, 'receive'>;
+  replyRow: Pick<ReplyRow, 'setSuggestions'>;
 }
 
 export interface MessageHandlerOptions {
@@ -52,7 +54,7 @@ function describeRejection(request: string): string {
 
 /** Routes each message from the helper's control connection to the view it is for, and keeps the state current. */
 export function createMessageHandler({ state, views, session, tiling, showNotice, render }: MessageHandlerOptions): (message: ControlToClient) => void {
-  const { creator, git, files, settings, activity, workspaceList, loopsView, conversations } = views;
+  const { creator, git, files, settings, activity, workspaceList, loopsView, conversations, replyRow } = views;
   const figures = createFigures($<HTMLDivElement>('list-usage'));
 
   return (message) => {
@@ -61,6 +63,7 @@ export function createMessageHandler({ state, views, session, tiling, showNotice
       creator.setPrompts(message.prompts, message.error);
     }
     if (message.type === 'commands') state.commands[message.id] = message.commands;
+    if (message.type === 'replies') replyRow.setSuggestions(message);
     if (message.type === 'loops') {
       state.loops = message.loops;
       creator.setLoops(message.loops, message.error);

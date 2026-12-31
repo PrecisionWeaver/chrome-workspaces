@@ -2,6 +2,7 @@ import { DENSITIES, THEMES, type Density, type Theme } from '../../../shared/lib
 import type { SessionNotice, WorkspaceNotice } from '../../../shared/workspaces/attention';
 import { type SoundChoice, soundChoice } from '../../../shared/workspaces/notification-sounds';
 import type { ReviewNotice } from '../../../shared/workspaces/review-events';
+import { DEFAULT_PINS, MAX_PIN_LENGTH, MAX_REPLIES } from '../../../shared/workspaces/quick-replies';
 import { DEFAULT_USAGE_RANGE, USAGE_RANGES, type UsageRangeId } from '../../../shared/usage/usage';
 
 /** The figures at the foot of the list, in the order they are cycled through, and what Settings calls each. */
@@ -44,6 +45,10 @@ export interface Prefs {
   usageRange: UsageRangeId;
   /** Settings warnings dismissed, by `warningKey`; each is forgotten once its warning clears. */
   dismissedWarnings: string[];
+  /** Whether the row of quick replies shows under the terminal. */
+  quickReplies: boolean;
+  /** The replies pinned to it, in order. */
+  pins: string[];
 }
 
 const DEFAULTS: Omit<Prefs, 'notices'> = {
@@ -54,6 +59,8 @@ const DEFAULTS: Omit<Prefs, 'notices'> = {
   setupDismissed: false,
   usageRange: DEFAULT_USAGE_RANGE,
   dismissedWarnings: [],
+  quickReplies: true,
+  pins: [...DEFAULT_PINS],
 };
 
 const record = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
@@ -81,6 +88,15 @@ function noticePrefs(stored: Record<string, unknown>): Record<NoticeKind, Notice
   return Object.fromEntries(NOTICE_KINDS.map((kind) => [kind, read(kind)])) as Record<NoticeKind, NoticePref>;
 }
 
+/** The stored pins that can be used; none is a choice, so only a missing list gets the default ones. */
+function storedPins(value: unknown): string[] {
+  if (!Array.isArray(value)) return [...DEFAULT_PINS];
+  return value
+    .flatMap((pin) => (typeof pin === 'string' ? [pin.trim()] : []))
+    .filter((pin) => pin !== '' && pin.length <= MAX_PIN_LENGTH && !/[\r\n]/.test(pin))
+    .slice(0, MAX_REPLIES);
+}
+
 /** Stored preferences with anything missing or invalid replaced by its default, since storage can hold anything. */
 export function normalizePrefs(stored: unknown): Prefs {
   const p = record(stored);
@@ -93,6 +109,8 @@ export function normalizePrefs(stored: unknown): Prefs {
     setupDismissed: p.setupDismissed === true,
     usageRange: USAGE_RANGES.some((range) => range.id === p.usageRange) ? (p.usageRange as UsageRangeId) : DEFAULT_USAGE_RANGE,
     dismissedWarnings: Array.isArray(p.dismissedWarnings) ? p.dismissedWarnings.filter((k): k is string => typeof k === 'string') : DEFAULTS.dismissedWarnings,
+    quickReplies: p.quickReplies !== false,
+    pins: storedPins(p.pins),
   };
 }
 

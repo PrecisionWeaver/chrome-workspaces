@@ -198,6 +198,51 @@ describe('control channel', () => {
     ws.close();
   });
 
+  it('presses Enter on what was pasted, but not while claude is at a prompt', async () => {
+    const workspace = h.store.create({ name: 'reply', cwd: h.defaultCwd });
+    const idle = h.store.create({ name: 'closed', cwd: h.defaultCwd });
+    const session = h.sessions.create({ id: workspace.id, command: '/bin/cat', args: [], cwd: h.defaultCwd });
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    const answers = () => messages.filter((m) => m.type === 'sent');
+    const press = (id: string) => ws.send(JSON.stringify({ type: 'pressEnter', id }));
+    // cat repeats a line only once Enter is pressed.
+    const shown = () => session.snapshot().split('keep going').length - 1;
+    ws.send(JSON.stringify({ type: 'sendText', id: workspace.id, text: 'keep going' }));
+    await waitFor(() => shown() === 1);
+    h.statuses[workspace.id] = 'needs_input';
+    h.waiting[workspace.id] = { type: 'permission_prompt', message: '' };
+    press(workspace.id);
+    press(idle.id);
+    await waitFor(() => answers().length === 3);
+    expect(answers()[1]).toMatchObject({ ok: false, message: expect.stringContaining('waiting on a prompt') });
+    expect(answers()[2]).toMatchObject({ ok: false, message: expect.stringContaining('no running terminal') });
+    expect(shown()).toBe(1);
+
+    h.statuses[workspace.id] = 'idle';
+    delete h.waiting[workspace.id];
+    press(workspace.id);
+    await waitFor(() => shown() === 2);
+    ws.close();
+  });
+
+  it('suggests what usually comes next in the conversation, without commands the directory lacks', async () => {
+    const workspace = h.store.create({ name: 'replies', cwd: h.defaultCwd });
+    const fresh = h.store.create({ name: 'fresh', cwd: h.defaultCwd });
+    h.resumeIds[workspace.id] = 'session-1';
+    h.usualReplies['session-1'] = ['/test', 'post it', '/deploy'];
+    h.slashCommands[h.defaultCwd] = [{ name: 'test', kind: 'command', description: '', argumentHint: '' }];
+    const { ws, messages } = connectControl(h);
+    await opened(ws);
+    ws.send(JSON.stringify({ type: 'listReplies', id: workspace.id }));
+    ws.send(JSON.stringify({ type: 'listReplies', id: fresh.id }));
+    await waitFor(() => messages.filter((m) => m.type === 'replies').length === 2);
+    expect(messages.filter((m) => m.type === 'replies')).toEqual([
+      { type: 'replies', id: workspace.id, suggestions: ['/test', 'post it'] },
+      { type: 'replies', id: fresh.id, suggestions: [] },
+    ]);
+    ws.close();
+  });
   it("lists a workspace's earlier conversations, and resumes one by ending the session with a reset", async () => {
     const workspace = h.store.create({ name: 'w', cwd: h.defaultCwd });
     const past = { id: '169128c8-8b10-48e0-993f-a743c8fad9ef', startedAt: '2026-01-01T10:00:00Z', status: null, firstPrompt: 'fix it', codeMode: null };

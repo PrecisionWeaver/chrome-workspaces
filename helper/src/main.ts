@@ -28,6 +28,7 @@ import { writeZshStartupFiles } from './claude/shell-init';
 import { readPlanUsage } from './claude/plan-usage';
 import { GH_BRANCH_PR, GH_PR_CREATE, GH_PR_DETAILS, GH_PR_THREADS, PR_THREADS_QUERY } from './git/pr-details';
 import { readAllPrompts } from './store/prompts';
+import { ReplyHistory } from './claude/reply-history';
 import { readSlashCommands } from './claude/slash-commands';
 import { readTemplatesFile } from './store/templates-file';
 import { readLoopsFile } from './store/loops-file';
@@ -244,6 +245,7 @@ const resumeOverride = new Map<string, string>();
 // Workspaces whose next start is a new conversation: one switched between Code Mode on and off.
 const freshStart = new Set<string>();
 const seen = new SeenStore(join(DATA_DIR, 'seen.json'), console.log);
+const replyHistory = new ReplyHistory(join(homedir(), '.claude', 'history.jsonl'), console.log);
 const control = new ControlHub({
   store,
   sessions,
@@ -257,6 +259,11 @@ const control = new ControlHub({
   prompts,
   loops,
   slashCommands: (cwd) => readSlashCommands(cwd, join(homedir(), '.claude')),
+  usualReplies: (sessionId, id) =>
+    replyHistory.after(sessionId, (since) => {
+      const transcript = sessionState.get(id)?.transcriptPath;
+      return transcript ? lastReply(transcript, since) : null;
+    }),
   templates,
   prDetails,
   prThreads,

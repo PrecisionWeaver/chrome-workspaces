@@ -26,7 +26,7 @@ export const SHORTCUTS = [
   ['prev-workspace', 'Previous workspace'],
 ] as const;
 
-/** Theme, density and the collapsed list's figure; each change is saved as it is made. */
+/** Theme, density, the collapsed list's figure and whether the quick replies show; each change is saved as it is made. */
 export function preferencesCard(prefs: PrefsHandle): HTMLElement {
   return card(
     'Preferences',
@@ -45,6 +45,9 @@ export function preferencesCard(prefs: PrefsHandle): HTMLElement {
       },
       (figure) => FIGURES[figure],
     ),
+    choice('Quick replies', ['on', 'off'] as const, prefs.get().quickReplies ? 'on' : 'off', (value) => {
+      prefs.set({ quickReplies: value === 'on' });
+    }),
   );
 }
 
@@ -54,6 +57,7 @@ const PANEL_KEYS = [
   ['⌘F', 'Find in the terminal', 'Ctrl+F outside macOS.'],
   ['⌘I', 'Focus the terminal', 'Ctrl+I outside macOS.'],
   ['⇧⏎', 'New line in claude', 'Types a new line without sending.'],
+  ['⌥1–6', 'Send a quick reply', 'With ⇧ as well, fills it in without sending.'],
 ] as const;
 
 /** A shortcut's row, its key drawn as a keycap at the right. */
