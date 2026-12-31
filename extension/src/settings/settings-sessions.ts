@@ -235,9 +235,8 @@ export function workspacesCard(ctx: SettingsContext, state: SessionsState, s: Sy
   const total = counted.reduce((sum, t) => sum + newTokens(t), 0);
   const { kb, cpu } = resourceTotal(s);
   const list = el('div', '', 'sessions');
-  // Running workspaces first, since those are the ones using the machine.
   const warnMb = s.config.limits.memoryWarnMb;
-  list.append(...[...s.sessions].sort((a, b) => Number(b.pid !== null) - Number(a.pid !== null)).map((x) => sessionRow(ctx, state, x, warnMb)));
+  list.append(...s.sessions.map((x) => sessionRow(ctx, state, x, warnMb)));
   if (s.sessions.length === 0) list.append(el('div', 'No workspaces yet.', 'settings-empty'));
   return card(
     `Workspaces · ${running} running${counted.length ? ` · ${formatTokens(total)} tokens` : ''}`,

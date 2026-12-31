@@ -219,6 +219,7 @@ let overlayShown = false;
 
 function render(): void {
   workspaceList.render();
+  settings.setWorkspaces(state.workspaces);
   launcher.renderReviews(state.reviews, state.workspaces);
   const workspace = state.current();
   // The panes shown are those of the group the workspace in view is in.

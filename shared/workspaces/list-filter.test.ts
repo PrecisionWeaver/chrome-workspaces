@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Workspace } from '../protocol/workspace';
-import { filterList, workspaceMatches } from './list-filter';
+import { filterList, inListOrder, workspaceMatches } from './list-filter';
 
 const ws = (id: string, name: string, extra: Partial<Workspace> = {}): Workspace => ({
   id,
@@ -91,5 +91,19 @@ describe('filterList', () => {
       expect(shape(filterList(family, {}, 'watch shop', {}, new Set(['w'])))).toEqual([]);
       expect(shape(filterList(family, {}, 'shop#2', {}, new Set(['w'])))).toEqual([['shop#2', null, false, 0]]);
     });
+  });
+});
+
+describe('inListOrder', () => {
+  const items = ['a', 'b', 'c', 'gone', 'lost'].map((id) => ({ id }));
+  const ids = (list: { id: string }[]) => list.map((item) => item.id);
+
+  it('follows the list, with nested workspaces under their parent and unknown ones last', () => {
+    const list = [ws('c', 'Gamma'), ws('a', 'Alpha'), ws('b', 'Beta', { parent: 'c' })];
+    expect(ids(inListOrder(items, list))).toEqual(['c', 'b', 'a', 'gone', 'lost']);
+  });
+
+  it('keeps the order given when the list is not known yet', () => {
+    expect(ids(inListOrder(items, []))).toEqual(['a', 'b', 'c', 'gone', 'lost']);
   });
 });
