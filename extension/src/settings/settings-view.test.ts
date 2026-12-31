@@ -438,7 +438,7 @@ describe('the cards', () => {
       await flush();
       await open();
       const selects = [...card('Preferences').querySelectorAll<HTMLSelectElement>('select')];
-      expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'memory']);
+      expect(selects.map((select) => select.value)).toEqual(['dark', 'compact', 'memory', 'on']);
       expect(card('Notifications').querySelector<HTMLInputElement>('[data-focus="notice-question"]')!.checked).toBe(true);
     });
 
@@ -475,6 +475,7 @@ describe('the cards', () => {
         ['System', 'Dark', 'Light'],
         ['Comfortable', 'Compact'],
         ['CPU', 'Memory', '5-hour limit', 'Weekly limit'],
+        ['On', 'Off'],
       ]);
     });
 
@@ -500,6 +501,8 @@ describe('the cards', () => {
         notices: { ...normalizePrefs(undefined).notices, question: { on: true, sound: 'default' } },
         setupDismissed: false,
         usageRange: '14d',
+        quickReplies: true,
+        pins: ['yes', 'keep going'],
         dismissedWarnings: [],
       });
     });
