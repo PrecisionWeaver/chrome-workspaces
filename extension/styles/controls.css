@@ -42,8 +42,9 @@ select,
   padding-bottom: 0;
 }
 
-/* The loop strip's Stop and Resume, as tall as its step chips. */
-#loop-strip .settings-btn {
+/* The buttons on the bars around the terminal: the loop strip's Stop and Resume, as tall as its step chips, and the quick replies. */
+#loop-strip .settings-btn,
+#replies .settings-btn {
   min-height: var(--chip-h);
   padding-top: 0;
   padding-bottom: 0;

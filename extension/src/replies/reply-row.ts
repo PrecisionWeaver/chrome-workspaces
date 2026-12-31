@@ -138,7 +138,7 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
   }
 
   function replyButton(text: string, slot: number, suggested: boolean): HTMLButtonElement {
-    const node = el('button', '', suggested ? 'reply suggested' : 'reply');
+    const node = el('button', '', `settings-btn reply${suggested ? ' suggested' : ''}`);
     node.type = 'button';
     node.append(el('span', text, 'reply-text'), el('kbd', `⌥${slot + 1}`));
     node.dataset.focus = `reply:${text}`;

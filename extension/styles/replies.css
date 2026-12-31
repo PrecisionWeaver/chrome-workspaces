@@ -17,20 +17,17 @@
   display: none;
 }
 
+#replies .settings-btn {
+  padding: 0 8px;
+  font-size: 12px;
+}
+
 #replies .reply {
   display: flex;
   flex: 0 1 auto;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  height: var(--chip-h);
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12px;
-  cursor: pointer;
 }
 
 /* While the row is measured nothing gives way, so what does not fit shows as overflow. */
@@ -41,10 +38,6 @@
 
 #replies .reply.suggested {
   border-style: dashed;
-}
-
-#replies .reply:hover {
-  border-color: var(--accent);
 }
 
 #replies .reply-text {
@@ -59,14 +52,8 @@
   font: 10.5px var(--ui);
 }
 
-#replies.working .reply {
+#replies.working .reply:not([aria-disabled='true']) {
   opacity: 0.6;
-}
-
-#replies .reply[aria-disabled='true'] {
-  border-color: var(--border);
-  opacity: 0.4;
-  cursor: default;
 }
 
 /* As New workspace is in the list. */
@@ -105,16 +92,11 @@
   padding: 0 8px;
   background: var(--bg);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   font-size: 12px;
   outline: none;
 }
 
 #replies input:focus {
   border-color: var(--accent);
-}
-
-#replies .settings-btn {
-  min-height: var(--chip-h);
-  padding: 0 8px;
 }
