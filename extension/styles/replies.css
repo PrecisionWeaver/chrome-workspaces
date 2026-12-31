@@ -1,15 +1,15 @@
-/* The quick replies under the terminal. One height in every state, so the terminal never resizes as claude starts and stops. */
+/* The quick replies under the terminal, drawn as the list beside it is: flat rows with a numbered badge. One height in every state, so the terminal never resizes as claude starts and stops. */
 
 #replies {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   box-sizing: border-box;
   height: var(--bar-h);
-  padding: 0 var(--page-pad);
+  padding: 0 8px;
   overflow: hidden;
-  background: var(--raised);
+  background: var(--list-bg);
   border-top: 1px solid var(--border);
 }
 
@@ -24,12 +24,11 @@
   gap: 6px;
   min-width: 0;
   height: var(--chip-h);
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
   color: var(--text);
-  font-size: 12px;
   cursor: pointer;
 }
 
@@ -39,12 +38,27 @@
   flex-shrink: 0;
 }
 
+/* What is suggested is quieter than what was pinned, and set apart from it by a line. */
 #replies .reply.suggested {
-  border-style: dashed;
+  color: var(--muted);
 }
 
-#replies .reply:hover {
-  border-color: var(--accent);
+#replies .reply:not(.suggested) + .reply.suggested {
+  position: relative;
+  margin-left: 13px;
+}
+
+#replies .reply:not(.suggested) + .reply.suggested::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  height: 14px;
+  border-left: 1px solid var(--border-strong);
+}
+
+#replies .reply:not([aria-disabled='true']):hover {
+  background: var(--surface);
+  color: var(--text);
 }
 
 #replies .reply-text {
@@ -55,16 +69,20 @@
 
 #replies kbd {
   flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--raised);
   color: var(--muted);
-  font: 10.5px var(--ui);
+  font: 600 10px var(--mono);
 }
-
 #replies.working .reply {
   opacity: 0.6;
 }
 
 #replies .reply[aria-disabled='true'] {
-  border-color: var(--border);
   opacity: 0.4;
   cursor: default;
 }
@@ -74,14 +92,15 @@
   margin-left: auto;
 }
 
-/* Too many pins for the width: their keys go, which leaves the short ones whole. */
+/* Too many pins for the width: their badges go, which leaves the short ones whole. */
 #replies.tight kbd {
   display: none;
 }
 
 #replies.tight .reply {
+  padding: 0 6px;
   /* Room for a "yes". */
-  min-width: 42px;
+  min-width: 36px;
   max-width: 28%;
 }
 

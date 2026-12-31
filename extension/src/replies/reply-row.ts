@@ -140,7 +140,7 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
   function replyButton(text: string, slot: number, suggested: boolean): HTMLButtonElement {
     const node = el('button', '', suggested ? 'reply suggested' : 'reply');
     node.type = 'button';
-    node.append(el('span', text, 'reply-text'), el('kbd', `⌥${slot + 1}`));
+    node.append(el('kbd', String(slot + 1)), el('span', text, 'reply-text'));
     node.dataset.focus = `reply:${text}`;
     node.title = `${text} (⌥${slot + 1})\nClick to send, ⌥-click to fill it in`;
     // Not `disabled`, which would also stop the right-click menu.
