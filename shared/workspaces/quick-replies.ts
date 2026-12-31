@@ -117,6 +117,12 @@ export class ReplyCounts {
     });
   }
 
+  /** The commonest reply that `said` takes, in its commonest spelling, once it has been said often enough to be the person's own way of putting it. */
+  wording(said: RegExp): string | null {
+    const own = [...this.said].filter(([key, count]) => count >= MIN_COUNT && said.test(key)).sort((a, b) => b[1] - a[1])[0];
+    return own ? this.spelling(own[0]) : null;
+  }
+
   private spelling(key: string): string {
     return [...(this.spellings.get(key) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? key;
   }

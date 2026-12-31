@@ -77,7 +77,11 @@ beforeEach(() => {
 describe('routing', () => {
   it.each<[ControlToClient, () => ReturnType<typeof vi.fn>, unknown[]]>([
     [{ type: 'prompts', prompts: [], error: null }, () => views.creator.setPrompts, [[], null]],
-    [{ type: 'replies', id: 'a', suggestions: ['post it'] }, () => views.replyRow.setSuggestions, [{ type: 'replies', id: 'a', suggestions: ['post it'] }]],
+    [
+      { type: 'replies', id: 'a', mode: 'ready', suggestions: ['post it'] },
+      () => views.replyRow.setSuggestions,
+      [{ type: 'replies', id: 'a', mode: 'ready', suggestions: ['post it'] }],
+    ],
     [{ type: 'loopsEdit', edit: null, error: 'bad' }, () => views.loopsView.setEdit, [{ type: 'loopsEdit', edit: null, error: 'bad' }]],
     [{ type: 'loopsResult', ok: true, message: 'Saved.' }, () => views.loopsView.setResult, [{ type: 'loopsResult', ok: true, message: 'Saved.' }]],
     [{ type: 'templates', templates: [], error: 'bad' }, () => views.creator.setTemplates, [[], 'bad']],

@@ -24,6 +24,12 @@ export class ReplyHistory {
     return this.counts.after(sessionId, (at !== undefined && said(new Date(at).toISOString())) || '');
   }
 
+  /** The person's own way of saying what `said` takes; null when they have none. */
+  wording(said: RegExp): string | null {
+    this.catchUp();
+    return this.counts.wording(said);
+  }
+
   private catchUp(): void {
     let fd: number | undefined;
     try {

@@ -31,8 +31,14 @@ const ENTER_MS = 300;
 /** How often after that the box is looked at for the pasted text, and when to stop looking. */
 const LOOK_MS = 50;
 const GIVE_UP_MS = 1500;
+/** How often it is asked whether the suggestions have changed: a pull request merged in the browser, a turn that goes on. */
+const ASK_AGAIN_MS = 60_000;
+/** Coming back to the panel asks at once, but not more often than this. */
+const ASK_ON_FOCUS_MS = 10_000;
 /** How long the key of a suggestion that has just gone is still kept from the terminal. */
 const VACATED_MS = 1000;
+/** How long a suggestion does nothing after it comes up. */
+const FRESH_MS = 500;
 
 /** The row of quick replies under the terminal: the pinned ones, then what is usually said next. */
 export function createReplyRow({ send, readBox, focusTerminal, showNotice }: ReplyRowOptions): ReplyRow {
@@ -44,8 +50,13 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
   let box = false;
   let connected = false;
   let suggestions: readonly string[] = [];
-  // Asked for once as a turn ends, so they do not change under the pointer.
-  let asked = false;
+  /** When they were asked for; null until then. */
+  let askedAt: number | null = null;
+  // The pointer is on the row, where a suggestion must not change under it: a newer answer waits here until it leaves.
+  let pointed = false;
+  let held: readonly string[] | null = null;
+  // When a suggestion last came up, where a click or a key may have been meant for one before it.
+  let changedAt = Number.NEGATIVE_INFINITY;
   let editing = false;
   // The replies on the row, in the order ⌥1 to ⌥6 reach them.
   let slots: string[] = [];
@@ -57,6 +68,12 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
   let vacated = { count: 0, at: Number.NEGATIVE_INFINITY };
 
   const enabled = (): boolean => connected && box && mode !== 'off' && mode !== 'blocked';
+
+  /** A click or a key on a reply. */
+  function press(text: string, suggested: boolean, fill: boolean): void {
+    if (suggested && performance.now() - changedAt < FRESH_MS) return;
+    deliver(text, fill);
+  }
 
   /** Pastes a reply, and sends it unless it is only to be filled in or there is a draft for it to join. */
   function deliver(text: string, fill: boolean): void {
@@ -145,7 +162,7 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
     node.title = `${text} (⌥${slot + 1})\nClick to send, ⌥-click to fill it in`;
     // Not `disabled`, which would also stop the right-click menu.
     node.setAttribute('aria-disabled', String(!enabled()));
-    node.addEventListener('click', (event) => deliver(text, event.altKey));
+    node.addEventListener('click', (event) => press(text, suggested, event.altKey));
     node.addEventListener('contextmenu', (event) => {
       event.preventDefault();
       if (!suggested) return pinMenu(event, slot);
@@ -154,14 +171,33 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
     return node;
   }
 
+  /** Whether claude is somewhere suggestions are for: waiting for a message, or at work. */
+  const suggesting = (): boolean => mode === 'ready' || mode === 'working';
+
+  /** Asks what to suggest; `again`, whether that has changed since. */
+  function ask(again: boolean): void {
+    if (!on || id === undefined || !connected || !suggesting()) return;
+    askedAt = performance.now();
+    send({ type: 'listReplies', id, ...(again ? { again } : {}) });
+  }
+
+  function askAgain(after: number): void {
+    if (askedAt === null || document.visibilityState !== 'visible' || performance.now() - askedAt < after) return;
+    ask(true);
+  }
+
+  function suggest(next: readonly string[]): void {
+    held = null;
+    if (next.some((text, at) => suggestions[at] !== text)) changedAt = performance.now();
+    suggestions = next;
+    draw();
+  }
+
   function draw(force = false): void {
     row.hidden = !on || id === undefined;
     if (row.hidden || editing) return;
-    if (mode === 'ready' && connected && !asked) {
-      asked = true;
-      send({ type: 'listReplies', id: id as string });
-    }
-    const suggested = mode === 'ready' && enabled() ? shownSuggestions(pins, suggestions) : [];
+    if (askedAt === null) ask(false);
+    const suggested = suggesting() && enabled() ? shownSuggestions(pins, suggestions) : [];
     const key = JSON.stringify([pins, suggested, enabled(), mode]);
     if (key === drawn && !force) return;
     drawn = key;
@@ -193,7 +229,8 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
 
   function forgetSuggestions(): void {
     suggestions = [];
-    asked = false;
+    held = null;
+    askedAt = null;
   }
 
   const follow = (prefs: Prefs): void => {
@@ -203,6 +240,16 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
   };
   void loadPrefs().then(follow);
   onPrefsChange(follow);
+
+  setInterval(() => askAgain(ASK_AGAIN_MS), ASK_ON_FOCUS_MS);
+  window.addEventListener('focus', () => askAgain(ASK_ON_FOCUS_MS));
+  row.addEventListener('mouseenter', () => {
+    pointed = true;
+  });
+  row.addEventListener('mouseleave', () => {
+    pointed = false;
+    if (held) suggest(held);
+  });
 
   let width = 0;
   new ResizeObserver(() => {
@@ -230,7 +277,7 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
       if (text === undefined && !missed) return;
       event.preventDefault();
       event.stopPropagation();
-      if (text !== undefined && !event.repeat) deliver(text, event.shiftKey);
+      if (text !== undefined && !event.repeat) press(text, slot > pins.length, event.shiftKey);
     },
     true,
   );
@@ -238,7 +285,7 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
   return {
     render(workspace, status, waiting) {
       const next = repliesMode(status, waiting);
-      if (workspace?.id !== id || next !== 'ready') forgetSuggestions();
+      if (workspace?.id !== id || next !== mode) forgetSuggestions();
       id = workspace?.id;
       mode = next;
       draw();
@@ -248,9 +295,10 @@ export function createReplyRow({ send, readBox, focusTerminal, showNotice }: Rep
       draw();
     },
     setSuggestions(message) {
-      if (message.id !== id || mode !== 'ready') return;
-      suggestions = message.suggestions;
-      draw();
+      // Worked out for a claude that has since moved on.
+      if (message.id !== id || message.mode !== mode) return;
+      if (pointed && suggestions.length > 0) held = message.suggestions;
+      else suggest(message.suggestions);
     },
     setConnected(next) {
       connected = next;

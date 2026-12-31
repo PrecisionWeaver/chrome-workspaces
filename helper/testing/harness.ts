@@ -282,6 +282,7 @@ export async function startHarness(): Promise<Harness> {
     prompts,
     slashCommands: (cwd) => fakes.slashCommands[cwd] ?? [],
     usualReplies: (sessionId) => fakes.usualReplies[sessionId] ?? [],
+    replyWording: (said) => (said.test('merged') ? 'I merged it' : null),
     repliesDelayMs: 0,
     playSound: (sound) => void fakes.playedSounds.push(sound),
     templates,
@@ -296,6 +297,7 @@ export async function startHarness(): Promise<Harness> {
       if (fakes.branchPrJson === null) throw new Error('no pull requests found for branch "x"');
       return fakes.branchPrJson;
     },
+    viewer: async () => 'octocat',
     createPr: async () => {
       if (fakes.createdPrUrl === null) throw new Error('gh: a pull request for branch "x" already exists');
       return fakes.createdPrUrl;

@@ -289,6 +289,13 @@ While Claude works, the pins stay usable and Claude queues what you send. At a p
 
 Suggestions are learned on your Mac from Claude Code's own prompt history, across all your projects: a reply is suggested once it has followed the last thing you said at least five times, and at least 10% of the time. One you say all the time (at least 25 times, and 1% of everything you type) is suggested too when the last paragraph of Claude's answer has its words: "post it" when Claude offers to post something. `/clear`, `/compact` and `exit` are never suggested, nor are commands that open a menu, but you can pin them. The row is in the side panel's own terminal, not in side-by-side panes, the grid or a pop-out. **Quick replies** in Settings' Preferences turns it off.
 
+Two kinds of suggestion go by how things stand instead, in your own words when you have a usual way of putting it:
+
+- **The branch's pull request**, asked of GitHub as a turn ends, then once a minute while Claude waits and the panel is open, and when you come back to the panel (not for a branch that had none, until the next turn ends). "fix the merge conflicts" and "fix the failing checks" show when there are some, "mark it ready" on a draft whose checks have passed, and "merged" when you merge it after Claude's turn. Only your own pull requests count.
+- **A long turn.** "how's it going?" shows once Claude has been working on your last message for three minutes.
+
+Suggestions that are showing do not change while the pointer is on the row, and one that has just come up takes no click or key for half a second, in case it was meant for another.
+
 ## Send to workspace
 
 Right-click selected text, a link or a page and choose **Send to workspace** to paste it into that workspace's terminal. It is pasted, never submitted, and control characters are stripped. The workspace's terminal must already be open. To paste a saved prompt instead, use `⌘K` (see above).

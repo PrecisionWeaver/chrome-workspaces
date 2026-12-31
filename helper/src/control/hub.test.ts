@@ -226,23 +226,41 @@ describe('control channel', () => {
     ws.close();
   });
 
-  it('suggests what usually comes next in the conversation, without commands the directory lacks', async () => {
+  it('suggests replies for a workspace, from its pull request and what is usually said', async () => {
     const workspace = h.store.create({ name: 'replies', cwd: h.defaultCwd });
-    const fresh = h.store.create({ name: 'fresh', cwd: h.defaultCwd });
+    h.statuses[workspace.id] = 'idle';
     h.resumeIds[workspace.id] = 'session-1';
-    h.usualReplies['session-1'] = ['/test', 'post it', '/deploy'];
-    h.slashCommands[h.defaultCwd] = [{ name: 'test', kind: 'command', description: '', argumentHint: '' }];
+    h.activityFiles[workspace.id] = join(mkdtempSync(join(tmpdir(), 'cw-replies-')), 'events.jsonl');
+    writeFileSync(
+      h.activityFiles[workspace.id]!,
+      [
+        { at: '2026-01-01T09:00:00Z', event: 'UserPromptSubmit', promptId: 'p1', summary: 'have a look' },
+        { at: '2026-01-01T09:01:00Z', event: 'Stop', promptId: 'p1' },
+      ]
+        .map((event) => `${JSON.stringify(event)}\n`)
+        .join(''),
+    );
+    h.usualReplies['session-1'] = ['post it'];
+    h.branchPrJson = JSON.stringify({
+      number: 7,
+      url: 'https://github.com/acme/app/pull/7',
+      state: 'MERGED',
+      mergedAt: '2026-01-01T10:00:00Z',
+      author: { login: 'octocat' },
+    });
     const { ws, messages } = connectControl(h);
     await opened(ws);
     ws.send(JSON.stringify({ type: 'listReplies', id: workspace.id }));
-    ws.send(JSON.stringify({ type: 'listReplies', id: fresh.id }));
-    await waitFor(() => messages.filter((m) => m.type === 'replies').length === 2);
-    expect(messages.filter((m) => m.type === 'replies')).toEqual([
-      { type: 'replies', id: workspace.id, suggestions: ['/test', 'post it'] },
-      { type: 'replies', id: fresh.id, suggestions: [] },
-    ]);
+    await waitFor(() => messages.some((m) => m.type === 'replies'));
+    expect(messages.find((m) => m.type === 'replies')).toEqual({
+      type: 'replies',
+      id: workspace.id,
+      mode: 'ready',
+      suggestions: ['I merged it', 'post it'],
+    });
     ws.close();
   });
+
   it("lists a workspace's earlier conversations, and resumes one by ending the session with a reset", async () => {
     const workspace = h.store.create({ name: 'w', cwd: h.defaultCwd });
     const past = { id: '169128c8-8b10-48e0-993f-a743c8fad9ef', startedAt: '2026-01-01T10:00:00Z', status: null, firstPrompt: 'fix it', codeMode: null };
