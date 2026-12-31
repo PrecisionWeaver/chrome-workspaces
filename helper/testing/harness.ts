@@ -50,7 +50,8 @@ export interface Harness {
   /** What the fake reader finds in each directory; tests set it. */
   slashCommands: Record<string, SlashCommand[]>;
   /** What usually comes next in each claude session; tests set it. */
-  usualReplies: Record<string, string[]>;  teamTemplates: Template[];
+  usualReplies: Record<string, string[]>;
+  teamTemplates: Template[];
   templatesError: string | null;
   /** What the loops file holds; tests set it. */
   loopsFile: Loop[];

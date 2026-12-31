@@ -136,7 +136,8 @@ export function isControlToHelper(value: unknown): value is ControlToHelper {
         m.text.length > 0 &&
         m.text.length <= MAX_SEND_TEXT &&
         (m.submit === undefined || typeof m.submit === 'boolean')
-      );    case 'order':
+      );
+    case 'order':
       return Array.isArray(m.ids) && m.ids.length <= 500 && m.ids.every((id) => typeof id === 'string');
     case 'move':
       return typeof m.id === 'string' && Number.isInteger(m.index) && (m.index as number) >= 0;

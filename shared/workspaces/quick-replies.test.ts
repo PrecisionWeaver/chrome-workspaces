@@ -5,7 +5,7 @@ import { isOffered, ReplyCounts, repliesMode, replyKey, shownSuggestions } from 
 function said(counts: ReplyCounts, times: number, ...prompts: string[]): void {
   for (let i = 0; i < times; i++) for (const prompt of prompts) counts.add(`${prompts.join()}-${i}`, prompt);
 }
-function after(counts: ReplyCounts, prompt: string): string[] {
+function nextAfter(counts: ReplyCounts, prompt: string): string[] {
   counts.add('now', prompt);
   return counts.after('now');
 }
@@ -25,16 +25,16 @@ describe('ReplyCounts', () => {
     said(counts, 6, 'draft it', 'post it');
     said(counts, 2, 'draft it', 'Post it pls');
     said(counts, 5, 'draft it', 'try again');
-    expect(after(counts, 'Draft it!')).toEqual(['post it', 'try again']);
+    expect(nextAfter(counts, 'Draft it!')).toEqual(['post it', 'try again']);
   });
 
   it('suggests nothing seen under five times, or under 15% of the time', () => {
     const counts = new ReplyCounts();
     said(counts, 4, 'draft it', 'post it');
-    expect(after(counts, 'draft it')).toEqual([]);
+    expect(nextAfter(counts, 'draft it')).toEqual([]);
     said(counts, 5, 'yes', 'merged');
     for (let i = 0; i < 40; i++) said(counts, 1, 'yes', `something else ${i}`);
-    expect(after(counts, 'yes')).toEqual([]);
+    expect(nextAfter(counts, 'yes')).toEqual([]);
   });
 
   it('keeps sessions apart when their prompts are interleaved', () => {
@@ -44,23 +44,23 @@ describe('ReplyCounts', () => {
       counts.add(`b${i}`, 'hello');
       counts.add(`a${i}`, 'post it');
     }
-    expect(after(counts, 'draft it')).toEqual(['post it']);
-    expect(after(counts, 'hello')).toEqual([]);
+    expect(nextAfter(counts, 'draft it')).toEqual(['post it']);
+    expect(nextAfter(counts, 'hello')).toEqual([]);
     expect(counts.after('never seen')).toEqual([]);
   });
 
   it('never suggests what ends or discards something, a paste, several lines or a long text', () => {
     const counts = new ReplyCounts();
     for (const next of ['/clear', 'exit', '[Pasted text #1 +4 lines]', 'one\ntwo', 'x'.repeat(61)]) said(counts, 9, 'merged', next);
-    expect(after(counts, 'merged')).toEqual([]);
+    expect(nextAfter(counts, 'merged')).toEqual([]);
   });
 
   it('counts a command with arguments as the one before, but suggests it bare only', () => {
     const counts = new ReplyCounts();
     said(counts, 6, '/implement PROJ-123', '/test');
     said(counts, 6, '/plan', '/implement PROJ-123');
-    expect(after(counts, '/implement')).toEqual(['/test']);
-    expect(after(counts, '/plan')).toEqual([]);
+    expect(nextAfter(counts, '/implement')).toEqual(['/test']);
+    expect(nextAfter(counts, '/plan')).toEqual([]);
   });
 });
 

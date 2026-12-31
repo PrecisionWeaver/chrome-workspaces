@@ -45,7 +45,7 @@ export interface ControlHubOptions {
   /** The slash commands and skills claude offers in a directory. */
   slashCommands: (cwd: string) => SlashCommand[];
   /** What usually follows the newest prompt of a claude session, likeliest first. */
-  usualReplies: (sessionId: string) => string[];  /** The team's templates; throws when their file cannot be read. */
+  usualReplies: (sessionId: string) => string[] /** The team's templates; throws when their file cannot be read. */;
   templates: () => Template[];
   loops: LoopService;
   /** What the Loops view changes. */
@@ -337,7 +337,8 @@ export class ControlHub implements HubContext {
           this.sendTo(ws, { type: 'sent', id, ok: true, message: `Pasted ${cut} into its terminal, not submitted.` });
         }
         break;
-      }      case 'remove':
+      }
+      case 'remove':
         this.remove(message.id, message.closeTabs === true);
         break;
       // Its arrival is all it is for.
@@ -361,7 +362,8 @@ export class ControlHub implements HubContext {
             : [];
         this.sendTo(ws, { type: 'replies', id, suggestions: usual.filter((text) => isOffered(text, commands)) });
         break;
-      }      case 'listCommands': {
+      }
+      case 'listCommands': {
         const { id } = message;
         const workspace = store.get(id);
         const cwd = workspace ? (this.options.workingDir(id) ?? workspace.cwd) : null;

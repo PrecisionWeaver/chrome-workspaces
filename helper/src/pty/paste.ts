@@ -35,7 +35,11 @@ export interface SubmitOptions {
 }
 
 /** Pastes text, then presses Enter after it. */
-export function submitPaste(terminal: { write(data: string): void }, text: string, { delayMs = SUBMIT_DELAY_MS, still = () => true }: SubmitOptions = {}): void {
+export function submitPaste(
+  terminal: { write(data: string): void },
+  text: string,
+  { delayMs = SUBMIT_DELAY_MS, still = () => true }: SubmitOptions = {},
+): void {
   terminal.write(asPaste(text));
   setTimeout(() => {
     if (still()) terminal.write('\r');

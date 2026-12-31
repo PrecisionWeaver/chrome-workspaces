@@ -133,7 +133,7 @@ export type ControlToClient =
   /** Reply to `listCommands`, sent only to the client that asked. */
   | { type: 'commands'; id: string; commands: SlashCommand[]; error: string | null }
   /** Reply to `listReplies`, sent only to the client that asked: what is usually said next in the workspace's conversation, likeliest first. */
-  | { type: 'replies'; id: string; suggestions: string[] }  /** Reply to `listCommandsIn`, sent only to the client that asked; `cwd` as it was asked. */
+  | { type: 'replies'; id: string; suggestions: string[] } /** Reply to `listCommandsIn`, sent only to the client that asked; `cwd` as it was asked. */
   | { type: 'commandsIn'; cwd: string; commands: SlashCommand[]; error: string | null }
   /** The team's templates from `templatesFile`, read-only in the panel. */
   | { type: 'templates'; templates: Template[]; error: string | null }
@@ -245,8 +245,9 @@ export type ControlToHelper =
   /** Forgets every archived workspace. */
   | { type: 'forgetAll' }
   /** Pastes text into the workspace's terminal, and with `submit` presses Enter after it; answered with `sent`. */
-  | { type: 'sendText'; id: string; text: string; submit?: boolean }  /** What is usually said next, for the quick replies; answered with `replies`. */
-  | { type: 'listReplies'; id: string }  | { type: 'listSessions'; id: string }
+  | { type: 'sendText'; id: string; text: string; submit?: boolean } /** What is usually said next, for the quick replies; answered with `replies`. */
+  | { type: 'listReplies'; id: string }
+  | { type: 'listSessions'; id: string }
   /** Searches what was said in every workspace's conversations, archived ones and earlier sessions included; answered with `conversationResults`. */
   | { type: 'searchConversations'; query: string }
   /** Ends the workspace's terminal and starts it again on this earlier session. */

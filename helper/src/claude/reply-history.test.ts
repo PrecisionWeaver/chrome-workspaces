@@ -8,7 +8,8 @@ let dir: string;
 let file: string;
 const log = vi.fn();
 const line = (sessionId: string, display: string) => `${JSON.stringify({ display, pastedContents: {}, timestamp: 1, project: '/Users/me/app', sessionId })}\n`;
-const routine = (times: number, from = 0) => Array.from({ length: times }, (_, i) => line(`s${from + i}`, 'draft it') + line(`s${from + i}`, 'post it')).join('');
+const routine = (times: number, from = 0) =>
+  Array.from({ length: times }, (_, i) => line(`s${from + i}`, 'draft it') + line(`s${from + i}`, 'post it')).join('');
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'cw-replies-'));
